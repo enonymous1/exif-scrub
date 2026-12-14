@@ -6,6 +6,8 @@ import {
   formatValue,
   gpsToDecimal,
   keepSetForPreset,
+  metadataFields,
+  riskCounts,
   validateEdit,
   type MetaField,
 } from "../src/lib/fields";
@@ -140,5 +142,29 @@ describe("value formatting", () => {
   it("never renders binary strings raw", () => {
     const binary = "\x00\x01\x02\x03\xff\xfe\x00\x01";
     expect(formatValue("MakerNote", binary)).toContain("bytes of binary data");
+  });
+});
+
+describe("honest field counting (UI/UX audit)", () => {
+  const fileFact = field("width", "low", { group: "File", removal: { kind: "display" } });
+  const gps = field("gps", "high");
+  const xmpChild = field("city", "high", { group: "XMP", removal: { kind: "display" } });
+
+  it("excludes basic file facts from the metadata count", () => {
+    expect(metadataFields([fileFact, gps])).toHaveLength(1);
+    expect(metadataFields([fileFact])).toHaveLength(0);
+  });
+
+  it("does not double-count display detail rows on JPEG", () => {
+    expect(riskCounts([gps, xmpChild], "full")).toEqual({ high: 1, medium: 0, low: 0 });
+  });
+
+  it("counts display rows on strip-only/read-only formats", () => {
+    expect(riskCounts([fileFact, gps, xmpChild], "strip-only")).toEqual({
+      high: 2,
+      medium: 0,
+      low: 0,
+    });
+    expect(riskCounts([gps, xmpChild], "read-only").high).toBe(2);
   });
 });

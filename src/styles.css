@@ -901,3 +901,29 @@ a {
     min-width: 560px;
   }
 }
+
+/* UI/UX audit fixes (v0.2.1) */
+.source-refs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
+  justify-content: center;
+  padding: 0.15rem 0.3rem;
+}
+.scroll-hint {
+  display: none;
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0.8rem 0 0;
+}
+@media (max-width: 860px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}

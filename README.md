@@ -126,7 +126,7 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 50 Vitest tests
+npm test             # 61 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
@@ -144,7 +144,7 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.2.0: 133,213 B gzip (React + exifr full
+Initial JS+CSS measured at v0.2.1: 133,805 B gzip (React + exifr full
 bundle + piexifjs dominate; the history page added ~10.7 KB gzip of
 static content, still within budget, so no lazy chunk). Budget:
 140 KB gzip, enforced by `scripts/check-bundle.mjs`.

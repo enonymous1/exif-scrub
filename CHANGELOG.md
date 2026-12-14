@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.2.1 — 2026-12-14
+
+UI/UX usage-and-flow audit fixes (every flow walked with real clicks,
+Desktop Chrome + Pixel 7, dark + light):
+
+- History source-reference links and the skip link no longer bounce
+  the reader into the tool view (hash is the router; in-page anchors
+  now stay in their view, skip link moves focus without touching it).
+- Edit boxes are no longer all disabled under the default Share-safe
+  preset; typing in one keeps that field and switches to Custom.
+  Edit errors are associated with their input, and the export card
+  explains why export is disabled.
+- Non-image/corrupt files are rejected with a clear error instead of
+  loading as "no metadata"; a failed load says the previous photo is
+  still loaded.
+- Honest counts and copy: basic file facts (dimensions etc.) are not
+  counted as metadata, so a metadata-free PNG shows the no-metadata
+  result; risk counts cover strip-only/read-only display rows;
+  status and export-button labels match the format's support level.
+- Hidden file input removed from the tab order; theme menu closes on
+  Escape from the button; source-reference tap targets at least
+  24 px; sideways-scroll hints on narrow screens; reduced-motion
+  respected; concurrent loads guarded.
+
 ## v0.2.0 — 2026-12-14
 
 - Background & history page at `#/history` (hash routing, no router

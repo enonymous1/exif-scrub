@@ -109,3 +109,35 @@ describe("privacy architecture guard", () => {
     expect(html).toContain('content="light dark"');
   });
 });
+
+describe("UI/UX audit guards", () => {
+  it("hidden file input is out of the tab order (button is the control)", () => {
+    const app = read("src/App.tsx");
+    expect(app).toContain("tabIndex={-1}");
+    expect(app).not.toContain('aria-label="Choose a photo file"');
+  });
+
+  it("skip link does not fight hash routing", () => {
+    const app = read("src/App.tsx");
+    expect(app).toContain('document.getElementById("main")?.focus()');
+  });
+
+  it("edit inputs are not disabled by preset (typing keeps the field)", () => {
+    const app = read("src/App.tsx");
+    expect(app).not.toContain("disabled={!kept");
+    expect(app).toContain("aria-describedby={editError");
+  });
+
+  it("unknown formats are rejected with a clear error", () => {
+    const app = read("src/App.tsx");
+    expect(app).toContain('format === "unknown"');
+    expect(app).toContain("does not look like a supported image");
+  });
+
+  it("reduced motion and source-ref target size are in CSS", () => {
+    const css = read("src/styles.css");
+    expect(css).toContain("prefers-reduced-motion: reduce");
+    expect(css).toContain(".source-refs a");
+    expect(css).toContain("min-height: 24px");
+  });
+});

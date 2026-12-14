@@ -174,6 +174,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
           image quality: exif-scrub splices segments and copies the scan
           byte for byte, then re-parses the result to prove it.
         </p>
+        <p className="scroll-hint" aria-hidden="true">Diagram scrolls sideways on narrow screens.</p>
         <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram, scrollable">
           <AnatomyDiagram />
         </div>
@@ -211,6 +212,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
           C2PA is a <strong>signed provenance manifest</strong> whose
           tampering is detectable. <SourceRefs ids={["c2pa-spec"]} />
         </p>
+        <p className="scroll-hint" aria-hidden="true">Table scrolls sideways on narrow screens.</p>
         <div className="table-scroll" tabIndex={0}>
           <table className="history-table comparison-table">
             <caption>Metadata layers compared</caption>

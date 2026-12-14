@@ -302,6 +302,29 @@ export function keepSetForPreset(
   return keep;
 }
 
+/**
+ * Count helpers for honest UI copy. "File" rows are basic image facts
+ * (dimensions, bit depth) that no export removes, so they are not
+ * metadata. Display rows are detail under a segment parent: on JPEG
+ * they must not double-count risk, but on strip-only/read-only
+ * formats every non-File row is real metadata at risk.
+ */
+export function metadataFields(fields: MetaField[]): MetaField[] {
+  return fields.filter((field) => field.group !== "File");
+}
+
+export function riskCounts(
+  fields: MetaField[],
+  support: "full" | "strip-only" | "read-only",
+): Record<Risk, number> {
+  const counts: Record<Risk, number> = { high: 0, medium: 0, low: 0 };
+  for (const field of metadataFields(fields)) {
+    if (support === "full" && field.removal.kind === "display") continue;
+    counts[field.risk] += 1;
+  }
+  return counts;
+}
+
 /* ------------------------------------------------------------------ */
 /* Editable whitelist                                                  */
 /* ------------------------------------------------------------------ */

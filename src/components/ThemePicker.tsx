@@ -87,7 +87,16 @@ export function ThemePicker({
   };
 
   return (
-    <div className="theme-picker" ref={rootRef}>
+    <div
+      className="theme-picker"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          buttonRef.current?.focus();
+        }
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"

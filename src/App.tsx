@@ -9,6 +9,8 @@ import {
   PRESET_LABELS,
   editableDefForKey,
   keepSetForPreset,
+  metadataFields,
+  riskCounts,
   validateEdit,
   type MetaField,
   type Preset,
@@ -81,6 +83,8 @@ export default function App() {
   const firstViewRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const loadedRef = useRef<LoadedFile | null>(null);
+  const busyRef = useRef(false);
 
   /* Theme: stored value is the mode; Auto follows the OS live. */
   useEffect(() => {
@@ -118,11 +122,18 @@ export default function App() {
   }, [view]);
 
   const loadBytes = useCallback(async (name: string, bytes: Uint8Array) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     setVerification(null);
     try {
       const format = detectFormat(bytes);
+      if (format === "unknown") {
+        throw new Error(
+          `${name} does not look like a supported image (JPEG, PNG, WebP, HEIC, AVIF, TIFF, or GIF). Nothing was loaded.`,
+        );
+      }
       const metadata = await readMetadata(bytes, format);
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const blob = new Blob([bytes.buffer as ArrayBuffer], {
@@ -131,24 +142,36 @@ export default function App() {
       const previewUrl = URL.createObjectURL(blob);
       previewUrlRef.current = previewUrl;
       setPreviewFailed(false);
-      setLoaded({ name, bytes, format, metadata, previewUrl });
+      const nextLoaded = { name, bytes, format, metadata, previewUrl };
+      loadedRef.current = nextLoaded;
+      setLoaded(nextLoaded);
       setPreset("share-safe");
       setKeep(keepSetForPreset(metadata.fields, "share-safe"));
       setEdits({});
-      const count = metadata.fields.length;
+      const count = metadataFields(metadata.fields).length;
+      const support = supportFor(format);
       setStatus(
         count === 0
           ? `${name} loaded. No metadata found in this file.`
-          : `${name} loaded. ${count} metadata fields found. Share-safe preset applied.`,
+          : support === "full"
+            ? `${name} loaded. ${count} metadata fields found. Share-safe preset applied.`
+            : support === "strip-only"
+              ? `${name} loaded. ${count} metadata fields found. Export strips them all.`
+              : `${name} loaded. ${count} metadata fields found. This format is read-only here.`,
       );
     } catch (loadError) {
-      setError(
+      const message =
         loadError instanceof Error
           ? loadError.message
-          : "Could not read that file.",
+          : "Could not read that file.";
+      setError(
+        loadedRef.current
+          ? `${message} Your previous photo (${loadedRef.current.name}) is still loaded below.`
+          : message,
       );
       setStatus("That file could not be read.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }, []);
@@ -218,13 +241,14 @@ export default function App() {
   const fields = loaded?.metadata.fields ?? [];
   const support = loaded ? supportFor(loaded.format) : null;
 
-  const riskCounts = useMemo(() => {
-    const counts: Record<Risk, number> = { high: 0, medium: 0, low: 0 };
-    for (const field of fields) {
-      if (field.removal.kind !== "display") counts[field.risk] += 1;
-    }
-    return counts;
-  }, [fields]);
+  const counts = useMemo(
+    () => (support ? riskCounts(fields, support) : { high: 0, medium: 0, low: 0 }),
+    [fields, support],
+  );
+  const metadataCount = metadataFields(fields).length;
+  const detailRowCount = fields.filter(
+    (field) => field.group !== "File" && field.removal.kind === "display",
+  ).length;
 
   const editErrors = useMemo(() => {
     const errors: Record<string, string> = {};
@@ -330,7 +354,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.2.0",
+      version: "0.2.1",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -384,7 +408,16 @@ export default function App() {
 
   return (
     <div className={dragOver ? "app drag-over" : "app"}>
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          // Hash is the router here; a plain #main jump would switch
+          // views. Move focus without touching the hash.
+          event.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         Skip to main content
       </a>
       <header className="topbar">
@@ -427,7 +460,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="main" className="main">
+      <main id="main" className="main" tabIndex={-1}>
         <div hidden={view !== "tool"}>
         <section className="intro">
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
@@ -452,12 +485,13 @@ export default function App() {
             {dragOver ? "Drop the photo to inspect it" : "Drag & drop a photo anywhere"}
           </p>
           <p className="dropzone-sub">
-            …or paste an image (Ctrl+V). Pasted screenshots usually
+            …or paste an image (Ctrl+V on desktop). Pasted screenshots usually
             carry no EXIF — that result is shown honestly too.
           </p>
           <button
             type="button"
             className="button primary dropzone-button"
+            disabled={busy}
             onClick={(event) => {
               event.stopPropagation();
               fileInputRef.current?.click();
@@ -470,7 +504,8 @@ export default function App() {
             type="file"
             accept="image/*,.heic,.heif,.avif,.tif,.tiff"
             className="visually-hidden"
-            aria-label="Choose a photo file"
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (file) void loadFile(file);
@@ -537,8 +572,11 @@ export default function App() {
                   <div>
                     <dt>Fields</dt>
                     <dd>
-                      {fields.length} found · {riskCounts.high} high ·{" "}
-                      {riskCounts.medium} medium · {riskCounts.low} low risk
+                      {metadataCount} metadata fields · {counts.high} high ·{" "}
+                      {counts.medium} medium · {counts.low} low risk
+                      {support === "full" && detailRowCount > 0
+                        ? ` · ${detailRowCount} detail rows under segment parents`
+                        : ""}
                     </dd>
                   </div>
                 </dl>
@@ -575,7 +613,8 @@ export default function App() {
                     </div>
                     <p className="export-note">
                       Share-safe (default) removes high and medium risk
-                      fields and keeps camera settings. The compressed
+                      fields and keeps camera settings. Typing in a
+                      field&apos;s Edit box keeps that field. The compressed
                       image data is copied byte for byte — never
                       re-encoded, so quality does not change.
                     </p>
@@ -609,12 +648,21 @@ export default function App() {
                     onClick={() => void exportImage()}
                     disabled={busy || support === "read-only" || Object.keys(editErrors).length > 0}
                   >
-                    Download cleaned copy
+                    {support === "read-only"
+                      ? "Export unavailable (read-only)"
+                      : support === "strip-only"
+                        ? "Download stripped copy"
+                        : "Download cleaned copy"}
                   </button>
                   <button type="button" className="button secondary" onClick={exportReport}>
                     JSON report
                   </button>
                 </div>
+                {Object.keys(editErrors).length > 0 && (
+                  <p className="warning">
+                    Fix the highlighted edit below to enable export.
+                  </p>
+                )}
                 {verification && (
                   <div className="verification" aria-label="Export verification">
                     <h3>Export verified by re-parsing the new file</h3>
@@ -648,7 +696,7 @@ export default function App() {
             </div>
 
             <div className="fields-column">
-              {fields.length === 0 ? (
+              {metadataCount === 0 && (
                 <div className="card empty-fields">
                   <h2>No metadata found</h2>
                   <p>
@@ -658,10 +706,12 @@ export default function App() {
                     passed through a messaging app (most strip metadata
                     on upload). Nothing to scrub — sharing it as-is does
                     not leak metadata.
+                    {fields.length > 0 &&
+                      " Basic file facts (dimensions and the like) are listed below; no export removes those."}
                   </p>
                 </div>
-              ) : (
-                groupedFields.map(([group, groupFields]) => (
+              )}
+              {groupedFields.map(([group, groupFields]) => (
                   <details key={group} className="card field-group" open>
                     <summary>
                       <span>{group}</span>
@@ -686,8 +736,7 @@ export default function App() {
                       ))}
                     </ul>
                   </details>
-                ))
-              )}
+              ))}
 
               {support === "full" && absentEditable.length > 0 && (
                 <details className="card field-group">
@@ -715,10 +764,15 @@ export default function App() {
                               placeholder={def.hint}
                               onChange={(event) => changeEdit(def.key, event.target.value)}
                               aria-invalid={Boolean(editErrors[def.key])}
+                              aria-describedby={
+                                editErrors[def.key] ? `edit-error-${def.key}` : undefined
+                              }
                             />
                           </label>
                           {editErrors[def.key] && (
-                            <span className="edit-error">{editErrors[def.key]}</span>
+                            <span className="edit-error" id={`edit-error-${def.key}`}>
+                              {editErrors[def.key]}
+                            </span>
                           )}
                         </div>
                       </li>
@@ -829,7 +883,7 @@ export default function App() {
 
       <footer className="footer">
         <p>
-          exif-scrub v0.2.0 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.2.1 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>
@@ -878,13 +932,17 @@ function FieldRow({
               type="text"
               value={editValue}
               placeholder={`Edit: ${def.hint}`}
-              disabled={!kept && editValue === ""}
               onChange={(event) => onEdit(event.target.value)}
               aria-invalid={Boolean(editError)}
+              aria-describedby={editError ? `edit-error-${field.id}` : undefined}
             />
           </label>
         )}
-        {editError && <span className="edit-error">{editError}</span>}
+        {editError && (
+          <span className="edit-error" id={`edit-error-${field.id}`}>
+            {editError}
+          </span>
+        )}
       </div>
       <div className="field-action">
         {editable && !isDisplay ? (
