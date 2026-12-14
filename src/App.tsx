@@ -6,7 +6,9 @@ import { formatBytes } from "./lib/bytes";
 import {
   EDITABLE_FIELDS,
   GROUP_ORDER,
+  PRESET_DESCRIPTIONS,
   PRESET_LABELS,
+  groupRemovalSummary,
   editableDefForKey,
   keepSetForPreset,
   metadataFields,
@@ -31,6 +33,7 @@ import {
   type Verification,
 } from "./lib/metadata";
 import { makeSamplePhoto } from "./lib/sample";
+import { shouldShowExportBar } from "./lib/ui";
 import {
   readStoredThemeMode,
   resolveTheme,
@@ -85,6 +88,12 @@ export default function App() {
   const previewUrlRef = useRef<string | null>(null);
   const loadedRef = useRef<LoadedFile | null>(null);
   const busyRef = useRef(false);
+  const exportCardRef = useRef<HTMLDivElement>(null);
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const exportBarRef = useRef<HTMLDivElement>(null);
+  const verificationRef = useRef<HTMLDivElement>(null);
+  const previewColumnRef = useRef<HTMLDivElement>(null);
+  const [exportCardVisible, setExportCardVisible] = useState(true);
 
   /* Theme: stored value is the mode; Auto follows the OS live. */
   useEffect(() => {
@@ -354,7 +363,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.2.1",
+      version: "0.3.0",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -406,8 +415,89 @@ export default function App() {
     (def) => !fields.some((field) => field.id === def.key),
   );
 
+  /* Same kept predicate the field rows render with, so group
+     summaries and the sticky bar always add up against the list. */
+  const isKept = useCallback(
+    (field: MetaField) =>
+      support === "strip-only" ? field.group === "File" : keep.has(field.id),
+    [support, keep],
+  );
+  const removedCount = metadataFields(fields).filter(
+    (field) => !isKept(field),
+  ).length;
+
+  /* Mobile sticky export bar: visible only while the real export
+     card is off screen (CSS hides it entirely on desktop, where the
+     card is sticky). */
+  const exportBarVisible = shouldShowExportBar({
+    loaded: loaded !== null,
+    exportable: support !== null && support !== "read-only",
+    toolView: view === "tool",
+    exportCardVisible,
+  });
+
+  useEffect(() => {
+    const card = exportCardRef.current;
+    if (!card || view !== "tool") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) setExportCardVisible(entry.isIntersecting);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [loaded, view]);
+
+  /* If the bar hides while focus is inside it (the real card scrolled
+     into view), hand focus to the real Download button instead of
+     dropping it to <body>. */
+  useEffect(() => {
+    if (exportBarVisible) return;
+    const bar = exportBarRef.current;
+    if (bar && document.activeElement && bar.contains(document.activeElement)) {
+      exportButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [exportBarVisible]);
+
+  /* Desktop sticky column is taller than some viewports: bottom-align
+     it (negative sticky top) so the export card + verification are
+     never clipped below the fold while reviewing fields. */
+  useEffect(() => {
+    const column = previewColumnRef.current;
+    if (!column) return;
+    const apply = () => {
+      const top = Math.min(84, window.innerHeight - column.offsetHeight - 16);
+      column.style.top = `${top}px`;
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(column);
+    window.addEventListener("resize", apply);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", apply);
+    };
+  }, [loaded]);
+
+  /* Bring the verification panel into view after export; focus stays
+     on the Download button (the aria-live status announces it). */
+  useEffect(() => {
+    if (!verification) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const panel = verificationRef.current;
+    if (!panel) return;
+    // Smooth only for short hops; a smooth ride up 11,000 px of field
+    // list (mobile sticky-bar export) is worse than an instant jump.
+    const far = Math.abs(panel.getBoundingClientRect().top) > window.innerHeight;
+    panel.scrollIntoView({
+      block: "nearest",
+      behavior: reduced || far ? "auto" : "smooth",
+    });
+  }, [verification]);
+
   return (
-    <div className={dragOver ? "app drag-over" : "app"}>
+    <div className={`${dragOver ? "app drag-over" : "app"}${loaded && support && support !== "read-only" ? " has-export-bar" : ""}`}>
       <a
         className="skip-link"
         href="#main"
@@ -465,22 +555,26 @@ export default function App() {
         <section className="intro">
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
           <p>
-            Drop a photo to inspect its EXIF, GPS, XMP, and IPTC metadata,
-            choose what to keep, edit a few fields, and export a cleaned
-            copy. <strong>Nothing is uploaded</strong> — this page runs
-            under a Content Security Policy of{" "}
-            <code>connect-src &apos;none&apos;</code>, so the browser itself
-            blocks it from opening any network connection. New to this?{" "}
-            <a href="#/history">Read the background &amp; history</a> —
-            where EXIF came from, what failed, and what to remove.
+            <span className="intro-lead-full">
+              Drop a photo to inspect its EXIF, GPS, XMP, and IPTC
+              metadata, choose what to keep, edit a few fields, and export
+              a cleaned copy.{" "}
+            </span>
+            <span className="intro-lead-short">
+              Drop a photo, see its metadata, export a cleaned copy.{" "}
+            </span>
+            <span className="intro-detail">
+              <strong>Nothing is uploaded</strong> — this page runs under a
+              Content Security Policy of{" "}
+              <code>connect-src &apos;none&apos;</code>, so the browser
+              itself blocks it from opening any network connection. New to
+              this? <a href="#/history">Read the background &amp; history</a>{" "}
+              — where EXIF came from, what failed, and what to remove.
+            </span>
           </p>
         </section>
 
-        <section
-          className="dropzone"
-          aria-label="Load a photo"
-          onClick={() => fileInputRef.current?.click()}
-        >
+        <section className="dropzone" aria-label="Load a photo">
           <p className="dropzone-title">
             {dragOver ? "Drop the photo to inspect it" : "Drag & drop a photo anywhere"}
           </p>
@@ -492,10 +586,7 @@ export default function App() {
             type="button"
             className="button primary dropzone-button"
             disabled={busy}
-            onClick={(event) => {
-              event.stopPropagation();
-              fileInputRef.current?.click();
-            }}
+            onClick={() => fileInputRef.current?.click()}
           >
             Choose a photo
           </button>
@@ -513,6 +604,12 @@ export default function App() {
             }}
           />
         </section>
+        <p className="trust-row">
+          <strong>Nothing is uploaded</strong> — CSP{" "}
+          <code>connect-src &apos;none&apos;</code> blocks this page from
+          any network connection.{" "}
+          <a href="#/history">Background &amp; history</a>
+        </p>
         <div className="sample-row">
           <button type="button" className="button secondary" onClick={() => void loadSample()} disabled={busy}>
             Try the fictional sample photo
@@ -534,7 +631,7 @@ export default function App() {
 
         {loaded && support && (
           <section className="workspace" aria-label="Photo metadata">
-            <div className="preview-column">
+            <div className="preview-column" ref={previewColumnRef}>
               <div className="card preview-card">
                 {loaded.previewUrl && !previewFailed ? (
                   <img
@@ -587,11 +684,11 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="card export-card">
+              <div className="card export-card" ref={exportCardRef}>
                 <h2>Export</h2>
                 {support === "full" && (
                   <>
-                    <div className="preset-row" role="group" aria-label="Privacy preset">
+                    <div className="preset-row" role="group" aria-label="Privacy preset" aria-describedby="preset-description">
                       {(Object.keys(PRESET_LABELS) as (keyof typeof PRESET_LABELS)[]).map(
                         (key) => (
                           <button
@@ -611,12 +708,17 @@ export default function App() {
                         </span>
                       )}
                     </div>
+                    <p
+                      className="preset-description"
+                      id="preset-description"
+                      aria-live="polite"
+                    >
+                      {PRESET_DESCRIPTIONS[preset]}
+                    </p>
                     <p className="export-note">
-                      Share-safe (default) removes high and medium risk
-                      fields and keeps camera settings. Typing in a
-                      field&apos;s Edit box keeps that field. The compressed
-                      image data is copied byte for byte — never
-                      re-encoded, so quality does not change.
+                      Typing in a field&apos;s Edit box keeps that field.
+                      The compressed image data is copied byte for byte —
+                      never re-encoded, so quality does not change.
                     </p>
                     {orientationWarning && (
                       <p className="warning">
@@ -641,30 +743,8 @@ export default function App() {
                     first if you need a cleaned copy.
                   </p>
                 )}
-                <div className="export-actions">
-                  <button
-                    type="button"
-                    className="button primary"
-                    onClick={() => void exportImage()}
-                    disabled={busy || support === "read-only" || Object.keys(editErrors).length > 0}
-                  >
-                    {support === "read-only"
-                      ? "Export unavailable (read-only)"
-                      : support === "strip-only"
-                        ? "Download stripped copy"
-                        : "Download cleaned copy"}
-                  </button>
-                  <button type="button" className="button secondary" onClick={exportReport}>
-                    JSON report
-                  </button>
-                </div>
-                {Object.keys(editErrors).length > 0 && (
-                  <p className="warning">
-                    Fix the highlighted edit below to enable export.
-                  </p>
-                )}
                 {verification && (
-                  <div className="verification" aria-label="Export verification">
+                  <div className="verification" aria-label="Export verification" ref={verificationRef}>
                     <h3>Export verified by re-parsing the new file</h3>
                     <ul>
                       <li>
@@ -692,6 +772,29 @@ export default function App() {
                     </ul>
                   </div>
                 )}
+                <div className="export-actions">
+                  <button
+                    type="button"
+                    className="button primary"
+                    ref={exportButtonRef}
+                    onClick={() => void exportImage()}
+                    disabled={busy || support === "read-only" || Object.keys(editErrors).length > 0}
+                  >
+                    {support === "read-only"
+                      ? "Export unavailable (read-only)"
+                      : support === "strip-only"
+                        ? "Download stripped copy"
+                        : "Download cleaned copy"}
+                  </button>
+                  <button type="button" className="button secondary" onClick={exportReport}>
+                    JSON report
+                  </button>
+                </div>
+                {Object.keys(editErrors).length > 0 && (
+                  <p className="warning">
+                    Fix the highlighted edit below to enable export.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -715,18 +818,16 @@ export default function App() {
                   <details key={group} className="card field-group" open>
                     <summary>
                       <span>{group}</span>
-                      <span className="group-count">{groupFields.length}</span>
+                      <span className="group-count">
+                        {groupRemovalSummary(groupFields, isKept).label}
+                      </span>
                     </summary>
                     <ul className="field-list">
                       {groupFields.map((field) => (
                         <FieldRow
                           key={field.id}
                           field={field}
-                          kept={
-                            support === "strip-only"
-                              ? field.group === "File"
-                              : keep.has(field.id)
-                          }
+                          kept={isKept(field)}
                           editable={support === "full"}
                           editValue={edits[field.id] ?? ""}
                           editError={editErrors[field.id]}
@@ -742,7 +843,13 @@ export default function App() {
                 <details className="card field-group">
                   <summary>
                     <span>Add a field</span>
-                    <span className="group-count">{absentEditable.length}</span>
+                    <span className="group-count">
+                      {
+                        absentEditable.filter((def) => edits[def.key]?.trim())
+                          .length
+                      }{" "}
+                      of {absentEditable.length} added
+                    </span>
                   </summary>
                   <p className="export-note">
                     These editable fields are not in the photo. Fill one in
@@ -755,6 +862,7 @@ export default function App() {
                           <span className="field-label">{def.label}</span>
                           <span className="field-value muted">Not present</span>
                           <label className="edit-label">
+                            <span className="edit-prefix" aria-hidden="true">Add</span>
                             <span className="visually-hidden">
                               Add {def.label} ({def.hint})
                             </span>
@@ -881,9 +989,43 @@ export default function App() {
         </div>
       </main>
 
+      {loaded && support && support !== "read-only" && (
+        <div
+          ref={exportBarRef}
+          className={exportBarVisible ? "export-bar visible" : "export-bar"}
+          role="region"
+          aria-label="Export"
+          aria-hidden={!exportBarVisible}
+          inert={!exportBarVisible}
+        >
+          <div className="export-bar-text">
+            <span className="export-bar-preset">
+              {support === "strip-only"
+                ? "Strip all metadata"
+                : preset === "custom"
+                  ? "Custom selection"
+                  : PRESET_LABELS[preset]}
+            </span>
+            <span className="export-bar-sub">
+              {Object.keys(editErrors).length > 0
+                ? "Fix the highlighted edit to export"
+                : `${removedCount} of ${metadataCount} fields removed`}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="button primary export-bar-button"
+            onClick={() => void exportImage()}
+            disabled={busy || Object.keys(editErrors).length > 0}
+          >
+            Download
+          </button>
+        </div>
+      )}
+
       <footer className="footer">
         <p>
-          exif-scrub v0.2.1 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.3.0 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>
@@ -925,13 +1067,14 @@ function FieldRow({
         <span className="field-reason">{field.riskReason}</span>
         {editable && def && (
           <label className="edit-label">
+            <span className="edit-prefix" aria-hidden="true">Edit</span>
             <span className="visually-hidden">
               Edit {def.label} ({def.hint})
             </span>
             <input
               type="text"
               value={editValue}
-              placeholder={`Edit: ${def.hint}`}
+              placeholder={def.hint}
               onChange={(event) => onEdit(event.target.value)}
               aria-invalid={Boolean(editError)}
               aria-describedby={editError ? `edit-error-${field.id}` : undefined}

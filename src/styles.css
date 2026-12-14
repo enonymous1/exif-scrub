@@ -430,9 +430,13 @@ code {
   margin-top: 0.9rem;
 }
 .verification {
-  margin-top: 1rem;
+  /* Above the export buttons (v0.3.0): inside the sticky desktop
+     column, a panel below the buttons sat below the fold where page
+     scroll could not reveal it. */
+  margin: 1rem 0 0.2rem;
   border-top: 1px solid var(--border);
-  padding-top: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.8rem 0;
 }
 .verification h3 {
   margin: 0 0 0.4rem;
@@ -926,4 +930,167 @@ a {
   .skip-link {
     transition: none;
   }
+}
+
+/* v0.3.0 judgment calls (all 8 from the UI/UX audit) */
+
+/* 4: mobile intro — short lead, detail becomes trust row */
+.intro-lead-short,
+.trust-row {
+  display: none;
+}
+@media (max-width: 860px) {
+  .intro-lead-full,
+  .intro-detail {
+    display: none;
+  }
+  .intro-lead-short {
+    display: inline;
+  }
+  .trust-row {
+    display: block;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.94rem;
+  }
+  .trust-row strong {
+    color: var(--fg);
+  }
+}
+
+/* 8: dropzone is a drop target, not a click target */
+.dropzone {
+  cursor: default;
+}
+.dropzone:hover {
+  border-color: var(--border);
+}
+.app.drag-over .dropzone {
+  border-color: var(--accent);
+}
+
+/* 3: preset description line */
+.preset-description {
+  margin: 0.7rem 0 0;
+  font-size: 0.95rem;
+  color: var(--fg);
+}
+
+/* 7: visible Edit/Add prefix labels */
+.edit-label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+  max-width: 480px;
+}
+.edit-prefix {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.edit-label input {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+/* 6: stacked anatomy on narrow screens, wide diagram above */
+.anatomy-stacked {
+  display: none;
+}
+@media (max-width: 860px) {
+  .anatomy-wide {
+    display: none;
+  }
+  .anatomy-stacked {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .anatomy-scroll {
+    overflow-x: visible;
+  }
+}
+
+/* 1: mobile sticky export bar (desktop keeps the sticky card) */
+.export-bar {
+  display: none;
+}
+@media (max-width: 860px) {
+  .app.has-export-bar .main {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  .app.has-export-bar .footer {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+  .export-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.14);
+    transform: translateY(110%);
+    visibility: hidden;
+    transition: transform 0.18s ease, visibility 0.18s;
+  }
+  .export-bar.visible {
+    transform: translateY(0);
+    visibility: visible;
+  }
+  .export-bar-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .export-bar-preset {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .export-bar-sub {
+    color: var(--muted);
+    font-size: 0.86rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .export-bar-button {
+    flex-shrink: 0;
+    min-width: 128px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .export-bar {
+    transition: none;
+  }
+}
+
+.verification {
+  scroll-margin-top: 96px;
+}
+@media (max-width: 860px) {
+  .verification {
+    scroll-margin-top: 168px;
+  }
+}
+
+.trust-row code {
+  white-space: nowrap;
 }

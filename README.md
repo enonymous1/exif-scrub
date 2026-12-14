@@ -66,8 +66,12 @@ Switching views never loses a loaded photo.
 - **Presets.** *Share-safe* (default) removes high + medium, keeps
   camera settings. *Strip everything* removes all metadata. *Edit
   only* keeps everything. Touching any keep checkbox switches to
-  Custom. Deselecting Orientation warns that viewers may rotate the
-  photo.
+  Custom; a one-line description under the preset row always says
+  what the active preset does, and each field group header shows
+  "n of m removed" live. Deselecting Orientation warns that viewers
+  may rotate the photo. On phones a sticky export bar (preset +
+  removed count + Download) appears whenever the export card is
+  scrolled off screen, and hides while it is visible.
 - **Lossless export, then proof.** JPEG exports rebuild only the EXIF
   APP1 segment (via [piexifjs](https://github.com/hMatoba/piexifjs))
   and drop deselected XMP/IPTC/ICC/comment segments; the compressed
@@ -126,7 +130,7 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 61 Vitest tests
+npm test             # 70 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
@@ -144,10 +148,10 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.2.1: 133,805 B gzip (React + exifr full
-bundle + piexifjs dominate; the history page added ~10.7 KB gzip of
-static content, still within budget, so no lazy chunk). Budget:
-140 KB gzip, enforced by `scripts/check-bundle.mjs`.
+Initial JS+CSS measured at v0.3.0: 135,401 B gzip (React + exifr full
+bundle + piexifjs dominate; the history page and v0.3.0 UI work stay
+within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
+`scripts/check-bundle.mjs`.
 
 ### Workflows
 

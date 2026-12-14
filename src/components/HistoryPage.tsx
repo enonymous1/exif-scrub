@@ -45,30 +45,33 @@ function NoteList({ items }: { items: NoteItem[] }) {
 
 /* JPEG anatomy diagram. Theme-aware via currentColor/CSS variables;
    the table below it carries the same information as text. */
+const ANATOMY_BLOCKS = [
+  { label: "SOI", sub: "start", tone: "keep" },
+  { label: "APP0 JFIF", sub: "kept", tone: "keep" },
+  { label: "APP1 EXIF", sub: "rebuilt", tone: "rebuild" },
+  { label: "APP1 XMP", sub: "dropped*", tone: "drop" },
+  { label: "APP13 IPTC", sub: "dropped*", tone: "drop" },
+  { label: "APP2 ICC", sub: "kept*", tone: "keep" },
+  { label: "SOS scan", sub: "pixels, byte-identical", tone: "pixels" },
+  { label: "EOI", sub: "end", tone: "keep" },
+] as const;
+const ANATOMY_IFDS = [
+  { label: "0th IFD", sub: "make, model, orientation", tone: "mixed" },
+  { label: "Exif IFD", sub: "exposure kept · serials removed", tone: "mixed" },
+  { label: "GPS IFD", sub: "removed", tone: "drop" },
+  { label: "MakerNote", sub: "removed", tone: "drop" },
+  { label: "1st IFD", sub: "thumbnail removed", tone: "drop" },
+] as const;
+
 function AnatomyDiagram() {
-  const blocks = [
-    { label: "SOI", sub: "start", tone: "keep" },
-    { label: "APP0 JFIF", sub: "kept", tone: "keep" },
-    { label: "APP1 EXIF", sub: "rebuilt", tone: "rebuild" },
-    { label: "APP1 XMP", sub: "dropped*", tone: "drop" },
-    { label: "APP13 IPTC", sub: "dropped*", tone: "drop" },
-    { label: "APP2 ICC", sub: "kept*", tone: "keep" },
-    { label: "SOS scan", sub: "pixels, byte-identical", tone: "pixels" },
-    { label: "EOI", sub: "end", tone: "keep" },
-  ] as const;
-  const ifds = [
-    { label: "0th IFD", sub: "make, model, orientation", tone: "mixed" },
-    { label: "Exif IFD", sub: "exposure kept · serials removed", tone: "mixed" },
-    { label: "GPS IFD", sub: "removed", tone: "drop" },
-    { label: "MakerNote", sub: "removed", tone: "drop" },
-    { label: "1st IFD", sub: "thumbnail removed", tone: "drop" },
-  ] as const;
+  const blocks = ANATOMY_BLOCKS;
+  const ifds = ANATOMY_IFDS;
   const boxW = 118;
   const gap = 8;
   const width = blocks.length * boxW + (blocks.length - 1) * gap;
   return (
     <svg
-      className="anatomy-svg"
+      className="anatomy-svg anatomy-wide"
       viewBox={`0 0 ${width} 210`}
       role="img"
       aria-labelledby="anatomy-title anatomy-desc"
@@ -118,6 +121,68 @@ function AnatomyDiagram() {
       })}
       <text x={width / 2} y={202} textAnchor="middle" className="anatomy-caption">
         * XMP/IPTC/ICC follow your field selections; Share-safe drops XMP/IPTC and keeps ICC color.
+      </text>
+    </svg>
+  );
+}
+
+/* Stacked anatomy for narrow screens: same blocks, vertical stack,
+   no sideways scrolling. CSS shows exactly one of the two diagrams. */
+function AnatomyDiagramStacked() {
+  const width = 360;
+  const rowH = 46;
+  const gap = 6;
+  const captionH = 34;
+  const blocksH = ANATOMY_BLOCKS.length * (rowH + gap);
+  const ifdsY = blocksH + captionH;
+  const ifdsH = ANATOMY_IFDS.length * (rowH + gap);
+  const height = ifdsY + ifdsH + 44;
+  const row = (
+    block: { label: string; sub: string; tone: string },
+    y: number,
+    indent: number,
+  ) => (
+    <g key={`${block.label}-${y}`} className={`anatomy-box tone-${block.tone}`}>
+      <rect x={indent} y={y} width={width - indent} height={rowH} rx={9} />
+      <text x={indent + 14} y={y + rowH / 2 + 5} className="anatomy-label">
+        {block.label}
+      </text>
+      <text
+        x={width - 14}
+        y={y + rowH / 2 + 4}
+        textAnchor="end"
+        className="anatomy-sub"
+      >
+        {block.sub}
+      </text>
+    </g>
+  );
+  return (
+    <svg
+      className="anatomy-svg anatomy-stacked"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-labelledby="anatomy-title-stacked anatomy-desc-stacked"
+    >
+      <title id="anatomy-title-stacked">
+        Anatomy of a JPEG file and its EXIF block
+      </title>
+      <desc id="anatomy-desc-stacked">
+        A JPEG is a sequence of segments. Share-safe rebuilds the APP1 EXIF
+        segment keeping camera settings and removing GPS, MakerNote, and
+        the embedded thumbnail; drops XMP and IPTC segments; and copies
+        the compressed SOS pixel data byte for byte.
+      </desc>
+      {ANATOMY_BLOCKS.map((block, i) => row(block, i * (rowH + gap), 0))}
+      <text x={width / 2} y={blocksH + 22} textAnchor="middle" className="anatomy-caption">
+        Inside APP1 EXIF: TIFF tag directories (IFDs)
+      </text>
+      {ANATOMY_IFDS.map((ifd, i) => row(ifd, ifdsY + i * (rowH + gap), 28))}
+      <text x={width / 2} y={height - 22} textAnchor="middle" className="anatomy-caption">
+        * XMP/IPTC/ICC follow your field selections;
+      </text>
+      <text x={width / 2} y={height - 4} textAnchor="middle" className="anatomy-caption">
+        Share-safe drops XMP/IPTC, keeps ICC color.
       </text>
     </svg>
   );
@@ -174,9 +239,9 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
           image quality: exif-scrub splices segments and copies the scan
           byte for byte, then re-parses the result to prove it.
         </p>
-        <p className="scroll-hint" aria-hidden="true">Diagram scrolls sideways on narrow screens.</p>
-        <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram, scrollable">
+        <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
           <AnatomyDiagram />
+          <AnatomyDiagramStacked />
         </div>
         <div className="table-scroll" tabIndex={0}>
           <table className="history-table">

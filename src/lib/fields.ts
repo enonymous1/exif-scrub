@@ -279,6 +279,32 @@ export const PRESET_LABELS: Record<Exclude<Preset, "custom">, string> = {
   "edit-only": "Edit only (keep all)",
 };
 
+/** One plain-language line per preset, shown under the preset row. */
+export const PRESET_DESCRIPTIONS: Record<Preset, string> = {
+  "share-safe":
+    "Share-safe removes high- and medium-risk fields (location, identity, timestamps) and keeps camera settings.",
+  "strip-all":
+    "Strip everything removes every metadata field, including camera settings and copyright.",
+  "edit-only":
+    "Edit only keeps every field; nothing is removed, only your edits change.",
+  custom:
+    "Custom: your per-field Keep/Remove choices below decide what the export contains.",
+};
+
+/**
+ * Per-group removal summary for the group header ("3 of 7 removed").
+ * Counts the rows as displayed, using the same kept predicate the
+ * rows render with, so the header always adds up against the list.
+ */
+export function groupRemovalSummary(
+  groupFields: MetaField[],
+  isKept: (field: MetaField) => boolean,
+): { removed: number; total: number; label: string } {
+  const total = groupFields.length;
+  const removed = groupFields.filter((field) => !isKept(field)).length;
+  return { removed, total, label: `${removed} of ${total} removed` };
+}
+
 /**
  * The set of field ids kept under a preset. Display-only rows mirror
  * their parent segment field.

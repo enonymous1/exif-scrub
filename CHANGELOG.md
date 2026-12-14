@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.3.0 — 2026-12-14
+
+All 8 UI/UX audit judgment calls built (Justin picked the full set
+over the recommended top 3):
+
+- Mobile sticky export bar (<=860 px): preset name, removed count,
+  and Download pinned to the bottom while the real export card is
+  off screen (IntersectionObserver; inert + aria-hidden when hidden,
+  safe-area aware, focus handed to the real Download button when it
+  hides). Desktop unchanged — the export card is already sticky, and
+  the sticky column now bottom-aligns when taller than the viewport
+  so the card/verification are never clipped below the fold.
+- Per-group "n of m removed" summaries in group headers, live with
+  preset/custom/edit changes ("n of m added" on Add a field).
+- One-line plain-language description under the preset row, updating
+  with the active preset including Custom.
+- Mobile intro shortened (Choose y623 -> y440, sample y703 -> y616
+  on Pixel 7); the CSP privacy proof moves below the dropzone as a
+  trust row on mobile. Desktop layout unchanged.
+- Verification panel scrolls into view on export (block: nearest,
+  reduced-motion respected, instant jump for long distances) and now
+  sits above the export buttons, where sticky-column clipping cannot
+  hide it. Focus stays on Download.
+- Stacked responsive anatomy diagram under 860 px (vertical segment
+  stack, no sideways scrolling; text table retained). Comparison
+  table keeps scroll + hint.
+- Visible "Edit"/"Add" prefix labels on edit boxes.
+- Dropzone is no longer click-to-open: text inside is selectable,
+  the Choose button is the picker affordance, drag/drop + paste
+  unchanged.
+- Guard tests for preset descriptions, group summaries, and
+  sticky-bar visibility (70 unit tests). Every item re-verified with
+  real clicks on Desktop Chrome + Pixel 7, dark + light.
+
 ## v0.2.1 — 2026-12-14
 
 UI/UX usage-and-flow audit fixes (every flow walked with real clicks,
