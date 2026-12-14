@@ -1,0 +1,857 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ThemePicker } from "./components/ThemePicker";
+import { formatBytes } from "./lib/bytes";
+import {
+  EDITABLE_FIELDS,
+  GROUP_ORDER,
+  PRESET_LABELS,
+  editableDefForKey,
+  keepSetForPreset,
+  validateEdit,
+  type MetaField,
+  type Preset,
+  type Risk,
+} from "./lib/fields";
+import {
+  FORMAT_LABELS,
+  detectFormat,
+  extensionFor,
+  supportFor,
+  type ImageFormat,
+} from "./lib/format";
+import {
+  buildExport,
+  readMetadata,
+  verifyExport,
+  type LoadedMetadata,
+  type Verification,
+} from "./lib/metadata";
+import { makeSamplePhoto } from "./lib/sample";
+import {
+  readStoredThemeMode,
+  resolveTheme,
+  storeThemeMode,
+  type ThemeMode,
+} from "./lib/theme";
+
+interface LoadedFile {
+  name: string;
+  bytes: Uint8Array;
+  format: ImageFormat;
+  metadata: LoadedMetadata;
+  previewUrl: string | null;
+}
+
+const RISK_LABELS: Record<Risk, string> = {
+  high: "High risk",
+  medium: "Medium",
+  low: "Low",
+};
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export default function App() {
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() =>
+    readStoredThemeMode(window.localStorage),
+  );
+  const [loaded, setLoaded] = useState<LoadedFile | null>(null);
+  const [preset, setPreset] = useState<Preset>("share-safe");
+  const [keep, setKeep] = useState<ReadonlySet<string>>(new Set());
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [verification, setVerification] = useState<Verification | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  /* Theme: stored value is the mode; Auto follows the OS live. */
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const resolved = resolveTheme(themeMode, media.matches);
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.dataset.themeMode = themeMode;
+      document.documentElement.style.colorScheme = resolved;
+      document.documentElement.style.background =
+        resolved === "dark" ? "#020617" : "#f8fafc";
+    };
+    apply();
+    storeThemeMode(window.localStorage, themeMode);
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [themeMode]);
+
+  const loadBytes = useCallback(async (name: string, bytes: Uint8Array) => {
+    setBusy(true);
+    setError(null);
+    setVerification(null);
+    try {
+      const format = detectFormat(bytes);
+      const metadata = await readMetadata(bytes, format);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      const blob = new Blob([bytes.buffer as ArrayBuffer], {
+        type: `image/${format === "jpeg" ? "jpeg" : format}`,
+      });
+      const previewUrl = URL.createObjectURL(blob);
+      previewUrlRef.current = previewUrl;
+      setPreviewFailed(false);
+      setLoaded({ name, bytes, format, metadata, previewUrl });
+      setPreset("share-safe");
+      setKeep(keepSetForPreset(metadata.fields, "share-safe"));
+      setEdits({});
+      const count = metadata.fields.length;
+      setStatus(
+        count === 0
+          ? `${name} loaded. No metadata found in this file.`
+          : `${name} loaded. ${count} metadata fields found. Share-safe preset applied.`,
+      );
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Could not read that file.",
+      );
+      setStatus("That file could not be read.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const loadFile = useCallback(
+    async (file: File) => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await loadBytes(file.name || "pasted-image", bytes);
+    },
+    [loadBytes],
+  );
+
+  /* Drag/drop anywhere + clipboard paste. */
+  useEffect(() => {
+    const onDragOver = (event: DragEvent) => {
+      event.preventDefault();
+      setDragOver(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setDragOver(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      event.preventDefault();
+      setDragOver(false);
+      const file = event.dataTransfer?.files?.[0];
+      if (file) void loadFile(file);
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      const file = event.clipboardData?.files?.[0];
+      if (file) {
+        event.preventDefault();
+        void loadFile(file);
+      }
+    };
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [loadFile]);
+
+  const loadSample = useCallback(async () => {
+    setBusy(true);
+    try {
+      const bytes = await makeSamplePhoto();
+      await loadBytes("sample-photo.jpg", bytes);
+    } catch (sampleError) {
+      setError(
+        sampleError instanceof Error
+          ? sampleError.message
+          : "Could not create the sample photo.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [loadBytes]);
+
+  const fields = loaded?.metadata.fields ?? [];
+  const support = loaded ? supportFor(loaded.format) : null;
+
+  const riskCounts = useMemo(() => {
+    const counts: Record<Risk, number> = { high: 0, medium: 0, low: 0 };
+    for (const field of fields) {
+      if (field.removal.kind !== "display") counts[field.risk] += 1;
+    }
+    return counts;
+  }, [fields]);
+
+  const editErrors = useMemo(() => {
+    const errors: Record<string, string> = {};
+    for (const [key, value] of Object.entries(edits)) {
+      const def = editableDefForKey(key);
+      if (!def || value.trim() === "") continue;
+      const error = validateEdit(def, value);
+      if (error) errors[key] = error;
+    }
+    return errors;
+  }, [edits]);
+
+  const orientationField = fields.find((field) => field.name === "Orientation");
+  const orientationWarning =
+    support === "full" && orientationField && !keep.has(orientationField.id);
+
+  const applyPreset = (next: Exclude<Preset, "custom">) => {
+    setPreset(next);
+    setKeep(keepSetForPreset(fields, next));
+    setVerification(null);
+  };
+
+  const toggleKeep = (field: MetaField) => {
+    if (field.removal.kind === "display") return;
+    const next = new Set(keep);
+    const nowKept = !next.has(field.id);
+    if (nowKept) next.add(field.id);
+    else next.delete(field.id);
+    // Display children mirror their segment parent.
+    for (const child of fields) {
+      if (child.parentId === field.id) {
+        if (nowKept) next.add(child.id);
+        else next.delete(child.id);
+      }
+    }
+    setKeep(next);
+    setPreset("custom");
+    setVerification(null);
+  };
+
+  const changeEdit = (key: string, value: string) => {
+    setEdits((previous) => ({ ...previous, [key]: value }));
+    setVerification(null);
+    if (value.trim() !== "" && !keep.has(key)) {
+      // Editing a field means keeping it.
+      const next = new Set(keep);
+      next.add(key);
+      setKeep(next);
+      setPreset("custom");
+    }
+  };
+
+  const exportImage = async () => {
+    if (!loaded || !support || support === "read-only") return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = buildExport(
+        loaded.bytes,
+        loaded.format,
+        loaded.metadata,
+        keep,
+        edits,
+      );
+      const report = await verifyExport(
+        loaded.bytes,
+        result.bytes,
+        loaded.format,
+        loaded.metadata,
+        result,
+      );
+      setVerification(report);
+      const base = loaded.name.replace(/\.[^.]+$/, "") || "photo";
+      const suffix =
+        result.removedIds.length > 0
+          ? "-clean"
+          : result.editedKeys.length > 0
+            ? "-edited"
+            : "-copy";
+      const filename = `${base}${suffix}.${extensionFor(loaded.format)}`;
+      downloadBlob(
+        new Blob([result.bytes.buffer as ArrayBuffer], {
+          type: `image/${loaded.format === "jpeg" ? "jpeg" : loaded.format}`,
+        }),
+        filename,
+      );
+      setStatus(
+        `Exported ${filename}. ${report.removedVerified.length} removed fields verified gone; pixel data ${report.pixelIdentical ? "byte-identical" : "changed"}.`,
+      );
+    } catch (exportError) {
+      setError(
+        exportError instanceof Error
+          ? exportError.message
+          : "Export failed.",
+      );
+      setStatus("Export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportReport = () => {
+    if (!loaded) return;
+    const report = {
+      tool: "exif-scrub",
+      version: "0.1.0",
+      generated: new Date().toISOString(),
+      file: {
+        name: loaded.name,
+        format: loaded.format,
+        sizeBytes: loaded.bytes.length,
+      },
+      preset,
+      fields: fields.map((field) => ({
+        group: field.group,
+        name: field.name,
+        value: field.value,
+        risk: field.risk,
+        action:
+          support === "strip-only"
+            ? field.group === "File"
+              ? "kept"
+              : "removed"
+            : keep.has(field.id)
+              ? "kept"
+              : "removed",
+        ...(edits[field.id]?.trim()
+          ? { editedValue: edits[field.id]?.trim() }
+          : {}),
+      })),
+      verification,
+    };
+    downloadBlob(
+      new Blob([JSON.stringify(report, null, 2) + "\n"], {
+        type: "application/json",
+      }),
+      `${loaded.name.replace(/\.[^.]+$/, "") || "photo"}-metadata-report.json`,
+    );
+    setStatus("Metadata report downloaded.");
+  };
+
+  const groupedFields = useMemo(() => {
+    const groups = new Map<string, MetaField[]>();
+    for (const group of GROUP_ORDER) {
+      const inGroup = fields.filter((field) => field.group === group);
+      if (inGroup.length > 0) groups.set(group, inGroup);
+    }
+    for (const field of fields) {
+      if (!groups.has(field.group)) groups.set(field.group, [field]);
+    }
+    return [...groups.entries()];
+  }, [fields]);
+
+  const absentEditable = EDITABLE_FIELDS.filter(
+    (def) => !fields.some((field) => field.id === def.key),
+  );
+
+  return (
+    <div className={dragOver ? "app drag-over" : "app"}>
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
+      <header className="topbar">
+        <div className="brand">
+          <svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">
+            <rect width="100" height="100" rx="20" fill="#0f172a" />
+            <rect x="14" y="22" width="72" height="56" rx="8" fill="none" stroke="#f8fafc" strokeWidth="6" />
+            <circle cx="36" cy="42" r="7" fill="#fbbf24" />
+            <path d="M14 68 L42 48 L58 60 L72 50 L86 62 L86 78 L14 78 Z" fill="#38bdf8" />
+          </svg>
+          <span className="wordmark">exif-scrub</span>
+          <span className="wordmark-sub">photo metadata, scrubbed locally</span>
+        </div>
+        <div className="topbar-actions">
+          <a
+            className="topbar-link"
+            href="https://github.com/enonymous1/exif-scrub"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+          <ThemePicker mode={themeMode} onChange={setThemeMode} />
+        </div>
+      </header>
+
+      <main id="main" className="main">
+        <section className="intro">
+          <h1>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
+          <p>
+            Drop a photo to inspect its EXIF, GPS, XMP, and IPTC metadata,
+            choose what to keep, edit a few fields, and export a cleaned
+            copy. <strong>Nothing is uploaded</strong> — this page runs
+            under a Content Security Policy of{" "}
+            <code>connect-src &apos;none&apos;</code>, so the browser itself
+            blocks it from opening any network connection.
+          </p>
+        </section>
+
+        <section
+          className="dropzone"
+          aria-label="Load a photo"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <p className="dropzone-title">
+            {dragOver ? "Drop the photo to inspect it" : "Drag & drop a photo anywhere"}
+          </p>
+          <p className="dropzone-sub">
+            …or paste an image (Ctrl+V). Pasted screenshots usually
+            carry no EXIF — that result is shown honestly too.
+          </p>
+          <button
+            type="button"
+            className="button primary dropzone-button"
+            onClick={(event) => {
+              event.stopPropagation();
+              fileInputRef.current?.click();
+            }}
+          >
+            Choose a photo
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,.heic,.heif,.avif,.tif,.tiff"
+            className="visually-hidden"
+            aria-label="Choose a photo file"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void loadFile(file);
+              event.target.value = "";
+            }}
+          />
+        </section>
+        <div className="sample-row">
+          <button type="button" className="button secondary" onClick={() => void loadSample()} disabled={busy}>
+            Try the fictional sample photo
+          </button>
+          <span className="sample-note">
+            Drawn in your browser, planted with GPS at Null Island (0, 0),
+            serial FICTIONAL-0001, and a sample artist name.
+          </span>
+        </div>
+
+        <p className="status" role="status" aria-live="polite">
+          {status}
+        </p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {loaded && support && (
+          <section className="workspace" aria-label="Photo metadata">
+            <div className="preview-column">
+              <div className="card preview-card">
+                {loaded.previewUrl && !previewFailed ? (
+                  <img
+                    className="preview"
+                    src={loaded.previewUrl}
+                    alt={`Preview of ${loaded.name}`}
+                    onError={() => setPreviewFailed(true)}
+                  />
+                ) : (
+                  <div className="preview-placeholder">
+                    <p>No preview — this browser cannot render {FORMAT_LABELS[loaded.format]}.</p>
+                    <p>Metadata below is still readable.</p>
+                  </div>
+                )}
+                <dl className="file-facts">
+                  <div>
+                    <dt>File</dt>
+                    <dd>{loaded.name}</dd>
+                  </div>
+                  <div>
+                    <dt>Format</dt>
+                    <dd>
+                      {FORMAT_LABELS[loaded.format]} ·{" "}
+                      {support === "full"
+                        ? "view, edit & export"
+                        : support === "strip-only"
+                          ? "view & strip-all export"
+                          : "read-only"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Size</dt>
+                    <dd>{formatBytes(loaded.bytes.length)}</dd>
+                  </div>
+                  <div>
+                    <dt>Fields</dt>
+                    <dd>
+                      {fields.length} found · {riskCounts.high} high ·{" "}
+                      {riskCounts.medium} medium · {riskCounts.low} low risk
+                    </dd>
+                  </div>
+                </dl>
+                {loaded.metadata.warnings.map((warning) => (
+                  <p key={warning} className="warning">
+                    {warning}
+                  </p>
+                ))}
+              </div>
+
+              <div className="card export-card">
+                <h2>Export</h2>
+                {support === "full" && (
+                  <>
+                    <div className="preset-row" role="group" aria-label="Privacy preset">
+                      {(Object.keys(PRESET_LABELS) as (keyof typeof PRESET_LABELS)[]).map(
+                        (key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            className={preset === key ? "button preset active" : "button preset"}
+                            aria-pressed={preset === key}
+                            onClick={() => applyPreset(key)}
+                          >
+                            {PRESET_LABELS[key]}
+                          </button>
+                        ),
+                      )}
+                      {preset === "custom" && (
+                        <span className="preset-custom" aria-live="polite">
+                          Custom selection
+                        </span>
+                      )}
+                    </div>
+                    <p className="export-note">
+                      Share-safe (default) removes high and medium risk
+                      fields and keeps camera settings. The compressed
+                      image data is copied byte for byte — never
+                      re-encoded, so quality does not change.
+                    </p>
+                    {orientationWarning && (
+                      <p className="warning">
+                        Orientation is marked for removal. Without it, some
+                        viewers will display this photo rotated. Keep it
+                        unless the pixels are already upright.
+                      </p>
+                    )}
+                  </>
+                )}
+                {support === "strip-only" && (
+                  <p className="export-note">
+                    {FORMAT_LABELS[loaded.format]} export removes all
+                    metadata chunks and copies the image data byte for
+                    byte. Per-field editing is JPEG-only.
+                  </p>
+                )}
+                {support === "read-only" && (
+                  <p className="export-note">
+                    {FORMAT_LABELS[loaded.format]} is read-only here: the
+                    browser cannot rewrite it losslessly. Convert to JPEG
+                    first if you need a cleaned copy.
+                  </p>
+                )}
+                <div className="export-actions">
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => void exportImage()}
+                    disabled={busy || support === "read-only" || Object.keys(editErrors).length > 0}
+                  >
+                    Download cleaned copy
+                  </button>
+                  <button type="button" className="button secondary" onClick={exportReport}>
+                    JSON report
+                  </button>
+                </div>
+                {verification && (
+                  <div className="verification" aria-label="Export verification">
+                    <h3>Export verified by re-parsing the new file</h3>
+                    <ul>
+                      <li>
+                        {verification.removedVerified.length} removed field
+                        {verification.removedVerified.length === 1 ? "" : "s"}{" "}
+                        confirmed gone
+                        {verification.removedStillPresent.length > 0 &&
+                          ` — WARNING, still present: ${verification.removedStillPresent.join(", ")}`}
+                      </li>
+                      <li>
+                        {verification.keptPresent.length} kept fields confirmed present
+                        {verification.keptMissing.length > 0 &&
+                          ` — missing after export: ${verification.keptMissing.join(", ")}`}
+                      </li>
+                      <li>
+                        Pixel data{" "}
+                        {verification.pixelIdentical
+                          ? "byte-identical to the original"
+                          : "DIFFERS from the original"}
+                      </li>
+                      <li>
+                        Size {formatBytes(verification.originalSize)} →{" "}
+                        {formatBytes(verification.exportedSize)}
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="fields-column">
+              {fields.length === 0 ? (
+                <div className="card empty-fields">
+                  <h2>No metadata found</h2>
+                  <p>
+                    This file carries no EXIF, GPS, XMP, or IPTC metadata
+                    that exif-scrub can read. That is common for
+                    screenshots, pasted images, and photos that already
+                    passed through a messaging app (most strip metadata
+                    on upload). Nothing to scrub — sharing it as-is does
+                    not leak metadata.
+                  </p>
+                </div>
+              ) : (
+                groupedFields.map(([group, groupFields]) => (
+                  <details key={group} className="card field-group" open>
+                    <summary>
+                      <span>{group}</span>
+                      <span className="group-count">{groupFields.length}</span>
+                    </summary>
+                    <ul className="field-list">
+                      {groupFields.map((field) => (
+                        <FieldRow
+                          key={field.id}
+                          field={field}
+                          kept={
+                            support === "strip-only"
+                              ? field.group === "File"
+                              : keep.has(field.id)
+                          }
+                          editable={support === "full"}
+                          editValue={edits[field.id] ?? ""}
+                          editError={editErrors[field.id]}
+                          onToggle={() => toggleKeep(field)}
+                          onEdit={(value) => changeEdit(field.id, value)}
+                        />
+                      ))}
+                    </ul>
+                  </details>
+                ))
+              )}
+
+              {support === "full" && absentEditable.length > 0 && (
+                <details className="card field-group">
+                  <summary>
+                    <span>Add a field</span>
+                    <span className="group-count">{absentEditable.length}</span>
+                  </summary>
+                  <p className="export-note">
+                    These editable fields are not in the photo. Fill one in
+                    to add it on export; leave blank to add nothing.
+                  </p>
+                  <ul className="field-list">
+                    {absentEditable.map((def) => (
+                      <li key={def.key} className="field-row">
+                        <div className="field-main">
+                          <span className="field-label">{def.label}</span>
+                          <span className="field-value muted">Not present</span>
+                          <label className="edit-label">
+                            <span className="visually-hidden">
+                              Add {def.label} ({def.hint})
+                            </span>
+                            <input
+                              type="text"
+                              value={edits[def.key] ?? ""}
+                              placeholder={def.hint}
+                              onChange={(event) => changeEdit(def.key, event.target.value)}
+                              aria-invalid={Boolean(editErrors[def.key])}
+                            />
+                          </label>
+                          {editErrors[def.key] && (
+                            <span className="edit-error">{editErrors[def.key]}</span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </section>
+        )}
+
+        <section className="card matrix" aria-label="Format support" tabIndex={0}>
+          <h2>What works with each format</h2>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Format</th>
+                <th scope="col">View metadata</th>
+                <th scope="col">Edit / choose fields</th>
+                <th scope="col">Cleaned export</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>JPEG</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Lossless, per-field</td>
+              </tr>
+              <tr>
+                <td>PNG</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Strip all metadata chunks</td>
+              </tr>
+              <tr>
+                <td>WebP</td>
+                <td>Yes (EXIF chunk)</td>
+                <td>No</td>
+                <td>Strip EXIF/XMP chunks</td>
+              </tr>
+              <tr>
+                <td>HEIC / AVIF / TIFF</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Read-only</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="export-note">
+            Exports never overwrite your original and never re-encode the
+            image: metadata segments/chunks are removed or rebuilt and the
+            compressed pixel data is copied byte for byte, then verified
+            by re-parsing the result.
+          </p>
+        </section>
+
+        <section className="card faq" aria-label="How it works and limitations">
+          <h2>How it works, and its limits</h2>
+          <ul>
+            <li>
+              <strong>Private by construction.</strong> No uploads, no
+              analytics, no external fonts or scripts. The built page
+              carries <code>connect-src &apos;none&apos;</code>, so even
+              a compromised script could not phone home with your photo.
+            </li>
+            <li>
+              <strong>Risk tiers are advice, not law.</strong> GPS,
+              serials, owner names, and the embedded thumbnail are high
+              risk; timestamps and device details medium; exposure
+              settings low. Unrecognized fields default to medium and
+              are removed by Share-safe.
+            </li>
+            <li>
+              <strong>MakerNote offsets.</strong> If you keep a
+              manufacturer MakerNote while other EXIF changes, its
+              internal offsets may no longer line up. Share-safe removes
+              it; Edit only with no changes preserves the whole EXIF
+              block byte-for-byte.
+            </li>
+            <li>
+              <strong>Unknown tags.</strong> Tags the EXIF writer does
+              not understand survive only when EXIF is left completely
+              unchanged; the tool warns you when they are present.
+            </li>
+            <li>
+              Built with{" "}
+              <a href="https://github.com/MikeKovarik/exifr" target="_blank" rel="noopener noreferrer">
+                exifr
+              </a>{" "}
+              for reading and{" "}
+              <a href="https://github.com/hMatoba/piexifjs" target="_blank" rel="noopener noreferrer">
+                piexifjs
+              </a>{" "}
+              for JPEG EXIF writing. Source on{" "}
+              <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
+                GitHub
+              </a>
+              .
+            </li>
+          </ul>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <p>
+          exif-scrub v0.1.0 · Your photos never leave this tab ·{" "}
+          <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
+            Source
+          </a>
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+function FieldRow({
+  field,
+  kept,
+  editable,
+  editValue,
+  editError,
+  onToggle,
+  onEdit,
+}: {
+  field: MetaField;
+  kept: boolean;
+  editable: boolean;
+  editValue: string;
+  editError: string | undefined;
+  onToggle: () => void;
+  onEdit: (value: string) => void;
+}) {
+  const def = field.editableKey ? editableDefForKey(field.editableKey) : undefined;
+  const isDisplay = field.removal.kind === "display";
+  return (
+    <li className={kept ? "field-row" : "field-row removed"}>
+      <div className="field-main">
+        <span className="field-label">
+          {field.label}
+          <span className={`risk-badge risk-${field.risk}`} title={field.riskReason}>
+            {RISK_LABELS[field.risk]}
+          </span>
+        </span>
+        <span className="field-value">{field.value || "(empty)"}</span>
+        <span className="field-reason">{field.riskReason}</span>
+        {editable && def && (
+          <label className="edit-label">
+            <span className="visually-hidden">
+              Edit {def.label} ({def.hint})
+            </span>
+            <input
+              type="text"
+              value={editValue}
+              placeholder={`Edit: ${def.hint}`}
+              disabled={!kept && editValue === ""}
+              onChange={(event) => onEdit(event.target.value)}
+              aria-invalid={Boolean(editError)}
+            />
+          </label>
+        )}
+        {editError && <span className="edit-error">{editError}</span>}
+      </div>
+      <div className="field-action">
+        {editable && !isDisplay ? (
+          <label className="keep-toggle">
+            <input
+              type="checkbox"
+              checked={kept}
+              onChange={onToggle}
+              aria-label={`Keep ${field.label}`}
+            />
+            <span>{kept ? "Keep" : "Remove"}</span>
+          </label>
+        ) : (
+          <span className={kept ? "action-tag kept" : "action-tag removed"}>
+            {kept ? "Kept" : "Removed"}
+          </span>
+        )}
+      </div>
+    </li>
+  );
+}

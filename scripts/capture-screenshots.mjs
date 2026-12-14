@@ -1,0 +1,271 @@
+#!/usr/bin/env node
+/**
+ * Screenshot + accessibility + privacy verification.
+ *
+ * Serves the production build (dist/) locally under /exif-scrub/ on
+ * the next available port, drives headless Chromium via
+ * playwright-core device descriptors (Desktop Chrome, Pixel 7 — real
+ * DPR/touch/mobile-UA, not a bare width resize), loads the fictional
+ * sample photo, and writes:
+ *   screenshots/desktop-{dark,light}.png
+ *   screenshots/mobile-{dark,light}.png
+ *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
+ *                              axe results, external-request log
+ *
+ * Fails on any axe violation and on any network request that leaves
+ * localhost (the connect-src 'none' claim, proven in a real browser).
+ *
+ * Prerequisite: npm run build
+ * Usage (single line, PowerShell-safe):
+ *   npm run screenshots
+ */
+import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, devices } from "playwright-core";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DIST = join(ROOT, "dist");
+const SHOTS = join(ROOT, "screenshots");
+const PREFERRED_PORT = 8779;
+
+if (!existsSync(join(DIST, "index.html"))) {
+  console.error("dist/index.html missing — run npm run build first.");
+  process.exit(1);
+}
+mkdirSync(SHOTS, { recursive: true });
+
+const MIME = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".txt": "text/plain",
+  ".xml": "application/xml",
+};
+
+function serveDist() {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      const url = new URL(req.url, "http://127.0.0.1");
+      let path = decodeURIComponent(url.pathname);
+      if (!path.startsWith("/exif-scrub/") && path !== "/exif-scrub") {
+        res.writeHead(404).end("not found");
+        return;
+      }
+      path = path.replace(/^\/exif-scrub\/?/, "") || "index.html";
+      const file = join(DIST, path);
+      if (!file.startsWith(DIST) || !existsSync(file)) {
+        res.writeHead(404).end("not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+      res.end(readFileSync(file));
+    });
+    const tryPort = (port) => {
+      server.once("error", () => tryPort(port + 1));
+      server.listen(port, "127.0.0.1", () => resolve({ server, port }));
+    };
+    tryPort(PREFERRED_PORT);
+  });
+}
+
+function findChromium() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) {
+    return process.env.CHROME_PATH;
+  }
+  const cache = join(homedir(), ".cache", "ms-playwright");
+  if (existsSync(cache)) {
+    for (const entry of readdirSync(cache).sort().reverse()) {
+      const candidates = [
+        join(cache, entry, "chrome-linux64", "chrome"),
+        join(cache, entry, "chrome-linux", "chrome"),
+        join(cache, entry, "chrome-headless-shell-linux64", "chrome-headless-shell"),
+        join(cache, entry, "chrome-win", "chrome.exe"),
+      ];
+      for (const candidate of candidates) {
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+  }
+  for (const name of ["google-chrome", "chromium", "chromium-browser", "chrome"]) {
+    try {
+      const found = execSync(
+        process.platform === "win32" ? `where ${name}` : `command -v ${name}`,
+        { encoding: "utf8" },
+      ).trim().split("\n")[0];
+      if (found) return found;
+    } catch {
+      // keep looking
+    }
+  }
+  return null;
+}
+
+async function runAxe(page, label, results) {
+  const axeSource = readFileSync(join(ROOT, "node_modules/axe-core/axe.min.js"), "utf8");
+  await page.evaluate(axeSource);
+  const report = await page.evaluate(async () => {
+    const result = await window.axe.run(document, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    });
+    return result.violations.map((v) => ({
+      id: v.id,
+      impact: v.impact,
+      nodes: v.nodes.length,
+      targets: v.nodes.slice(0, 5).map((n) => n.target.join(" ")),
+    }));
+  });
+  results.push({ label, violations: report });
+  console.log(`axe ${label}: ${report.length} violations`);
+  return report.length;
+}
+
+async function main() {
+  const executablePath = findChromium();
+  if (!executablePath) {
+    console.error("No Chromium found. Set CHROME_PATH to a Chrome/Chromium binary.");
+    process.exit(1);
+  }
+  const { server, port } = await serveDist();
+  const base = `http://127.0.0.1:${port}/exif-scrub/`;
+  console.log(`Serving dist at ${base} (browser: ${executablePath})`);
+  const browser = await chromium.launch({
+    executablePath,
+    args: ["--no-proxy-server"],
+  });
+  const manifest = {
+    generated: new Date().toISOString(),
+    commit: gitCommit(),
+    shots: [],
+    axe: [],
+    externalRequests: [],
+    checks: {},
+  };
+  let failures = 0;
+
+  const specs = [
+    { name: "desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 } },
+    { name: "desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 } },
+    { name: "mobile-dark", device: "Pixel 7", scheme: "dark" },
+    { name: "mobile-light", device: "Pixel 7", scheme: "light" },
+  ];
+
+  try {
+    for (const spec of specs) {
+      const descriptor = devices[spec.device];
+      const context = await browser.newContext({
+        ...descriptor,
+        ...(spec.viewport ? { viewport: spec.viewport } : {}),
+        colorScheme: spec.scheme,
+        reducedMotion: "reduce",
+      });
+      const page = await context.newPage();
+      page.on("request", (request) => {
+        const url = request.url();
+        if (!url.startsWith(`http://127.0.0.1:${port}/`) && !url.startsWith("blob:") && !url.startsWith("data:")) {
+          manifest.externalRequests.push(url);
+        }
+      });
+      await page.goto(base, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+      await page.waitForFunction(
+        () => document.body.textContent?.includes("FICTIONAL-0001"),
+        null,
+        { timeout: 15000 },
+      );
+      await page.waitForTimeout(400);
+      const file = `screenshots/${spec.name}.png`;
+      await page.screenshot({ path: join(ROOT, file) });
+      const viewport = page.viewportSize();
+      manifest.shots.push({
+        file,
+        device: spec.device,
+        theme: spec.scheme,
+        viewport,
+        deviceScaleFactor: descriptor.deviceScaleFactor,
+        isMobile: descriptor.isMobile,
+        hasTouch: descriptor.hasTouch,
+        userAgent: descriptor.userAgent,
+      });
+      console.log(`shot ${file} (${spec.device}, ${spec.scheme})`);
+      failures += await runAxe(page, spec.name, manifest.axe);
+      await context.close();
+    }
+
+    // Export flow check: download the cleaned sample and confirm the
+    // verification panel reports removed fields gone + identical pixels.
+    const context = await browser.newContext({
+      ...devices["Desktop Chrome"],
+      viewport: { width: 1440, height: 1000 },
+      colorScheme: "dark",
+    });
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("FICTIONAL-0001"),
+      null,
+      { timeout: 15000 },
+    );
+    const downloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download cleaned copy" }).click();
+    const download = await downloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const verificationText = await page
+      .locator(".verification")
+      .textContent();
+    manifest.checks.export = {
+      downloadFilename: download.suggestedFilename(),
+      verification: (verificationText ?? "").replace(/\s+/g, " ").trim(),
+    };
+    console.log(`export check: ${JSON.stringify(manifest.checks.export)}`);
+    if (
+      download.suggestedFilename() !== "sample-photo-clean.jpg" ||
+      !(verificationText ?? "").includes("byte-identical")
+    ) {
+      console.error("FAIL export download/verification check");
+      failures += 1;
+    }
+    await context.close();
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  if (manifest.externalRequests.length > 0) {
+    console.error(`FAIL external requests: ${manifest.externalRequests.join(", ")}`);
+    failures += manifest.externalRequests.length;
+  } else {
+    console.log("OK   zero external network requests");
+  }
+
+  writeFileSync(join(SHOTS, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  if (failures > 0) {
+    console.error(`FAIL ${failures} axe violation(s)/check failure(s)`);
+    process.exit(1);
+  }
+  console.log("OK screenshots + axe (0 violations) + zero external requests");
+}
+
+function gitCommit() {
+  try {
+    return execSync("git rev-parse HEAD", { cwd: ROOT, encoding: "utf8" }).trim();
+  } catch {
+    return "uncommitted";
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

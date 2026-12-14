@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-theme-mode="auto">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!--CSP-->
+    <title>exif-scrub — view, edit &amp; scrub photo metadata locally</title>
+    <meta
+      name="description"
+      content="Drop a photo to see its EXIF, GPS, XMP, and IPTC metadata, choose what to keep, edit a few fields, and export a cleaned copy. Nothing is uploaded: the page runs under CSP connect-src 'none'."
+    />
+    <link rel="canonical" href="https://enonymous1.github.io/exif-scrub/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="exif-scrub — photo metadata, scrubbed locally" />
+    <meta
+      property="og:description"
+      content="See what your photo reveals, remove what it shouldn't. Client-side only, verified lossless exports."
+    />
+    <meta property="og:url" content="https://enonymous1.github.io/exif-scrub/" />
+    <meta property="og:image" content="https://enonymous1.github.io/exif-scrub/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script src="theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <p style="padding: 2rem; font-family: system-ui, sans-serif">
+        exif-scrub needs JavaScript: all metadata reading and scrubbing
+        happens locally in your browser, which is the point. Nothing is
+        uploaded either way.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

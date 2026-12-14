@@ -1,0 +1,83 @@
+{
+  "generated": "2026-12-14T02:19:15.081Z",
+  "commit": "uncommitted",
+  "shots": [
+    {
+      "file": "screenshots/desktop-dark.png",
+      "device": "Desktop Chrome",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+    },
+    {
+      "file": "screenshots/desktop-light.png",
+      "device": "Desktop Chrome",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+    },
+    {
+      "file": "screenshots/mobile-dark.png",
+      "device": "Pixel 7",
+      "theme": "dark",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    },
+    {
+      "file": "screenshots/mobile-light.png",
+      "device": "Pixel 7",
+      "theme": "light",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    }
+  ],
+  "axe": [
+    {
+      "label": "desktop-dark",
+      "violations": []
+    },
+    {
+      "label": "desktop-light",
+      "violations": []
+    },
+    {
+      "label": "mobile-dark",
+      "violations": []
+    },
+    {
+      "label": "mobile-light",
+      "violations": []
+    }
+  ],
+  "externalRequests": [],
+  "checks": {
+    "export": {
+      "downloadFilename": "sample-photo-clean.jpg",
+      "verification": "Export verified by re-parsing the new file33 removed fields confirmed gone21 kept fields confirmed presentPixel data byte-identical to the originalSize 42.1 KB → 38.4 KB"
+    }
+  }
+}

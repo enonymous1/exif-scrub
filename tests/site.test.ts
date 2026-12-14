@@ -1,0 +1,100 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const ROOT = join(__dirname, "..");
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+describe("workflows documentation guard", () => {
+  it("docs/workflows.md names every action used, with vendor and link", () => {
+    const workflowDir = join(ROOT, ".github", "workflows");
+    const actions = new Set<string>();
+    for (const file of readdirSync(workflowDir)) {
+      const text = readFileSync(join(workflowDir, file), "utf8");
+      for (const match of text.matchAll(/uses:\s*([^\s]+)/g)) {
+        if (match[1]) actions.add(match[1]);
+      }
+    }
+    expect(actions.size).toBeGreaterThan(0);
+    const docs = read("docs/workflows.md");
+    for (const action of actions) {
+      expect(docs, `docs/workflows.md should document ${action}`).toContain(action);
+      const repo = action.split("@")[0] ?? "";
+      expect(docs).toContain(`https://github.com/${repo}`);
+    }
+  });
+
+  it("Pages workflow splits validate/build/deploy into separate jobs", () => {
+    const pages = read(".github/workflows/pages.yml");
+    expect(pages).toContain("validate:");
+    expect(pages).toContain("build:");
+    expect(pages).toContain("deploy:");
+    // Upload and deploy must not share a job: deploy job has no upload step.
+    const deploySection = pages.split("\n  deploy:")[1] ?? "";
+    expect(deploySection).toContain("deploy-pages");
+    expect(deploySection).not.toContain("upload-pages-artifact");
+  });
+
+  it("dependabot groups npm and actions monthly", () => {
+    const dependabot = read(".github/dependabot.yml");
+    expect(dependabot).toContain("package-ecosystem: npm");
+    expect(dependabot).toContain("package-ecosystem: github-actions");
+    expect(dependabot.match(/interval: monthly/g)?.length).toBe(2);
+    expect(dependabot).toContain("groups:");
+  });
+});
+
+describe("screenshot manifest guard", () => {
+  it("manifest records device descriptors; mobile shots are truly mobile", () => {
+    const manifestPath = join(ROOT, "screenshots", "manifest.json");
+    expect(existsSync(manifestPath), "run npm run screenshots").toBe(true);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      shots: {
+        file: string;
+        device: string;
+        theme: string;
+        viewport: { width: number; height: number };
+        deviceScaleFactor: number;
+        isMobile: boolean;
+        hasTouch: boolean;
+        userAgent: string;
+      }[];
+      axe: { label: string; violations: unknown[] }[];
+      externalRequests: string[];
+    };
+    expect(manifest.shots).toHaveLength(4);
+    for (const shot of manifest.shots) {
+      expect(existsSync(join(ROOT, shot.file))).toBe(true);
+      expect(shot.userAgent.length).toBeGreaterThan(10);
+      if (shot.file.includes("mobile")) {
+        expect(shot.isMobile).toBe(true);
+        expect(shot.hasTouch).toBe(true);
+        expect(shot.userAgent).toContain("Mobile");
+        expect(shot.device).toBe("Pixel 7");
+      } else {
+        expect(shot.device).toBe("Desktop Chrome");
+      }
+    }
+    expect(manifest.axe).toHaveLength(4);
+    for (const result of manifest.axe) {
+      expect(result.violations).toEqual([]);
+    }
+    expect(manifest.externalRequests).toEqual([]);
+  });
+});
+
+describe("privacy architecture guard", () => {
+  it("vite config injects CSP connect-src none at build time", () => {
+    const config = read("vite.config.ts");
+    expect(config).toContain("connect-src 'none'");
+    expect(config).toContain("default-src 'self'");
+    expect(config).toContain('apply: "build"');
+  });
+
+  it("index.html has no inline script (theme init is external)", () => {
+    const html = read("index.html");
+    expect(html).toContain('src="theme-init.js"');
+    expect(html).not.toMatch(/<script>(?![^<]*src)/);
+    expect(html).toContain('content="light dark"');
+  });
+});
