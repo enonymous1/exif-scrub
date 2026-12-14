@@ -49,7 +49,15 @@ console.log("OK   required static files present (unless FAIL above)");
 
 // External URLs: only documentation/canonical links, never fetched.
 // React's error-decoder URL and XML namespaces are inert strings.
+// Source-link URLs from the history page data module: allowlisted
+// exactly as written there (links only, never fetched), so adding a
+// source updates this guard automatically without opening a domain.
+const historyData = readFileSync(join(ROOT, "src/lib/history.ts"), "utf8");
+const sourceUrls = [...historyData.matchAll(/url: "(https:\/\/[^"]+)"/g)].map(
+  (match) => match[1],
+);
 const allowed = [
+  ...sourceUrls,
   "https://enonymous1.github.io/exif-scrub",
   "https://github.com/enonymous1/exif-scrub",
   "https://github.com/MikeKovarik/exifr",

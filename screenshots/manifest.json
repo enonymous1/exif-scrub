@@ -1,9 +1,10 @@
 {
-  "generated": "2026-12-14T02:19:15.081Z",
-  "commit": "uncommitted",
+  "generated": "2026-12-14T09:10:59.931Z",
+  "commit": "5930675f8ec1aae20b9db7a6998209082166244f",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
+      "view": "tool",
       "device": "Desktop Chrome",
       "theme": "dark",
       "viewport": {
@@ -17,6 +18,7 @@
     },
     {
       "file": "screenshots/desktop-light.png",
+      "view": "tool",
       "device": "Desktop Chrome",
       "theme": "light",
       "viewport": {
@@ -30,6 +32,7 @@
     },
     {
       "file": "screenshots/mobile-dark.png",
+      "view": "tool",
       "device": "Pixel 7",
       "theme": "dark",
       "viewport": {
@@ -43,6 +46,63 @@
     },
     {
       "file": "screenshots/mobile-light.png",
+      "view": "tool",
+      "device": "Pixel 7",
+      "theme": "light",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    },
+    {
+      "file": "screenshots/history-desktop-dark.png",
+      "view": "history",
+      "device": "Desktop Chrome",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+    },
+    {
+      "file": "screenshots/history-desktop-light.png",
+      "view": "history",
+      "device": "Desktop Chrome",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+    },
+    {
+      "file": "screenshots/history-mobile-dark.png",
+      "view": "history",
+      "device": "Pixel 7",
+      "theme": "dark",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+    },
+    {
+      "file": "screenshots/history-mobile-light.png",
+      "view": "history",
       "device": "Pixel 7",
       "theme": "light",
       "viewport": {
@@ -71,6 +131,22 @@
     {
       "label": "mobile-light",
       "violations": []
+    },
+    {
+      "label": "history-desktop-dark",
+      "violations": []
+    },
+    {
+      "label": "history-desktop-light",
+      "violations": []
+    },
+    {
+      "label": "history-mobile-dark",
+      "violations": []
+    },
+    {
+      "label": "history-mobile-light",
+      "violations": []
     }
   ],
   "externalRequests": [],
@@ -78,6 +154,9 @@
     "export": {
       "downloadFilename": "sample-photo-clean.jpg",
       "verification": "Export verified by re-parsing the new file33 removed fields confirmed gone21 kept fields confirmed presentPixel data byte-identical to the originalSize 42.1 KB → 38.4 KB"
+    },
+    "viewSwitch": {
+      "sampleKeptAfterHistoryRoundTrip": true
     }
   }
 }

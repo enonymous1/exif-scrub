@@ -24,10 +24,28 @@ external font or script.
 | --- | --- |
 | ![Mobile dark](screenshots/mobile-dark.png) | ![Mobile light](screenshots/mobile-light.png) |
 
+| History, desktop (dark) | History, mobile (light) |
+| --- | --- |
+| ![History desktop dark](screenshots/history-desktop-dark.png) | ![History mobile light](screenshots/history-mobile-light.png) |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
-Playwright device descriptors — Desktop Chrome and Pixel 7. See
+Playwright device descriptors — Desktop Chrome and Pixel 7, tool and
+history views, dark and light (8 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
+
+## Background & history
+
+The second view (`#/history`) is a sourced reference page: a timeline
+from Exif 1.0 (1995) through Exif 3.1 (2026) — including the GPS,
+timezone, and UTF-8 gaps — a JPEG anatomy diagram tied to what the
+Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
+comparison, what failed (MakerNote, stale thumbnails, Orientation,
+forgeability), good uses, privacy concerns mapped to the presets, and
+numbered primary sources (CIPA, IPTC, Adobe/ISO XMP, C2PA, W3C PNG,
+ExifTool). Content lives as typed data in `src/lib/history.ts` with
+guard tests for chronology, sourcing, and external-link safety.
+Switching views never loses a loaded photo.
 
 ## Privacy model
 
@@ -108,16 +126,16 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 42 Vitest tests
+npm test             # 50 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
-npm run screenshots  # 4 device-descriptor shots + axe + export check
+npm run screenshots  # 8 device-descriptor shots + axe + export/view-switch checks
 npm run fixtures     # regenerate synthetic test fixtures (needs Python + Pillow)
 ```
 
 Pure logic (risk classification, presets, JPEG segment splice,
-PNG/WebP chunk stripping, field model) lives in framework-free modules
+PNG/WebP chunk stripping, field model, hash routing, history content) lives in framework-free modules
 under `src/lib/` and is unit-tested, including a round-trip test on
 the synthetic fixture: parse → Share-safe strip → re-parse asserts
 GPS/serial/artist gone, exposure kept, scan bytes identical. All
@@ -126,9 +144,10 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.1.0: 122,511 B gzip (React + exifr full
-bundle + piexifjs dominate). Budget: 140 KB gzip, enforced by
-`scripts/check-bundle.mjs`.
+Initial JS+CSS measured at v0.2.0: 133,213 B gzip (React + exifr full
+bundle + piexifjs dominate; the history page added ~10.7 KB gzip of
+static content, still within budget, so no lazy chunk). Budget:
+140 KB gzip, enforced by `scripts/check-bundle.mjs`.
 
 ### Workflows
 

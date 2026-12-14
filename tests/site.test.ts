@@ -62,7 +62,7 @@ describe("screenshot manifest guard", () => {
       axe: { label: string; violations: unknown[] }[];
       externalRequests: string[];
     };
-    expect(manifest.shots).toHaveLength(4);
+    expect(manifest.shots).toHaveLength(8);
     for (const shot of manifest.shots) {
       expect(existsSync(join(ROOT, shot.file))).toBe(true);
       expect(shot.userAgent.length).toBeGreaterThan(10);
@@ -75,11 +75,22 @@ describe("screenshot manifest guard", () => {
         expect(shot.device).toBe("Desktop Chrome");
       }
     }
-    expect(manifest.axe).toHaveLength(4);
+    expect(manifest.axe).toHaveLength(8);
     for (const result of manifest.axe) {
       expect(result.violations).toEqual([]);
     }
     expect(manifest.externalRequests).toEqual([]);
+    const files = manifest.shots.map((shot) => shot.file);
+    for (const expected of [
+      "screenshots/desktop-dark.png",
+      "screenshots/mobile-light.png",
+      "screenshots/history-desktop-dark.png",
+      "screenshots/history-desktop-light.png",
+      "screenshots/history-mobile-dark.png",
+      "screenshots/history-mobile-light.png",
+    ]) {
+      expect(files).toContain(expected);
+    }
   });
 });
 

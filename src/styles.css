@@ -659,3 +659,245 @@ a {
     min-width: 560px;
   }
 }
+
+/* Header nav (Tool | Background & history) */
+.topbar-nav {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.nav-link:hover {
+  color: var(--fg);
+  background: var(--surface-muted);
+}
+.nav-link.active {
+  color: var(--primary-fg);
+  background: var(--primary-bg);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* Background & history view */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.history-section > p,
+.history-section li p {
+  max-width: 72ch;
+}
+.history-section h2 {
+  font-size: 1.35rem;
+}
+.history-section h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+}
+.history-note {
+  color: var(--muted);
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.4rem;
+  border-left: 2px solid var(--border);
+  display: grid;
+  gap: 1.4rem;
+}
+.timeline-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 1rem;
+}
+.timeline-entry::before {
+  content: "";
+  position: absolute;
+  left: calc(-1.4rem - 7px);
+  top: 0.45rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+}
+.timeline-date {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+  color: var(--accent-strong);
+  font-size: 0.95rem;
+}
+.timeline-entry p {
+  margin: 0;
+  color: var(--muted);
+}
+.timeline-entry h3 {
+  color: var(--fg);
+}
+.source-refs {
+  white-space: nowrap;
+}
+.source-refs a {
+  font-size: 0.82em;
+  text-decoration: none;
+  padding: 0.1rem 0.15rem;
+}
+.source-refs a:hover {
+  text-decoration: underline;
+}
+.anatomy-scroll,
+.table-scroll {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.anatomy-svg {
+  min-width: 900px;
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.anatomy-box rect {
+  fill: var(--surface-muted);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+.anatomy-box.tone-drop rect {
+  fill: var(--risk-high-bg);
+  stroke: var(--risk-high-fg);
+}
+.anatomy-box.tone-rebuild rect,
+.anatomy-box.tone-mixed rect {
+  fill: var(--risk-medium-bg);
+  stroke: var(--risk-medium-fg);
+}
+.anatomy-box.tone-pixels rect {
+  fill: var(--risk-low-bg);
+  stroke: var(--risk-low-fg);
+}
+.anatomy-label {
+  fill: var(--fg);
+  font-size: 15px;
+  font-weight: 700;
+}
+.anatomy-sub {
+  fill: var(--muted);
+  font-size: 11.5px;
+}
+.anatomy-caption {
+  fill: var(--muted);
+  font-size: 13px;
+}
+.anatomy-connector {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.history-table caption {
+  text-align: left;
+  font-weight: 650;
+  padding-bottom: 0.5rem;
+}
+.history-table th,
+.history-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.55rem 0.6rem;
+  border-top: 1px solid var(--border);
+}
+.history-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.comparison-table {
+  min-width: 980px;
+}
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.15rem;
+}
+.note-list p {
+  margin: 0;
+  color: var(--muted);
+}
+.mitigation {
+  margin-top: 0.35rem !important;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-muted);
+  border-radius: 0 8px 8px 0;
+  color: var(--fg) !important;
+  font-size: 0.93rem;
+}
+.advice-list {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.7rem;
+  color: var(--muted);
+  max-width: 72ch;
+}
+.advice-list strong {
+  color: var(--fg);
+}
+.history-cta {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.source-list {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 85ch;
+}
+.source-list li:target {
+  background: var(--surface-muted);
+  border-radius: 6px;
+}
+.source-list a {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+  }
+  .nav-link {
+    flex: 1;
+    justify-content: center;
+  }
+  .timeline-entry {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+  .history-table {
+    min-width: 560px;
+  }
+}

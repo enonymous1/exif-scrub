@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HistoryPage } from "./components/HistoryPage";
 import { ThemePicker } from "./components/ThemePicker";
+import { hashForView, parseRoute, type View } from "./lib/route";
 import { formatBytes } from "./lib/bytes";
 import {
   EDITABLE_FIELDS,
@@ -73,6 +75,10 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<View>(() => parseRoute(window.location.hash));
+  const toolHeadingRef = useRef<HTMLHeadingElement>(null);
+  const historyHeadingRef = useRef<HTMLHeadingElement>(null);
+  const firstViewRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
 
@@ -92,6 +98,24 @@ export default function App() {
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [themeMode]);
+
+  /* Hash routing: #/history vs the tool. Tool stays mounted (hidden)
+     so a loaded photo and selections survive view switches. */
+  useEffect(() => {
+    const onHashChange = () => setView(parseRoute(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (firstViewRef.current) {
+      firstViewRef.current = false;
+      return;
+    }
+    const heading = view === "history" ? historyHeadingRef.current : toolHeadingRef.current;
+    heading?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [view]);
 
   const loadBytes = useCallback(async (name: string, bytes: Uint8Array) => {
     setBusy(true);
@@ -150,12 +174,16 @@ export default function App() {
       event.preventDefault();
       setDragOver(false);
       const file = event.dataTransfer?.files?.[0];
-      if (file) void loadFile(file);
+      if (file) {
+        window.location.hash = hashForView("tool");
+        void loadFile(file);
+      }
     };
     const onPaste = (event: ClipboardEvent) => {
       const file = event.clipboardData?.files?.[0];
       if (file) {
         event.preventDefault();
+        window.location.hash = hashForView("tool");
         void loadFile(file);
       }
     };
@@ -302,7 +330,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.1.0",
+      version: "0.2.0",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -370,6 +398,22 @@ export default function App() {
           <span className="wordmark">exif-scrub</span>
           <span className="wordmark-sub">photo metadata, scrubbed locally</span>
         </div>
+        <nav className="topbar-nav" aria-label="Views">
+          <a
+            className={view === "tool" ? "nav-link active" : "nav-link"}
+            href="#/"
+            aria-current={view === "tool" ? "page" : undefined}
+          >
+            Tool
+          </a>
+          <a
+            className={view === "history" ? "nav-link active" : "nav-link"}
+            href="#/history"
+            aria-current={view === "history" ? "page" : undefined}
+          >
+            Background &amp; history
+          </a>
+        </nav>
         <div className="topbar-actions">
           <a
             className="topbar-link"
@@ -384,15 +428,18 @@ export default function App() {
       </header>
 
       <main id="main" className="main">
+        <div hidden={view !== "tool"}>
         <section className="intro">
-          <h1>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
+          <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
           <p>
             Drop a photo to inspect its EXIF, GPS, XMP, and IPTC metadata,
             choose what to keep, edit a few fields, and export a cleaned
             copy. <strong>Nothing is uploaded</strong> — this page runs
             under a Content Security Policy of{" "}
             <code>connect-src &apos;none&apos;</code>, so the browser itself
-            blocks it from opening any network connection.
+            blocks it from opening any network connection. New to this?{" "}
+            <a href="#/history">Read the background &amp; history</a> —
+            where EXIF came from, what failed, and what to remove.
           </p>
         </section>
 
@@ -774,11 +821,15 @@ export default function App() {
             </li>
           </ul>
         </section>
+        </div>
+        <div hidden={view !== "history"}>
+          <HistoryPage headingRef={historyHeadingRef} />
+        </div>
       </main>
 
       <footer className="footer">
         <p>
-          exif-scrub v0.1.0 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.2.0 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

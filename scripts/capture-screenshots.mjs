@@ -7,8 +7,9 @@
  * playwright-core device descriptors (Desktop Chrome, Pixel 7 — real
  * DPR/touch/mobile-UA, not a bare width resize), loads the fictional
  * sample photo, and writes:
- *   screenshots/desktop-{dark,light}.png
- *   screenshots/mobile-{dark,light}.png
+ *   screenshots/desktop-{dark,light}.png      (tool, sample loaded)
+ *   screenshots/mobile-{dark,light}.png       (tool, sample loaded)
+ *   screenshots/history-{desktop,mobile}-{dark,light}.png
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -150,10 +151,14 @@ async function main() {
   let failures = 0;
 
   const specs = [
-    { name: "desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 } },
-    { name: "desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 } },
-    { name: "mobile-dark", device: "Pixel 7", scheme: "dark" },
-    { name: "mobile-light", device: "Pixel 7", scheme: "light" },
+    { name: "desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 }, view: "tool" },
+    { name: "desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 }, view: "tool" },
+    { name: "mobile-dark", device: "Pixel 7", scheme: "dark", view: "tool" },
+    { name: "mobile-light", device: "Pixel 7", scheme: "light", view: "tool" },
+    { name: "history-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 }, view: "history" },
+    { name: "history-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 }, view: "history" },
+    { name: "history-mobile-dark", device: "Pixel 7", scheme: "dark", view: "history" },
+    { name: "history-mobile-light", device: "Pixel 7", scheme: "light", view: "history" },
   ];
 
   try {
@@ -172,19 +177,31 @@ async function main() {
           manifest.externalRequests.push(url);
         }
       });
-      await page.goto(base, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
-      await page.waitForFunction(
-        () => document.body.textContent?.includes("FICTIONAL-0001"),
-        null,
-        { timeout: 15000 },
-      );
+      await page.goto(spec.view === "history" ? `${base}#/history` : base, {
+        waitUntil: "networkidle",
+      });
+      if (spec.view === "history") {
+        // Deep link must land on the history view directly.
+        await page.waitForFunction(
+          () => document.body.textContent?.includes("how photos learned to talk"),
+          null,
+          { timeout: 15000 },
+        );
+      } else {
+        await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+        await page.waitForFunction(
+          () => document.body.textContent?.includes("FICTIONAL-0001"),
+          null,
+          { timeout: 15000 },
+        );
+      }
       await page.waitForTimeout(400);
       const file = `screenshots/${spec.name}.png`;
       await page.screenshot({ path: join(ROOT, file) });
       const viewport = page.viewportSize();
       manifest.shots.push({
         file,
+        view: spec.view,
         device: spec.device,
         theme: spec.scheme,
         viewport,
@@ -206,6 +223,12 @@ async function main() {
       colorScheme: "dark",
     });
     const page = await context.newPage();
+    page.on("request", (request) => {
+      const url = request.url();
+      if (!url.startsWith(`http://127.0.0.1:${port}/`) && !url.startsWith("blob:") && !url.startsWith("data:")) {
+        manifest.externalRequests.push(url);
+      }
+    });
     await page.goto(base, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
     await page.waitForFunction(
@@ -234,6 +257,29 @@ async function main() {
       !(verificationText ?? "").includes("byte-identical")
     ) {
       console.error("FAIL export download/verification check");
+      failures += 1;
+    }
+    // View switching must not lose the loaded sample or its state,
+    // and history must make zero external requests (tracked globally).
+    await page.getByRole("link", { name: "Background & history", exact: true }).click();
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("how photos learned to talk"),
+      null,
+      { timeout: 15000 },
+    );
+    await page.goBack();
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("FICTIONAL-0001"),
+      null,
+      { timeout: 15000 },
+    );
+    const sampleKept = await page.evaluate(() =>
+      document.body.textContent?.includes("sample-photo.jpg"),
+    );
+    manifest.checks.viewSwitch = { sampleKeptAfterHistoryRoundTrip: sampleKept };
+    console.log(`view-switch check: ${JSON.stringify(manifest.checks.viewSwitch)}`);
+    if (!sampleKept) {
+      console.error("FAIL loaded sample lost after history round-trip");
       failures += 1;
     }
     await context.close();
