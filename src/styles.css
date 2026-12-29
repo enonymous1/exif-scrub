@@ -483,7 +483,10 @@ code {
   font-weight: 700;
   font-size: 1.05rem;
   cursor: pointer;
-  list-style-position: outside;
+  list-style: none;
+}
+.field-group summary::-webkit-details-marker {
+  display: none;
 }
 .group-count {
   background: var(--surface-muted);
@@ -492,6 +495,31 @@ code {
   padding: 0.05rem 0.55rem;
   font-size: 0.85rem;
   font-weight: 650;
+}
+/* Disclosure chevron: display:flex on summary suppresses the native
+   marker in Chromium, so groups looked like static headings. Purely
+   decorative (aria-hidden in markup); native summary semantics
+   announce expanded/collapsed. Points right when closed, down when
+   open, pinned to the right edge past the count pill. */
+.group-chevron {
+  order: 3;
+  margin-left: auto;
+  margin-right: 0.25rem;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.field-group[open] > summary .group-chevron {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-chevron {
+    transition: none;
+  }
 }
 .field-list {
   list-style: none;

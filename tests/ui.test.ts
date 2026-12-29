@@ -136,7 +136,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readFileSync(join(__dirname, "..", "package.json"), "utf8"),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.3.2");
+    expect(pkg.version).toBe("0.3.3");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -146,5 +146,35 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
       vite: "8.4.6",
       vitest: "5.1.2",
     });
+  });
+});
+
+describe("field-group disclosure chevron (v0.3.3)", () => {
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+
+  it("every field-group summary carries a decorative chevron", () => {
+    const summaries = app.match(/<summary>/g) ?? [];
+    const chevrons =
+      app.match(/<span className="group-chevron" aria-hidden="true" \/>/g) ?? [];
+    expect(summaries.length).toBe(2);
+    expect(chevrons.length).toBe(summaries.length);
+  });
+
+  it("chevron points right closed, down open, at the right edge", () => {
+    expect(css).toMatch(
+      /\.group-chevron \{[^}]*margin-left: auto;[^}]*transform: rotate\(-45deg\);/s,
+    );
+    expect(css).toMatch(
+      /\.field-group\[open\] > summary \.group-chevron \{[^}]*transform: rotate\(45deg\);/s,
+    );
+  });
+
+  it("native marker stays suppressed and motion is reducible", () => {
+    expect(css).toMatch(/\.field-group summary \{[^}]*list-style: none;/s);
+    expect(css).toContain(".field-group summary::-webkit-details-marker");
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.group-chevron \{\s*transition: none;/s,
+    );
   });
 });

@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.3.3 - 2026-12-29
+
+Field-group headers now show they collapse. Justin spotted that the
+group headers gave no sign of being expandable.
+
+- Root cause: the group summary is a flex row (title plus count
+  pill), and `display: flex` suppresses the native disclosure
+  marker in Chromium, so the headers read as static headings even
+  though clicking them collapsed the group.
+- Added a decorative chevron at the right edge of every field-group
+  header, including Add a field: points right when closed, down
+  when open, themed via the muted color in both palettes, rotation
+  animation disabled under `prefers-reduced-motion`. Native summary
+  semantics still announce expanded and collapsed; the chevron is
+  `aria-hidden`. The native marker is now suppressed explicitly so
+  Safari does not show a second indicator.
+- Guard tests pin the chevron markup, both rotation states, marker
+  suppression, and the reduced-motion rule. Screenshots refreshed;
+  loaded-state shots show the chevrons.
+- A loaded-state UI/UX audit ran alongside (Desktop Chrome and
+  Pixel 7, dark and light, real clicks). No other clear defects
+  found; design judgment calls are ranked in the delivery note,
+  not built.
+
 ## v0.3.2 - 2026-12-29
 
 Dependency bumps folded in from Dependabot PR #2, plus three UI

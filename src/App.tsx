@@ -381,7 +381,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.3.2",
+      version: "0.3.3",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -836,6 +836,7 @@ export default function App() {
                   <details key={group} className="card field-group" open>
                     <summary>
                       <span>{group}</span>
+                      <span className="group-chevron" aria-hidden="true" />
                       <span className="group-count">
                         {groupRemovalSummary(groupFields, isKept).label}
                       </span>
@@ -861,6 +862,7 @@ export default function App() {
                 <details className="card field-group">
                   <summary>
                     <span>Add a field</span>
+                    <span className="group-chevron" aria-hidden="true" />
                     <span className="group-count">
                       {
                         absentEditable.filter((def) => edits[def.key]?.trim())
@@ -1043,7 +1045,7 @@ export default function App() {
 
       <footer className="footer">
         <p>
-          exif-scrub v0.3.2 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.3.3 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

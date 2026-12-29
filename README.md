@@ -152,7 +152,7 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.3.2: 134,976 B gzip (React + exifr full
+Initial JS+CSS measured at v0.3.3: 135,094 B gzip (React + exifr full
 bundle + piexifjs dominate; the history page and v0.3.0 UI work stay
 within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
 `scripts/check-bundle.mjs`.
