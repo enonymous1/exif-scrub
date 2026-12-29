@@ -11,7 +11,7 @@ See what your photo reveals. Remove what it shouldn't.
 Drop, pick, or paste a photo and exif-scrub shows its EXIF, GPS, XMP,
 and IPTC metadata grouped by privacy risk, lets you choose what to
 keep, edit a whitelisted set of fields, and export a cleaned copy.
-**Nothing is uploaded** — the built page carries a Content Security
+**Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
 external font or script.
@@ -34,15 +34,15 @@ external font or script.
 
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
-Playwright device descriptors — Desktop Chrome and Pixel 7, tool and
-history views, dark and light (8 shots). See
+Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
+history views, dark and light, 8 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history
 
 The second view (`#/history`) is a sourced reference page: a timeline
-from Exif 1.0 (1995) through Exif 3.1 (2026) — including the GPS,
-timezone, and UTF-8 gaps — a JPEG anatomy diagram tied to what the
+from Exif 1.0 (1995) through Exif 3.1 (2026), including the GPS,
+timezone, and UTF-8 gaps; a JPEG anatomy diagram tied to what the
 Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
 comparison, what failed (MakerNote, stale thumbnails, Orientation,
 forgeability), good uses, privacy concerns mapped to the presets, and
@@ -65,7 +65,7 @@ Switching views never loses a loaded photo.
   thumbnail (it can show the pre-crop original). Medium: exact
   timestamps, make/model/software, descriptions, IPTC contact details.
   Low: exposure, focal length, ISO, dimensions, color space,
-  orientation. Unrecognized fields default to medium — Share-safe
+  orientation. Unrecognized fields default to medium, so Share-safe
   removes them rather than assuming they are safe.
 - **Presets.** *Share-safe* (default) removes high + medium, keeps
   camera settings. *Strip everything* removes all metadata. *Edit
@@ -105,7 +105,7 @@ chunk's TIFF payload is extracted and parsed directly; WebP XMP chunk
 contents are not parsed, only removed. HEIC/AVIF/TIFF are read-only
 because browsers cannot rewrite them losslessly, and HEIC previews
 depend on browser support. Pasted clipboard images are usually PNG
-screenshots with little or no EXIF — "no metadata found" is a
+screenshots with little or no EXIF, so "no metadata found" is a
 first-class result.
 
 ## Limitations
@@ -127,7 +127,7 @@ first-class result.
 
 Requires Node >= 20.19. React 19 + TypeScript strict + Vite, plain CSS
 custom properties, no router/state library/Tailwind. One palette
-(Slate — neutral so photo colors pop) with the Light/Dark/Auto picker;
+(Slate, neutral so photo colors pop) with the Light/Dark/Auto picker;
 Auto is the default and follows the OS live.
 
 ```sh
@@ -152,7 +152,7 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.3.2: 135,049 B gzip (React + exifr full
+Initial JS+CSS measured at v0.3.2: 134,976 B gzip (React + exifr full
 bundle + piexifjs dominate; the history page and v0.3.0 UI work stay
 within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
 `scripts/check-bundle.mjs`.
@@ -166,4 +166,4 @@ Dependabot groups npm and GitHub Actions updates monthly.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

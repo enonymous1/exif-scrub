@@ -20,7 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 
 if (!existsSync(join(DIST, "index.html"))) {
-  console.error("dist/index.html missing — run npm run build first.");
+  console.error("dist/index.html missing: run npm run build first.");
   process.exit(1);
 }
 

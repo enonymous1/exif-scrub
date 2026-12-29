@@ -4,7 +4,7 @@
  *
  * Serves the production build (dist/) locally under /exif-scrub/ on
  * the next available port, drives headless Chromium via
- * playwright-core device descriptors (Desktop Chrome, Pixel 7 — real
+ * playwright-core device descriptors (Desktop Chrome, Pixel 7, real
  * DPR/touch/mobile-UA, not a bare width resize), loads the fictional
  * sample photo, and writes:
  *   screenshots/desktop-{dark,light}.png      (tool, sample loaded)
@@ -34,7 +34,7 @@ const SHOTS = join(ROOT, "screenshots");
 const PREFERRED_PORT = 8779;
 
 if (!existsSync(join(DIST, "index.html"))) {
-  console.error("dist/index.html missing — run npm run build first.");
+  console.error("dist/index.html missing: run npm run build first.");
   process.exit(1);
 }
 mkdirSync(SHOTS, { recursive: true });

@@ -576,12 +576,12 @@ export default function App() {
               Drop a photo, see its metadata, export a cleaned copy.{" "}
             </span>
             <span className="intro-detail">
-              <strong>Nothing is uploaded</strong> — this page runs under a
+              <strong>Nothing is uploaded</strong>: this page runs under a
               Content Security Policy of{" "}
               <code>connect-src &apos;none&apos;</code>, so the browser
-              itself blocks it from opening any network connection. New to
-              this? <a href="#/history">Read the background &amp; history</a>{" "}
-              — where EXIF came from, what failed, and what to remove.
+              itself blocks any network connection. New to this?{" "}
+              <a href="#/history">Read the background &amp; history</a>:
+              where EXIF came from, what failed, and what to remove.
             </span>
           </p>
         </section>
@@ -592,7 +592,7 @@ export default function App() {
           </p>
           <p className="dropzone-sub">
             …or paste an image (Ctrl+V on desktop). Pasted screenshots usually
-            carry no EXIF — that result is shown honestly too.
+            carry no EXIF. That result is shown honestly too.
           </p>
           <button
             type="button"
@@ -618,7 +618,7 @@ export default function App() {
           />
         </section>
         <p className="trust-row">
-          <strong>Nothing is uploaded</strong> — CSP{" "}
+          <strong>Nothing is uploaded</strong>: CSP{" "}
           <code>connect-src &apos;none&apos;</code> blocks this page from
           any network connection.{" "}
           <a href="#/history">Background &amp; history</a>
@@ -660,7 +660,7 @@ export default function App() {
                   />
                 ) : (
                   <div className="preview-placeholder">
-                    <p>No preview — this browser cannot render {FORMAT_LABELS[loaded.format]}.</p>
+                    <p>No preview: this browser cannot render {FORMAT_LABELS[loaded.format]}.</p>
                     <p>Metadata below is still readable.</p>
                   </div>
                 )}
@@ -735,7 +735,7 @@ export default function App() {
                     </p>
                     <p className="export-note">
                       Typing in a field&apos;s Edit box keeps that field.
-                      The compressed image data is copied byte for byte —
+                      The compressed image data is copied byte for byte and
                       never re-encoded, so quality does not change.
                     </p>
                     {orientationWarning && (
@@ -770,12 +770,12 @@ export default function App() {
                         {verification.removedVerified.length === 1 ? "" : "s"}{" "}
                         confirmed gone
                         {verification.removedStillPresent.length > 0 &&
-                          ` — WARNING, still present: ${verification.removedStillPresent.join(", ")}`}
+                          `; WARNING, still present: ${verification.removedStillPresent.join(", ")}`}
                       </li>
                       <li>
                         {verification.keptPresent.length} kept fields confirmed present
                         {verification.keptMissing.length > 0 &&
-                          ` — missing after export: ${verification.keptMissing.join(", ")}`}
+                          `; missing after export: ${verification.keptMissing.join(", ")}`}
                       </li>
                       <li>
                         Pixel data{" "}
@@ -825,7 +825,7 @@ export default function App() {
                     that exif-scrub can read. That is common for
                     screenshots, pasted images, and photos that already
                     passed through a messaging app (most strip metadata
-                    on upload). Nothing to scrub — sharing it as-is does
+                    on upload). Nothing to scrub. Sharing it as-is does
                     not leak metadata.
                     {fields.length > 0 &&
                       " Basic file facts (dimensions and the like) are listed below; no export removes those."}

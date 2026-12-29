@@ -225,7 +225,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
           The pattern to notice: capability arrived first, consequences
           later. GPS (1997) preceded phone-location privacy thinking by a
           decade; timezones took until 2016; non-ASCII text until 2023.
-          The format was never designed for publication — it was designed
+          The format was never designed for publication. It was designed
           for a camera and its owner's computer, and the web inherited it.
         </p>
       </section>
@@ -254,13 +254,13 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
               </tr>
             </thead>
             <tbody>
-              <tr><td>APP1 EXIF — 0th/Exif IFD</td><td>Make, model, orientation, exposure, timestamps, serials</td><td>Rebuilt: settings kept, identity/time removed</td></tr>
-              <tr><td>APP1 EXIF — GPS IFD</td><td>Latitude, longitude, altitude, direction, fix time</td><td>Removed</td></tr>
-              <tr><td>APP1 EXIF — MakerNote</td><td>Proprietary vendor blob, often a second serial copy</td><td>Removed</td></tr>
-              <tr><td>APP1 EXIF — 1st IFD</td><td>Embedded thumbnail preview</td><td>Removed</td></tr>
+              <tr><td>APP1 EXIF: 0th/Exif IFD</td><td>Make, model, orientation, exposure, timestamps, serials</td><td>Rebuilt: settings kept, identity/time removed</td></tr>
+              <tr><td>APP1 EXIF: GPS IFD</td><td>Latitude, longitude, altitude, direction, fix time</td><td>Removed</td></tr>
+              <tr><td>APP1 EXIF: MakerNote</td><td>Proprietary vendor blob, often a second serial copy</td><td>Removed</td></tr>
+              <tr><td>APP1 EXIF: 1st IFD</td><td>Embedded thumbnail preview</td><td>Removed</td></tr>
               <tr><td>APP1 XMP</td><td>Descriptions, rights, edit history, mirrored GPS</td><td>Dropped</td></tr>
               <tr><td>APP13 IPTC</td><td>Creator, credit, copyright, caption</td><td>Dropped (keep via Custom for credit)</td></tr>
-              <tr><td>APP2 ICC</td><td>Color profile</td><td>Kept — colors stay correct</td></tr>
+              <tr><td>APP2 ICC</td><td>Color profile</td><td>Kept, so colors stay correct</td></tr>
               <tr><td>SOS scan</td><td>Compressed pixels</td><td>Copied byte-identical, verified</td></tr>
             </tbody>
           </table>
@@ -268,7 +268,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       </section>
 
       <section className="card history-section" aria-labelledby="history-alternatives">
-        <h2 id="history-alternatives">Alternatives — really, layers</h2>
+        <h2 id="history-alternatives">Alternatives, really layers</h2>
         <p>
           These systems are not replacements for each other; a single file
           commonly carries several at once, duplicating the same facts.
@@ -317,7 +317,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       <section className="card history-section" aria-labelledby="history-good">
         <h2 id="history-good">Good uses today</h2>
         <p>
-          Metadata is not the enemy — undisclosed metadata is. Kept
+          Metadata is not the enemy. Undisclosed metadata is. Kept
           deliberately, it earns its place:
         </p>
         <NoteList items={GOOD_USES} />
@@ -367,7 +367,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
             <strong>Verify the export.</strong> A scrub you cannot check
             is a hope. The <a href="#/">tool view</a> re-parses every
             exported file and reports removed fields confirmed gone and
-            pixels byte-identical — use the Share-safe preset as the
+            pixels byte-identical. Use the Share-safe preset as the
             default and read the verification panel.
           </li>
         </ol>

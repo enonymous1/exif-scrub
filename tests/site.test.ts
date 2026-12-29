@@ -181,3 +181,26 @@ describe("UI/UX audit guards", () => {
     expect(css).toContain("min-height: 24px");
   });
 });
+
+describe("no em dashes (standing copy rule)", () => {
+  it("src, README, CHANGELOG, and index.html contain no em dash character", () => {
+    const walk = (dir: string): string[] =>
+      readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory()
+          ? walk(join(dir, entry.name))
+          : [join(dir, entry.name)],
+      );
+    const files = [...walk("src"), "README.md", "CHANGELOG.md", "index.html"];
+    for (const file of files) {
+      expect(read(file), `${file} must not contain an em dash`).not.toContain(
+        "\u2014",
+      );
+    }
+  });
+
+  it("intro paragraph spans the full container width", () => {
+    const css = read("src/styles.css");
+    const intro = css.match(/\.intro p \{([^}]*)\}/)?.[1] ?? "";
+    expect(intro).not.toContain("max-width");
+  });
+});

@@ -342,7 +342,7 @@ function segmentFields(
       group: meta.group,
       name: meta.name,
       label: meta.label,
-      value: `${matching.length} segment${matching.length === 1 ? "" : "s"}, ${formatBytes(totalBytes)} — kept or removed as a whole`,
+      value: `${matching.length} segment${matching.length === 1 ? "" : "s"}, ${formatBytes(totalBytes)}; kept or removed as a whole`,
       risk,
       riskReason:
         kind === "icc"
@@ -504,7 +504,7 @@ export async function readMetadata(
         group: "Other metadata",
         name: "WebpExifChunk",
         label: "WebP EXIF chunk",
-        value: `${formatBytes(exifChunk.dataEnd - exifChunk.dataStart)} — removed on export`,
+        value: `${formatBytes(exifChunk.dataEnd - exifChunk.dataStart)}; removed on export`,
         risk: "high",
         riskReason: "EXIF block removed by the strip export.",
         removal: { kind: "display" },

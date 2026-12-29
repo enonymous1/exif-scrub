@@ -1,4 +1,4 @@
-/* exif-scrub — Slate palette (picker-only Light/Dark/Auto, one palette
+/* exif-scrub: Slate palette (picker-only Light/Dark/Auto, one palette
    chosen per project: neutral slate so photo colors pop and risk
    badges carry the only saturated color). CSS custom properties keyed
    on [data-theme] (resolved), set pre-paint by public/theme-init.js
@@ -266,7 +266,6 @@ body {
 }
 .intro p {
   margin: 0;
-  max-width: 72ch;
   color: var(--muted);
   font-size: 1.05rem;
 }
@@ -952,7 +951,7 @@ a {
 
 /* v0.3.0 judgment calls (all 8 from the UI/UX audit) */
 
-/* 4: mobile intro — short lead, detail becomes trust row */
+/* 4: mobile intro, short lead, detail becomes trust row */
 .intro-lead-short,
 .trust-row {
   display: none;

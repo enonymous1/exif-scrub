@@ -20,8 +20,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /**
  * Chunks kept when stripping: critical chunks, color/transparency
- * chunks, and APNG animation structure. Everything else — tEXt/zTXt/
- * iTXt text, eXIf, tIME, C2PA caBX, unknown ancillary chunks — goes.
+ * chunks, and APNG animation structure. Everything else (tEXt/zTXt/
+ * iTXt text, eXIf, tIME, C2PA caBX, unknown ancillary chunks) goes.
  */
 const PNG_KEEP = new Set([
   "IHDR",
@@ -75,7 +75,7 @@ export function stripPngMetadata(bytes: Uint8Array): Uint8Array {
   return concatBytes(parts);
 }
 
-/** Concatenated IDAT payloads — the compressed pixel data. */
+/** Concatenated IDAT payloads: the compressed pixel data. */
 export function pngImageBytes(bytes: Uint8Array): Uint8Array {
   const chunks = parsePngChunks(bytes).filter(
     (chunk) => chunk.type === "IDAT" || chunk.type === "fdAT",

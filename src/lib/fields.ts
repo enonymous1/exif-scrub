@@ -381,7 +381,7 @@ function editable(
 
 /**
  * Only these fields may be edited. Everything else can be kept or
- * removed but not rewritten — arbitrary raw-tag editing is where file
+ * removed but not rewritten: arbitrary raw-tag editing is where file
  * corruption lives.
  */
 export const EDITABLE_FIELDS: EditableDef[] = [

@@ -22,6 +22,13 @@ changes Justin asked for after using the live v0.3.1.
   photo, and the status line announces the clear.
 - Guard tests pin the nav, brand link, clear button, and the
   dependency version set. Screenshots refreshed for the nav change.
+- Intro paragraph now spans the full container width instead of
+  stopping at a 72ch cap short of the dropzone and cards. The
+  history intro shares the same rule; text inside cards keeps its
+  narrower measure.
+- Em dash sweep: all copy in the app, history page, README,
+  CHANGELOG, and page metadata rewritten without em dashes per
+  the standing copy rule, with a guard test keeping it at zero.
 
 ## v0.3.1 - 2026-12-29
 
@@ -49,7 +56,7 @@ bottom of tall viewports.
   and the shared mobile width.
 - Added per-repo `AGENTS.md`.
 
-## v0.3.0 — 2026-12-14
+## v0.3.0 - 2026-12-14
 
 All 8 UI/UX audit judgment calls built (Justin picked the full set
 over the recommended top 3):
@@ -58,7 +65,7 @@ over the recommended top 3):
   and Download pinned to the bottom while the real export card is
   off screen (IntersectionObserver; inert + aria-hidden when hidden,
   safe-area aware, focus handed to the real Download button when it
-  hides). Desktop unchanged — the export card is already sticky, and
+  hides). Desktop unchanged: the export card is already sticky, and
   the sticky column now bottom-aligns when taller than the viewport
   so the card/verification are never clipped below the fold.
 - Per-group "n of m removed" summaries in group headers, live with
@@ -83,7 +90,7 @@ over the recommended top 3):
   sticky-bar visibility (70 unit tests). Every item re-verified with
   real clicks on Desktop Chrome + Pixel 7, dark + light.
 
-## v0.2.1 — 2026-12-14
+## v0.2.1 - 2026-12-14
 
 UI/UX usage-and-flow audit fixes (every flow walked with real clicks,
 Desktop Chrome + Pixel 7, dark + light):
@@ -107,7 +114,7 @@ Desktop Chrome + Pixel 7, dark + light):
   24 px; sideways-scroll hints on narrow screens; reduced-motion
   respected; concurrent loads guarded.
 
-## v0.2.0 — 2026-12-14
+## v0.2.0 - 2026-12-14
 
 - Background & history page at `#/history` (hash routing, no router
   library; tool stays mounted so a loaded photo survives view
@@ -132,7 +139,7 @@ Desktop Chrome + Pixel 7, dark + light):
   state-preservation check added. 50 unit tests. Bundle 133,213 B
   gzip vs 140 KB budget (no lazy chunk needed).
 
-## v0.1.0 — 2026-12-13
+## v0.1.0 - 2026-12-13
 
 Initial release.
 

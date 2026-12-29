@@ -3,7 +3,7 @@
  * Bundle-size budget guard. Fails CI if the initial JS+CSS payload
  * (gzip) grows past budget. The budget was set from the measured
  * v0.1.0 build plus headroom; raising it should be a deliberate,
- * reviewed change — that is the point of the guard.
+ * reviewed change: that is the point of the guard.
  *
  * Usage (single line, PowerShell-safe):
  *   npm run build
@@ -22,7 +22,7 @@ const DIST = join(ROOT, "dist");
 const BUDGET_INITIAL_GZIP = 140 * 1024;
 
 if (!existsSync(DIST)) {
-  console.error("dist/ missing — run npm run build first.");
+  console.error("dist/ missing: run npm run build first.");
   process.exit(1);
 }
 

@@ -7,7 +7,7 @@ typical usage:
 
 Runs on push to `main` and on pull requests, on Ubuntu and Windows:
 install, typecheck, unit tests, production build, site privacy guard
-(`check:site` — CSP `connect-src 'none'` present, no non-allowlisted
+(`check:site`: CSP `connect-src 'none'` present, no non-allowlisted
 external URLs in the built output), bundle-budget guard.
 
 ## Pages (`.github/workflows/pages.yml`)
@@ -31,5 +31,5 @@ artifact, which `deploy-pages` then refuses to choose between).
 | `actions/deploy-pages@v5` | GitHub | <https://github.com/actions/deploy-pages> | Deploy the uploaded artifact to GitHub Pages; needs `pages: write` + `id-token: write` and the `github-pages` environment. |
 
 Dependabot (`.github/dependabot.yml`) groups npm and GitHub Actions
-updates into one monthly PR per ecosystem, so coupled bumps — notably
-the Pages upload/deploy pair — are reviewed together.
+updates into one monthly PR per ecosystem, so coupled bumps (notably
+the Pages upload/deploy pair) are reviewed together.

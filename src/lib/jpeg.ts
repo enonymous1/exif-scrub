@@ -1,7 +1,7 @@
 /**
  * JPEG container surgery: parse the marker segment stream, classify
  * metadata segments, and splice a rebuilt EXIF block in while copying
- * every other segment — including the compressed SOS scan — byte for
+ * every other segment (including the compressed SOS scan) byte for
  * byte. The image is never re-encoded.
  */
 import { asciiAt, concatBytes } from "./bytes";
@@ -175,8 +175,8 @@ export function buildJpegSegment(marker: number, payload: Uint8Array): Uint8Arra
 
 /**
  * Rebuild a JPEG with a replaced/removed EXIF block and selected
- * metadata segments dropped. Everything else — JFIF header, Adobe
- * APP14, quantization/Huffman tables, the compressed scan — is copied
+ * metadata segments dropped. Everything else (JFIF header, Adobe
+ * APP14, quantization/Huffman tables, the compressed scan) is copied
  * byte for byte.
  */
 export function spliceJpeg(bytes: Uint8Array, options: SpliceOptions): Uint8Array {
