@@ -1,24 +1,5 @@
 /** Byte helpers shared by the container parsers. Framework-free. */
 
-/** Uint8Array -> binary string (one char per byte), chunked for big inputs. */
-export function bytesToBinaryString(bytes: Uint8Array): string {
-  let out = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    out += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return out;
-}
-
-/** Binary string (one char per byte, as piexifjs uses) -> Uint8Array. */
-export function binaryStringToBytes(text: string): Uint8Array {
-  const out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i += 1) {
-    out[i] = text.charCodeAt(i) & 0xff;
-  }
-  return out;
-}
-
 export function concatBytes(parts: Uint8Array[]): Uint8Array {
   const total = parts.reduce((sum, part) => sum + part.length, 0);
   const out = new Uint8Array(total);

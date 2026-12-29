@@ -82,7 +82,7 @@ Switching views never loses a loaded photo.
   removed count + Download) appears whenever the export card is
   scrolled off screen, and hides while it is visible.
 - **Lossless export, then proof.** JPEG exports rebuild only the EXIF
-  APP1 segment (via [piexifjs](https://github.com/hMatoba/piexifjs))
+  APP1 segment (via the project's own raw-entry EXIF writer)
   and drop deselected XMP/IPTC/ICC/comment segments; the compressed
   image scan is copied byte for byte, never re-encoded. PNG/WebP
   exports remove metadata chunks the same way. After building the
@@ -119,10 +119,10 @@ first-class result.
   EXIF fields change can invalidate its internal offsets. Share-safe
   removes it. *Edit only* with no edits preserves the entire EXIF
   segment byte-for-byte.
-- **Unknown EXIF tags.** piexifjs silently drops tags it does not
-  know when rewriting EXIF. exif-scrub detects them by walking the
-  TIFF IFDs, lists them as medium-risk fields, and warns that they
-  survive only if EXIF is left completely unchanged.
+- **Unknown EXIF tags.** Tags the tool cannot name are listed as
+  medium-risk fields. Share-safe removes them; keeping one preserves
+  it byte-for-byte, because the writer copies raw entry bytes instead
+  of decoding into a tag dictionary.
 - **Segment-level XMP/IPTC/ICC.** Those blocks are kept or removed as
   a whole (their parsed fields are shown inside); individual XMP/IPTC
   fields cannot be edited.
@@ -157,8 +157,8 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.3.4: 135,944 B gzip (React + exifr full
-bundle + piexifjs dominate; the history page and v0.3.0 UI work stay
+Initial JS+CSS measured at v0.4.0: 130,504 B gzip (React + exifr full
+bundle dominate; the history page and v0.3.0 UI work stay
 within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
 `scripts/check-bundle.mjs`.
 

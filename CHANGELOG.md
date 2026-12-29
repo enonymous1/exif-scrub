@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.4.0 - 2026-12-29
+
+Own EXIF writer, first of the two library replacements Justin
+picked after the 2026-12-29 trial (ExifReader reader swap is next,
+conditional on bundle trim and MPL-2.0 acceptance).
+
+- JPEG EXIF writing no longer uses piexifjs (dormant since 2019).
+  The new in-repo raw-entry writer parses TIFF IFDs into entries
+  whose value bytes are copied verbatim, applies deletions and
+  edits, and serializes with recomputed offsets. Tag names are an
+  owned spec table; the local piexifjs type declarations are gone.
+- Unknown EXIF tags are fixed: previously dropped on any rewrite,
+  now listed as medium-risk fields, removed by Share-safe, and
+  preserved byte-for-byte when kept. Limitation copy updated in
+  the app, README, and AGENTS.md. MakerNote raw bytes are
+  preserved when kept; the internal-offset caveat remains and
+  Share-safe still removes MakerNote.
+- Malformed EXIF (declared entry/value counts, looping or
+  out-of-bounds offsets) is refused before any allocation sized
+  by the declared values. Rebuilds over the 65,533-byte JPEG
+  segment limit fail with a clear error instead of corrupting.
+- Sample photo and test fixtures are now generated with the own
+  writer. Parity: sample Share-safe export verifies 33 removed
+  fields gone, kept fields present, pixel data byte-identical;
+  Strip everything emits no EXIF segment; Edit only with no edits
+  still preserves the original segment byte-for-byte.
+- Bundle: 135,944 B to 130,504 B gzip (saving 5,440 B) against
+  the unchanged 143,360 B budget.
+
 ## v0.3.4 - 2026-12-29
 
 The full v0.3.3 audit recommendation list, plus an app-shell layout

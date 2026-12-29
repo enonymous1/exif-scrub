@@ -1,20 +1,31 @@
 /**
- * Reading (exifr + piexifjs), export building, and export verification.
+ * Reading (exifr), export building (own raw-entry EXIF writer), and
+ * export verification.
  *
- * JPEG field list comes from piexifjs (the writer), so every row shown
- * is a tag that can actually be kept or deleted; display values prefer
- * exifr's translated/revived forms when available. XMP/IPTC/ICC/comment
- * segments are kept or dropped as a whole, with their parsed fields
- * shown as display-only children.
+ * JPEG field list comes from the writer's raw-entry parse, so every
+ * row shown is a tag that can actually be kept or deleted, unknown
+ * tags included; display values prefer exifr's translated/revived
+ * forms when available. XMP/IPTC/ICC/comment segments are kept or
+ * dropped as a whole, with their parsed fields shown as display-only
+ * children.
  */
 import exifr from "exifr";
-import piexif, { type PiexifObject } from "piexifjs";
+import { bytesEqual, formatBytes } from "./bytes";
+import { tagName } from "./exif-tags";
 import {
-  binaryStringToBytes,
-  bytesEqual,
-  bytesToBinaryString,
-  formatBytes,
-} from "./bytes";
+  asciiEntry,
+  cloneParsedExif,
+  decodeEntry,
+  deleteEntry,
+  emptyParsedExif,
+  findEntry,
+  gpsEntry,
+  parseExifEntries,
+  serializeExif,
+  setEntry,
+  type ParsedExif,
+  type RawEntry,
+} from "./exif-writer";
 import {
   classifyField,
   decimalToGps,
@@ -34,10 +45,8 @@ import type { ImageFormat } from "./format";
 import {
   exifPayloadOf,
   jpegScanBytes,
-  listExifTags,
   parseJpeg,
   spliceJpeg,
-  type IfdTagRef,
 } from "./jpeg";
 import {
   parsePngChunks,
@@ -51,9 +60,9 @@ import {
 export interface LoadedMetadata {
   fields: MetaField[];
   warnings: string[];
-  /** Parsed EXIF object for JPEG (null when no EXIF segment). */
-  exifObj: PiexifObject | null;
-  unknownTags: IfdTagRef[];
+  /** Raw-entry EXIF parse for JPEG (null when no EXIF segment). */
+  parsedExif: ParsedExif | null;
+  unknownTags: Array<{ ifd: IfdName; tag: number }>;
 }
 
 const EXIFR_OPTIONS = {
@@ -81,7 +90,7 @@ async function parseWithExifr(bytes: Uint8Array): Promise<ExifrOutput> {
   }
 }
 
-/** exifr renames some tags; map piexif names to exifr display keys. */
+/** exifr renames some tags; map spec names to exifr display keys. */
 const EXIFR_ALIASES: Record<string, string[]> = {
   DateTime: ["ModifyDate", "DateTime"],
   DateTimeDigitized: ["CreateDate", "DateTimeDigitized"],
@@ -122,28 +131,42 @@ const POINTER_TAGS = new Set([34665, 34853, 40965]);
 const FOLDED_GPS_TAGS: Record<number, number> = { 1: 2, 3: 4, 5: 6 };
 
 function jpegExifFields(
-  exifObj: PiexifObject,
+  parsed: ParsedExif,
   output: ExifrOutput,
-  unknownTags: IfdTagRef[],
 ): MetaField[] {
   const fields: MetaField[] = [];
   const ifds: IfdName[] = ["0th", "Exif", "GPS", "Interop"];
   for (const ifd of ifds) {
-    const tags = exifObj[ifd];
-    for (const [tagText, rawValue] of Object.entries(tags)) {
-      const tag = Number(tagText);
-      if (POINTER_TAGS.has(tag)) continue;
+    for (const entry of parsed.ifds.get(ifd) ?? []) {
+      const tag = entry.tag;
       if (ifd === "GPS" && tag in FOLDED_GPS_TAGS) continue;
-      const info = piexif.TAGS[ifd]?.[tag];
-      const name = info?.name ?? `Tag${tag}`;
+      const name = tagName(ifd, tag);
+      if (name === undefined) {
+        // Unknown tag: unnamed, medium risk, but a real keepable field.
+        // The raw-entry writer preserves it byte-for-byte when kept.
+        fields.push({
+          id: exifFieldId(ifd, tag),
+          group: "Other metadata",
+          name: `UnknownTag${tag}`,
+          label: `Unknown ${ifd} tag ${tag} (0x${tag.toString(16).toUpperCase()})`,
+          value: formatValue(`UnknownTag${tag}`, decodeEntry(entry)),
+          risk: "medium",
+          riskReason:
+            "Unrecognized tag; its contents are unknown, so Share-safe removes it. Keep it and the writer preserves it byte-for-byte.",
+          removal: { kind: "exif-tag", ifd, tag },
+        });
+        continue;
+      }
+      const rawValue = decodeEntry(entry);
       let value: string;
       if (ifd === "GPS" && (tag === 2 || tag === 4)) {
-        const ref = tags[tag === 2 ? 1 : 3];
+        const refEntry = findEntry(parsed, "GPS", tag === 2 ? 1 : 3);
+        const ref = refEntry ? decodeEntry(refEntry) : undefined;
         const decimal = gpsToDecimal(rawValue, ref);
         value =
           decimal === null
             ? formatValue(name, rawValue)
-            : `${decimal.toFixed(6)}° (${formatValue(name, rawValue)} ${String(ref ?? "")})`;
+            : `${decimal.toFixed(6)}\u00b0 (${formatValue(name, rawValue)} ${String(ref ?? "")})`;
       } else if (name === "UserComment" && typeof rawValue === "string") {
         value = cleanUserComment(rawValue);
       } else {
@@ -178,26 +201,9 @@ function jpegExifFields(
     }
   }
 
-  for (const unknown of unknownTags) {
-    if (unknown.ifd === "1st") continue;
-    const name = `UnknownTag${unknown.tag}`;
-    fields.push({
-      id: exifFieldId(unknown.ifd, unknown.tag),
-      group: "Other metadata",
-      name,
-      label: `Unknown ${unknown.ifd} tag ${unknown.tag} (0x${unknown.tag.toString(16).toUpperCase()})`,
-      value: "(not understood by the EXIF writer)",
-      risk: "medium",
-      riskReason:
-        "Unrecognized tag. It survives only if the EXIF block is left completely unchanged; any EXIF rewrite drops it.",
-      removal: { kind: "exif-tag", ifd: unknown.ifd, tag: unknown.tag },
-    });
-  }
-
-  const hasThumbnail =
-    exifObj.thumbnail !== null || Object.keys(exifObj["1st"]).length > 0;
-  if (hasThumbnail) {
-    const size = exifObj.thumbnail ? exifObj.thumbnail.length : 0;
+  const firstIfd = parsed.ifds.get("1st") ?? [];
+  if (parsed.thumbnail !== null || firstIfd.length > 0) {
+    const size = parsed.thumbnail ? parsed.thumbnail.length : 0;
     fields.push({
       id: "exif:thumbnail",
       group: "Thumbnail",
@@ -435,30 +441,36 @@ export async function readMetadata(
   if (format === "jpeg") {
     const output = await parseWithExifr(bytes);
     const payload = exifPayloadOf(bytes);
-    let exifObj: PiexifObject | null = null;
-    let unknownTags: IfdTagRef[] = [];
+    let parsedExif: ParsedExif | null = null;
+    let unknownTags: LoadedMetadata["unknownTags"] = [];
     if (payload) {
       try {
-        exifObj = piexif.load(bytesToBinaryString(payload));
+        parsedExif = parseExifEntries(payload);
       } catch {
         warnings.push(
           "The EXIF block could not be parsed by the writer; export will remove it rather than rewrite it.",
         );
       }
-      unknownTags = listExifTags(payload).filter(
-        (ref) => !(ref.tag in (piexif.TAGS[ref.ifd] ?? {})) && !POINTER_TAGS.has(ref.tag),
-      );
+      if (parsedExif) {
+        for (const ifd of ["0th", "Exif", "GPS", "Interop"] as IfdName[]) {
+          for (const entry of parsedExif.ifds.get(ifd) ?? []) {
+            if (tagName(ifd, entry.tag) === undefined) {
+              unknownTags.push({ ifd, tag: entry.tag });
+            }
+          }
+        }
+      }
       if (unknownTags.length > 0) {
         warnings.push(
-          `${unknownTags.length} EXIF tag(s) are not understood by the writer and will be dropped if the EXIF block is rewritten. Leave EXIF unchanged (Edit only, no edits) to preserve them byte-for-byte.`,
+          `${unknownTags.length} EXIF tag(s) are not recognized. They are listed as medium-risk fields; Share-safe removes them, and keeping one preserves it byte-for-byte.`,
         );
       }
     }
     const fields = [
-      ...(exifObj ? jpegExifFields(exifObj, output, unknownTags) : []),
+      ...(parsedExif ? jpegExifFields(parsedExif, output) : []),
       ...segmentFields(bytes, output),
     ];
-    return { fields, warnings, exifObj, unknownTags };
+    return { fields, warnings, parsedExif, unknownTags };
   }
 
   if (format === "png") {
@@ -480,7 +492,7 @@ export async function readMetadata(
         removal: { kind: "display" },
       });
     }
-    return { fields, warnings, exifObj: null, unknownTags: [] };
+    return { fields, warnings, parsedExif: null, unknownTags: [] };
   }
 
   if (format === "webp") {
@@ -522,13 +534,13 @@ export async function readMetadata(
         removal: { kind: "display" },
       });
     }
-    return { fields, warnings, exifObj: null, unknownTags: [] };
+    return { fields, warnings, parsedExif: null, unknownTags: [] };
   }
 
   // HEIC / AVIF / TIFF / GIF / unknown: read-only display.
   const output = await parseWithExifr(bytes);
   const fields = displayFields(output, format);
-  return { fields, warnings, exifObj: null, unknownTags: [] };
+  return { fields, warnings, parsedExif: null, unknownTags: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -541,10 +553,6 @@ export interface ExportResult {
   keptIds: string[];
   editedKeys: string[];
   exifRewritten: boolean;
-}
-
-function cloneExifObj(exifObj: PiexifObject): PiexifObject {
-  return JSON.parse(JSON.stringify(exifObj)) as PiexifObject;
 }
 
 export function buildExport(
@@ -607,30 +615,24 @@ export function buildExport(
   let exifRewritten = false;
   if (!exifChanged) {
     exifPayload = undefined; // preserve original segment byte-for-byte
-  } else if (!loaded.exifObj && activeEdits.length === 0) {
+  } else if (!loaded.parsedExif && activeEdits.length === 0) {
     exifPayload = null;
     exifRewritten = true;
   } else {
-    const exifObj = loaded.exifObj
-      ? cloneExifObj(loaded.exifObj)
-      : { "0th": {}, Exif: {}, GPS: {}, Interop: {}, "1st": {}, thumbnail: null };
-    // IFD pointer tags are structural, not fields; piexif.dump re-adds
-    // them when the target IFD is non-empty. Deleting them here stops
-    // strip-all from emitting an empty EXIF block.
-    delete exifObj["0th"][34665];
-    delete exifObj["0th"][34853];
-    delete exifObj.Exif[40965];
+    const parsed = loaded.parsedExif
+      ? cloneParsedExif(loaded.parsedExif)
+      : emptyParsedExif();
     for (const field of loaded.fields) {
       if (keep.has(field.id)) continue;
       if (field.removal.kind === "exif-tag") {
-        delete exifObj[field.removal.ifd][field.removal.tag];
+        deleteEntry(parsed, field.removal.ifd, field.removal.tag);
         for (const extra of field.removal.extraTags ?? []) {
-          delete exifObj[field.removal.ifd][extra];
+          deleteEntry(parsed, field.removal.ifd, extra);
         }
       }
       if (field.removal.kind === "thumbnail") {
-        exifObj["1st"] = {};
-        exifObj.thumbnail = null;
+        parsed.ifds.set("1st", []);
+        parsed.thumbnail = null;
       }
     }
     for (const [key, value] of activeEdits) {
@@ -643,28 +645,19 @@ export function buildExport(
       const trimmed = value.trim();
       if (def.kind === "latitude" || def.kind === "longitude") {
         const { rationals, ref } = decimalToGps(Number(trimmed), def.kind);
-        exifObj.GPS[def.tag] = rationals;
-        exifObj.GPS[def.tag === 2 ? 1 : 3] = ref;
+        setEntry(parsed, "GPS", gpsEntry(def.tag, rationals));
+        setEntry(parsed, "GPS", asciiEntry(def.tag === 2 ? 1 : 3, ref));
       } else {
-        exifObj[def.ifd][def.tag] = trimmed;
+        setEntry(parsed, def.ifd, asciiEntry(def.tag, trimmed));
       }
     }
-    const hasAnyTag =
-      Object.keys(exifObj["0th"]).length > 0 ||
-      Object.keys(exifObj.Exif).length > 0 ||
-      Object.keys(exifObj.GPS).length > 0 ||
-      Object.keys(exifObj.Interop).length > 0 ||
-      exifObj.thumbnail !== null;
-    if (!hasAnyTag) {
-      exifPayload = null;
-    } else {
-      try {
-        exifPayload = binaryStringToBytes(piexif.dump(exifObj));
-      } catch (error) {
-        throw new Error(
-          `Could not rebuild the EXIF block: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+    try {
+      // Null when nothing remains: strip-all emits no EXIF segment.
+      exifPayload = serializeExif(parsed);
+    } catch (error) {
+      throw new Error(
+        `Could not rebuild the EXIF block: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     exifRewritten = true;
   }

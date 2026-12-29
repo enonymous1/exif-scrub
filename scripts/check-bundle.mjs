@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 
 // Measured v0.1.0: see README "Bundle" for the numbers this came from.
-// React + exifr (full bundle) + piexifjs dominate; the app code is small.
+// React + exifr (full bundle) dominate; the app code is small.
 const BUDGET_INITIAL_GZIP = 140 * 1024;
 
 if (!existsSync(DIST)) {

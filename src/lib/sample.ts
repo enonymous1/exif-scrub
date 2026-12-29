@@ -5,8 +5,16 @@
  * screenshots, and first-run experience never need a real photo.
  * Values mirror scripts/inject-fixture-exif.mjs (test fixture).
  */
-import piexif from "piexifjs";
-import { binaryStringToBytes, bytesToBinaryString, concatBytes } from "./bytes";
+import { concatBytes } from "./bytes";
+import {
+  asciiEntry,
+  byteEntry,
+  rationalEntry,
+  serializeExif,
+  shortEntry,
+  undefinedEntry,
+  type ParsedExif,
+} from "./exif-writer";
 import { buildJpegSegment, parseJpeg, spliceJpeg } from "./jpeg";
 
 function drawScene(
@@ -78,66 +86,89 @@ export async function makeSamplePhoto(): Promise<Uint8Array> {
     canvasJpegBytes(1200, 900, 0.92),
     canvasJpegBytes(160, 120, 0.8),
   ]);
-  const exifObj = {
-    "0th": {
-      [piexif.ImageIFD.Make ?? 271]: "SampleCam",
-      [piexif.ImageIFD.Model ?? 272]: "SampleCam X100 (fictional)",
-      [piexif.ImageIFD.Software ?? 305]: "Sample Editor 1.0",
-      [piexif.ImageIFD.Artist ?? 315]: "Sample Photographer",
-      [piexif.ImageIFD.Copyright ?? 33432]: "Copyright Sample Photographer (fictional)",
-      [piexif.ImageIFD.ImageDescription ?? 270]: "Fictional sample photo for exif-scrub",
-      [piexif.ImageIFD.DateTime ?? 306]: "2026:01:02 03:04:05",
-      [piexif.ImageIFD.Orientation ?? 274]: 1,
-      [piexif.ImageIFD.XResolution ?? 282]: [72, 1] as [number, number],
-      [piexif.ImageIFD.YResolution ?? 283]: [72, 1] as [number, number],
-      [piexif.ImageIFD.ResolutionUnit ?? 296]: 2,
-      [piexif.ImageIFD.HostComputer ?? 316]: "Sample Workstation",
-    },
-    Exif: {
-      [piexif.ExifIFD.DateTimeOriginal ?? 36867]: "2026:01:02 03:04:05",
-      [piexif.ExifIFD.DateTimeDigitized ?? 36868]: "2026:01:02 03:04:06",
-      [piexif.ExifIFD.ExposureTime ?? 33434]: [1, 125] as [number, number],
-      [piexif.ExifIFD.FNumber ?? 33437]: [28, 10] as [number, number],
-      [piexif.ExifIFD.ISOSpeedRatings ?? 34855]: 200,
-      [piexif.ExifIFD.FocalLength ?? 37386]: [35, 1] as [number, number],
-      [piexif.ExifIFD.FocalLengthIn35mmFilm ?? 41989]: 35,
-      [piexif.ExifIFD.LensMake ?? 42035]: "SampleLens",
-      [piexif.ExifIFD.LensModel ?? 42036]: "SampleLens 35mm f/2.8 (fictional)",
-      [piexif.ExifIFD.BodySerialNumber ?? 42033]: "FICTIONAL-0001",
-      [piexif.ExifIFD.LensSerialNumber ?? 42037]: "FICTIONAL-LENS-0002",
-      [piexif.ExifIFD.CameraOwnerName ?? 42032]: "Sample Photographer",
-      [piexif.ExifIFD.ImageUniqueID ?? 42016]: "FICTIONAL-UNIQUE-ID-0001",
-      [piexif.ExifIFD.PixelXDimension ?? 40962]: 1200,
-      [piexif.ExifIFD.PixelYDimension ?? 40963]: 900,
-      [piexif.ExifIFD.ColorSpace ?? 40961]: 1,
-      [piexif.ExifIFD.WhiteBalance ?? 41987]: 0,
-      [piexif.ExifIFD.Flash ?? 37385]: 0,
-      [piexif.ExifIFD.MeteringMode ?? 37383]: 5,
-      [piexif.ExifIFD.ExposureProgram ?? 34850]: 3,
-      [piexif.ExifIFD.MakerNote ?? 37500]: "FICTIONAL-MAKERNOTE-DATA",
-      [piexif.ExifIFD.UserComment ?? 37510]: "ASCII\0\0\0Fictional user comment",
-    },
-    GPS: {
-      [piexif.GPSIFD.GPSVersionID ?? 0]: [2, 3, 0, 0],
-      [piexif.GPSIFD.GPSLatitudeRef ?? 1]: "N",
-      [piexif.GPSIFD.GPSLatitude ?? 2]: [[0, 1], [0, 1], [0, 1]] as [number, number][],
-      [piexif.GPSIFD.GPSLongitudeRef ?? 3]: "E",
-      [piexif.GPSIFD.GPSLongitude ?? 4]: [[0, 1], [0, 1], [0, 1]] as [number, number][],
-      [piexif.GPSIFD.GPSAltitudeRef ?? 5]: 0,
-      [piexif.GPSIFD.GPSAltitude ?? 6]: [15, 1] as [number, number],
-      [piexif.GPSIFD.GPSDateStamp ?? 29]: "2026:01:02",
-      [piexif.GPSIFD.GPSImgDirectionRef ?? 16]: "T",
-      [piexif.GPSIFD.GPSImgDirection ?? 17]: [90, 1] as [number, number],
-    },
-    "1st": {
-      [piexif.ImageIFD.Compression ?? 259]: 6,
-      [piexif.ImageIFD.XResolution ?? 282]: [72, 1] as [number, number],
-      [piexif.ImageIFD.YResolution ?? 283]: [72, 1] as [number, number],
-      [piexif.ImageIFD.ResolutionUnit ?? 296]: 2,
-    },
-    thumbnail: bytesToBinaryString(thumb),
+  const encoder0 = new TextEncoder();
+  const parsed: ParsedExif = {
+    ifds: new Map([
+      [
+        "0th",
+        [
+          asciiEntry(271, "SampleCam"),
+          asciiEntry(272, "SampleCam X100 (fictional)"),
+          asciiEntry(305, "Sample Editor 1.0"),
+          asciiEntry(315, "Sample Photographer"),
+          asciiEntry(33432, "Copyright Sample Photographer (fictional)"),
+          asciiEntry(270, "Fictional sample photo for exif-scrub"),
+          asciiEntry(306, "2026:01:02 03:04:05"),
+          shortEntry(274, 1),
+          rationalEntry(282, [72, 1]),
+          rationalEntry(283, [72, 1]),
+          shortEntry(296, 2),
+          asciiEntry(316, "Sample Workstation"),
+        ],
+      ],
+      [
+        "Exif",
+        [
+          asciiEntry(36867, "2026:01:02 03:04:05"),
+          asciiEntry(36868, "2026:01:02 03:04:06"),
+          rationalEntry(33434, [1, 125]),
+          rationalEntry(33437, [28, 10]),
+          shortEntry(34855, 200),
+          rationalEntry(37386, [35, 1]),
+          shortEntry(41989, 35),
+          asciiEntry(42035, "SampleLens"),
+          asciiEntry(42036, "SampleLens 35mm f/2.8 (fictional)"),
+          asciiEntry(42033, "FICTIONAL-0001"),
+          asciiEntry(42037, "FICTIONAL-LENS-0002"),
+          asciiEntry(42032, "Sample Photographer"),
+          asciiEntry(42016, "FICTIONAL-UNIQUE-ID-0001"),
+          shortEntry(40962, 1200),
+          shortEntry(40963, 900),
+          shortEntry(40961, 1),
+          shortEntry(41987, 0),
+          shortEntry(37385, 0),
+          shortEntry(37383, 5),
+          shortEntry(34850, 3),
+          undefinedEntry(37500, encoder0.encode("FICTIONAL-MAKERNOTE-DATA")),
+          undefinedEntry(
+            37510,
+            concatBytes([
+              encoder0.encode("ASCII"),
+              new Uint8Array([0, 0, 0]),
+              encoder0.encode("Fictional user comment"),
+            ]),
+          ),
+        ],
+      ],
+      [
+        "GPS",
+        [
+          byteEntry(0, [2, 3, 0, 0]),
+          asciiEntry(1, "N"),
+          rationalEntry(2, [[0, 1], [0, 1], [0, 1]]),
+          asciiEntry(3, "E"),
+          rationalEntry(4, [[0, 1], [0, 1], [0, 1]]),
+          byteEntry(5, [0]),
+          rationalEntry(6, [15, 1]),
+          asciiEntry(29, "2026:01:02"),
+          asciiEntry(16, "T"),
+          rationalEntry(17, [90, 1]),
+        ],
+      ],
+      [
+        "1st",
+        [
+          shortEntry(259, 6),
+          rationalEntry(282, [72, 1]),
+          rationalEntry(283, [72, 1]),
+          shortEntry(296, 2),
+        ],
+      ],
+    ]),
+    thumbnail: thumb,
   };
-  const exifPayload = binaryStringToBytes(piexif.dump(exifObj));
+  const exifPayload = serializeExif(parsed);
+  if (!exifPayload) throw new Error("Sample EXIF serialization failed.");
   const withExif = spliceJpeg(base, { exifPayload, dropKinds: new Set() });
 
   // Add an XMP packet and a JPEG comment after the EXIF segment so the

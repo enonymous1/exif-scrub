@@ -61,7 +61,6 @@ const allowed = [
   "https://enonymous1.github.io/exif-scrub",
   "https://github.com/enonymous1/exif-scrub",
   "https://github.com/MikeKovarik/exifr",
-  "https://github.com/hMatoba/piexifjs",
   "https://react.dev/errors/",
   // Inert string inside the bundler runtime's error message.
   "https://rolldown.rs/in-depth/bundling-cjs",

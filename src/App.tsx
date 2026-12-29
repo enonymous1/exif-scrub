@@ -398,7 +398,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.3.4",
+      version: "0.4.0",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1097,20 +1097,18 @@ export default function App() {
               block byte-for-byte.
             </li>
             <li>
-              <strong>Unknown tags.</strong> Tags the EXIF writer does
-              not understand survive only when EXIF is left completely
-              unchanged; the tool warns you when they are present.
+              <strong>Unknown tags.</strong> Tags the tool cannot name
+              are listed as medium-risk fields. Share-safe removes
+              them; keep one and the writer preserves it
+              byte-for-byte.
             </li>
             <li>
               Built with{" "}
               <a href="https://github.com/MikeKovarik/exifr" target="_blank" rel="noopener noreferrer">
                 exifr
               </a>{" "}
-              for reading and{" "}
-              <a href="https://github.com/hMatoba/piexifjs" target="_blank" rel="noopener noreferrer">
-                piexifjs
-              </a>{" "}
-              for JPEG EXIF writing. Source on{" "}
+              for reading; JPEG EXIF writing is done by the
+              project&apos;s own raw-entry writer. Source on{" "}
               <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
                 GitHub
               </a>
@@ -1160,7 +1158,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.3.4 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.4.0 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

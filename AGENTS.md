@@ -28,9 +28,10 @@ Always:
   the export and comparing pixel data, not by trusting the library.
 - Fixtures and screenshots use fictional/sample photos only. Never commit
   a real photo or real metadata.
-- Preserve the disclosed limitations in UI and README: unknown EXIF tags
-  do not survive a piexifjs rewrite, WebP XMP is removed but not
-  displayed, MakerNote offsets are not preserved.
+- Preserve the disclosed limitations in UI and README: WebP XMP is
+  removed but not displayed, MakerNote internal offsets may not line
+  up after a rewrite. Unknown EXIF tags are preserved byte-for-byte
+  when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the
   `.view-stack` wrapper; `[hidden]` must keep winning over it.
 

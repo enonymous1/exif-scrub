@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-29T23:05:13.108Z",
-  "commit": "9dc33317efecf0cab8f4c0c62743edab4e6a080a",
+  "generated": "2026-12-29T23:09:37.886Z",
+  "commit": "c9ca31bd659d06de925e3187f2c44f2b28e48d34",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -153,7 +153,7 @@
   "checks": {
     "export": {
       "downloadFilename": "sample-photo-clean.jpg",
-      "verification": "Export verified by re-parsing the new file33 removed fields confirmed gone21 kept fields confirmed presentPixel data byte-identical to the originalSize 42.1 KB → 38.4 KB"
+      "verification": "Export verified by re-parsing the new file33 removed fields confirmed gone21 kept fields confirmed presentPixel data byte-identical to the originalSize 42.6 KB → 38.4 KB"
     },
     "viewSwitch": {
       "sampleKeptAfterHistoryRoundTrip": true

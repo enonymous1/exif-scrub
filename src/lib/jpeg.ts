@@ -239,8 +239,7 @@ export interface IfdTagRef {
 
 /**
  * List every tag present in an EXIF payload by walking the TIFF IFDs.
- * Used to detect tags piexifjs does not know (it silently drops them
- * on rewrite, which the UI must disclose rather than hide).
+ * Used by tests to assert which tags a payload carries.
  */
 export function listExifTags(payload: Uint8Array): IfdTagRef[] {
   const tiff = payload.subarray(6); // skip "Exif\0\0"
