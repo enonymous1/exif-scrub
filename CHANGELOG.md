@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.0 - 2026-12-29
+
+ExifReader reader swap, second of the two library replacements
+Justin picked after the 2026-12-29 trial (MPL-2.0 accepted).
+
+- Reading no longer uses exifr (dormant since 2021). ExifReader
+  4.60.1 lean composable build (jpeg/png/webp/tiff/gif/heic/avif
+  formats; exif/iptc/xmp/icc groups) is lazy-loaded as a same-origin
+  chunk on first file read. MPL-2.0 notice added in NOTICE.
+- Field parity measured against the exifr output on every fixture:
+  same fields, canonical tag names (BodySerialNumber,
+  ISOSpeedRatings, PixelXDimension), several descriptions improved
+  (ColorSpace sRGB, GPSAltitude in metres). WebP EXIF and XMP
+  contents are now displayed, fixing the disclosed WebP XMP
+  limitation; both are still removed on export. GIF parses
+  read-only. Malformed files land in error/no-metadata states.
+- Bundle: initial JS+CSS 130,504 B to 105,291 B gzip because the
+  reader is lazy; lazy chunk 39,885 B gzip, total 145,176 B. The
+  143,360 B initial budget is unchanged; check:bundle now counts
+  index.html-referenced assets as initial and reports lazy bytes
+  separately. A straight static swap measured 144,482 B initial,
+  over budget, which is why the reader is lazy.
+- Writer untouched: sample Share-safe export still verifies 33
+  removed gone, 21 kept present, pixel data byte-identical.
+
 ## v0.4.0 - 2026-12-29
 
 Own EXIF writer, first of the two library replacements Justin

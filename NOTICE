@@ -1,0 +1,10 @@
+Third-party notices
+
+ExifReader 4.60.1
+Copyright Mattias Wallander
+Licensed under the Mozilla Public License, version 2.0 (MPL-2.0).
+Source: https://github.com/mattiasw/ExifReader
+License text: https://mozilla.org/MPL/2.0/
+
+exif-scrub itself is MIT licensed; see LICENSE. ExifReader is used
+as an unmodified library dependency (lean composable build).

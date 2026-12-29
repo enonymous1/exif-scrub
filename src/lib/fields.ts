@@ -564,7 +564,7 @@ function rationalToNumber(value: unknown): number | null {
   return null;
 }
 
-/** Human-readable display for a raw EXIF value from the writer/exifr. */
+/** Human-readable display for a raw EXIF value from the writer/reader. */
 export function formatValue(name: string, value: unknown): string {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) {

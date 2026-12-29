@@ -60,7 +60,9 @@ const allowed = [
   ...sourceUrls,
   "https://enonymous1.github.io/exif-scrub",
   "https://github.com/enonymous1/exif-scrub",
-  "https://github.com/MikeKovarik/exifr",
+  "https://github.com/mattiasw/ExifReader",
+  // Inert XML namespace fallback string inside ExifReader's XMP code.
+  "http://fallback.namespace/",
   "https://react.dev/errors/",
   // Inert string inside the bundler runtime's error message.
   "https://rolldown.rs/in-depth/bundling-cjs",

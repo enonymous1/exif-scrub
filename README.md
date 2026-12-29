@@ -101,13 +101,13 @@ Switching views never loses a loaded photo.
 | --- | --- | --- | --- |
 | JPEG | Yes | Yes | Lossless, per-field |
 | PNG | Yes | No | Strip all metadata chunks |
-| WebP | Yes (EXIF chunk) | No | Strip EXIF/XMP chunks |
+| WebP | Yes (EXIF + XMP) | No | Strip EXIF/XMP chunks |
 | HEIC / AVIF / TIFF | Yes | No | Read-only |
 
-Reading uses [exifr](https://github.com/MikeKovarik/exifr) (EXIF, GPS,
-XMP, IPTC, ICC, PNG text). exifr has no WebP parser, so the WebP EXIF
-chunk's TIFF payload is extracted and parsed directly; WebP XMP chunk
-contents are not parsed, only removed. HEIC/AVIF/TIFF are read-only
+Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
+(EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
+lazy-loaded on first file read, MPL-2.0, see [NOTICE](NOTICE)).
+WebP EXIF and XMP contents are displayed and removed on export. HEIC/AVIF/TIFF are read-only
 because browsers cannot rewrite them losslessly, and HEIC previews
 depend on browser support. Pasted clipboard images are usually PNG
 screenshots with little or no EXIF, so "no metadata found" is a
@@ -139,7 +139,7 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 70 Vitest tests
+npm test             # 115 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
@@ -157,10 +157,11 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.4.0: 130,504 B gzip (React + exifr full
-bundle dominate; the history page and v0.3.0 UI work stay
-within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
-`scripts/check-bundle.mjs`.
+Initial JS+CSS measured at v0.5.0: 105,291 B gzip. The ExifReader
+adapter is a lazy same-origin chunk (39,885 B gzip) loaded on first
+file read, so it is not part of the initial payload; total JS+CSS
+is 145,176 B gzip. Budget: 140 KB initial gzip, enforced by
+`scripts/check-bundle.mjs`, which reports lazy bytes separately.
 
 ### Workflows
 

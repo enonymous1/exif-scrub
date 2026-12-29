@@ -398,7 +398,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.4.0",
+      version: "0.5.0",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1104,8 +1104,8 @@ export default function App() {
             </li>
             <li>
               Built with{" "}
-              <a href="https://github.com/MikeKovarik/exifr" target="_blank" rel="noopener noreferrer">
-                exifr
+              <a href="https://github.com/mattiasw/ExifReader" target="_blank" rel="noopener noreferrer">
+                ExifReader
               </a>{" "}
               for reading; JPEG EXIF writing is done by the
               project&apos;s own raw-entry writer. Source on{" "}
@@ -1158,7 +1158,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.4.0 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.5.0 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

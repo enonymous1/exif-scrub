@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 
 // Measured v0.1.0: see README "Bundle" for the numbers this came from.
-// React + exifr (full bundle) dominate; the app code is small.
+// React + ExifReader (lean composable build) dominate; app code is small.
 const BUDGET_INITIAL_GZIP = 140 * 1024;
 
 if (!existsSync(DIST)) {
@@ -26,19 +26,33 @@ if (!existsSync(DIST)) {
   process.exit(1);
 }
 
-const assets = readdirSync(join(DIST, "assets"))
-  .filter((name) => /\.(js|css)$/.test(name))
-  .map((name) => join(DIST, "assets", name));
-const initial = assets.reduce(
-  (sum, path) => sum + gzipSync(readFileSync(path)).length,
-  0,
+// Initial payload = assets referenced by index.html. Lazy chunks
+// (HEIC/AVIF parsers, loaded same-origin only when such a file is
+// dropped) are reported separately, not counted as initial.
+const indexHtml = readFileSync(join(DIST, "index.html"), "utf8");
+const initialNames = new Set(
+  [...indexHtml.matchAll(/assets\/([A-Za-z0-9._-]+\.(?:js|css))/g)].map(
+    (match) => match[1],
+  ),
 );
+const assets = readdirSync(join(DIST, "assets")).filter((name) =>
+  /\.(js|css)$/.test(name),
+);
+const gzipOf = (name) =>
+  gzipSync(readFileSync(join(DIST, "assets", name))).length;
+const initial = assets
+  .filter((name) => initialNames.has(name))
+  .reduce((sum, name) => sum + gzipOf(name), 0);
+const lazy = assets
+  .filter((name) => !initialNames.has(name))
+  .reduce((sum, name) => sum + gzipOf(name), 0);
 const ok = initial <= BUDGET_INITIAL_GZIP;
 console.log(
   `${ok ? "OK  " : "FAIL"} initial JS+CSS (gzip): ${initial.toLocaleString()} B / budget ${BUDGET_INITIAL_GZIP.toLocaleString()} B`,
 );
 
 const distBytes = walk(DIST).reduce((sum, path) => sum + statSync(path).size, 0);
+console.log(`lazy JS+CSS (gzip, not initial): ${lazy.toLocaleString()} B`);
 console.log(`dist total: ${distBytes.toLocaleString()} B`);
 
 process.exit(ok ? 0 : 1);

@@ -1,15 +1,15 @@
 /**
- * Reading (exifr), export building (own raw-entry EXIF writer), and
+ * Reading (ExifReader, lean composable build), export building (own
+ * raw-entry EXIF writer), and
  * export verification.
  *
  * JPEG field list comes from the writer's raw-entry parse, so every
  * row shown is a tag that can actually be kept or deleted, unknown
- * tags included; display values prefer exifr's translated/revived
- * forms when available. XMP/IPTC/ICC/comment segments are kept or
+ * tags included; display values prefer ExifReader's descriptions
+ * when available. XMP/IPTC/ICC/comment segments are kept or
  * dropped as a whole, with their parsed fields shown as display-only
  * children.
  */
-import exifr from "exifr";
 import { bytesEqual, formatBytes } from "./bytes";
 import { tagName } from "./exif-tags";
 import {
@@ -65,61 +65,23 @@ export interface LoadedMetadata {
   unknownTags: Array<{ ifd: IfdName; tag: number }>;
 }
 
-const EXIFR_OPTIONS = {
-  mergeOutput: false,
-  tiff: true,
-  ifd1: true,
-  exif: true,
-  gps: true,
-  interop: true,
-  xmp: true,
-  iptc: true,
-  icc: true,
-  ihdr: true,
-  makerNote: true,
-  userComment: true,
-} as const;
+type ReaderOutput = import("./reader").ReaderOutput;
 
-type ExifrOutput = Record<string, Record<string, unknown> | string> | undefined;
-
-async function parseWithExifr(bytes: Uint8Array): Promise<ExifrOutput> {
-  try {
-    return (await exifr.parse(bytes, { ...EXIFR_OPTIONS })) as ExifrOutput;
-  } catch {
-    return undefined;
-  }
+let readerModule: typeof import("./reader") | null = null;
+async function parseWithReader(
+  bytes: Uint8Array,
+  format: ImageFormat,
+): Promise<ReaderOutput> {
+  readerModule ??= await import("./reader");
+  return readerModule.parseWithReader(bytes, format);
 }
 
-/** exifr renames some tags; map spec names to exifr display keys. */
-const EXIFR_ALIASES: Record<string, string[]> = {
-  DateTime: ["ModifyDate", "DateTime"],
-  DateTimeDigitized: ["CreateDate", "DateTimeDigitized"],
-  ISOSpeedRatings: ["ISO", "ISOSpeedRatings"],
-  CameraOwnerName: ["OwnerName", "CameraOwnerName"],
-  BodySerialNumber: ["SerialNumber", "BodySerialNumber"],
-  PixelXDimension: ["ExifImageWidth", "PixelXDimension"],
-  PixelYDimension: ["ExifImageHeight", "PixelYDimension"],
-  FocalLengthIn35mmFilm: ["FocalLengthIn35mmFormat", "FocalLengthIn35mmFilm"],
-};
-
-function exifrDisplayValue(
-  output: ExifrOutput,
+function readerDisplayValue(
+  output: ReaderOutput,
   name: string,
 ): string | null {
-  if (!output) return null;
-  const candidates = EXIFR_ALIASES[name] ?? [name];
-  for (const group of Object.values(output)) {
-    if (typeof group !== "object" || group === null) continue;
-    for (const candidate of candidates) {
-      if (candidate in group) {
-        const value = group[candidate];
-        if (value !== undefined && value !== null && value !== "") {
-          return formatValue(name, value);
-        }
-      }
-    }
-  }
-  return null;
+  const value = output?.exif?.[name];
+  return value ? value : null;
 }
 
 function cleanUserComment(value: string): string {
@@ -132,7 +94,7 @@ const FOLDED_GPS_TAGS: Record<number, number> = { 1: 2, 3: 4, 5: 6 };
 
 function jpegExifFields(
   parsed: ParsedExif,
-  output: ExifrOutput,
+  output: ReaderOutput,
 ): MetaField[] {
   const fields: MetaField[] = [];
   const ifds: IfdName[] = ["0th", "Exif", "GPS", "Interop"];
@@ -169,9 +131,11 @@ function jpegExifFields(
             : `${decimal.toFixed(6)}\u00b0 (${formatValue(name, rawValue)} ${String(ref ?? "")})`;
       } else if (name === "UserComment" && typeof rawValue === "string") {
         value = cleanUserComment(rawValue);
+      } else if (name === "MakerNote") {
+        value = formatValue(name, rawValue);
       } else {
         value =
-          exifrDisplayValue(output, name) ?? formatValue(name, rawValue);
+          readerDisplayValue(output, name) ?? formatValue(name, rawValue);
       }
       const sourceGroup = ifd === "GPS" ? "GPS" : ifd;
       const { risk, reason } = classifyField(name, groupFor(name, sourceGroup));
@@ -231,7 +195,7 @@ const SEGMENT_META: Record<
 };
 
 function childFields(
-  output: ExifrOutput,
+  output: ReaderOutput,
   namespaces: string[],
   group: string,
   parentId: string,
@@ -250,7 +214,7 @@ function childFields(
         group,
         name,
         label: labelFor(name),
-        value: formatValue(name, value),
+        value,
         risk,
         riskReason: reason,
         removal: { kind: "display" },
@@ -263,20 +227,11 @@ function childFields(
 
 function segmentFields(
   bytes: Uint8Array,
-  output: ExifrOutput,
+  output: ReaderOutput,
 ): MetaField[] {
   const segments = parseJpeg(bytes);
   const fields: MetaField[] = [];
   const kinds: SegmentKind[] = ["xmp", "iptc", "icc", "comment", "other-app"];
-  // exifr namespace keys that are not XMP: everything else with object
-  // values is an XMP namespace (dc, photoshop, xmp, aux, ...).
-  const nonXmp = new Set([
-    "ifd0", "ifd1", "exif", "gps", "interop", "iptc", "icc", "jfif",
-    "ihdr", "makerNote", "userComment",
-  ]);
-  const xmpNamespaces = output
-    ? Object.keys(output).filter((key) => !nonXmp.has(key))
-    : [];
 
   for (const kind of kinds) {
     const matching = segments.filter((segment) => segment.kind === kind);
@@ -288,14 +243,22 @@ function segmentFields(
     const meta = SEGMENT_META[kind];
     const parentId = segmentFieldId(kind);
     let children: MetaField[] = [];
-    if (kind === "xmp") children = childFields(output, xmpNamespaces, "XMP", parentId, 60);
+    if (kind === "xmp") children = childFields(output, ["xmp"], "XMP", parentId, 60);
     if (kind === "iptc") children = childFields(output, ["iptc"], "IPTC", parentId, 60);
     if (kind === "icc") {
       // ICC profiles carry dozens of curve/matrix tags; show the
       // human-meaningful ones and summarize the rest.
       const all = childFields(output, ["icc"], "Color profile", parentId, 200);
       const interesting = all.filter((child) =>
-        ["ProfileDescription", "ProfileCopyright", "MakeAndModel", "DeviceModelDesc", "DeviceMfgDesc", "ViewingCondDesc", "Technology", "ProfileClass"].includes(child.name),
+        [
+          "ICC Description",
+          "ICC Copyright",
+          "ICC Device Model Description",
+          "ICC Device Manufacturer for Display",
+          "ICC Viewing Conditions Description",
+          "Technology",
+          "Profile/Device class",
+        ].includes(child.name),
       );
       children = interesting.slice(0, 8);
       if (all.length > children.length) {
@@ -361,73 +324,55 @@ function segmentFields(
   return fields;
 }
 
-/** Display-only fields from an exifr output (PNG/WebP/read-only formats). */
+/** Display-only fields from a reader output (PNG/WebP/read-only formats). */
 function displayFields(
-  output: ExifrOutput,
+  output: ReaderOutput,
   idPrefix: string,
 ): MetaField[] {
   if (!output) return [];
   const fields: MetaField[] = [];
   const groupByNamespace: Record<string, string> = {
-    ifd0: "Other metadata",
     exif: "Other metadata",
-    gps: "Location (GPS)",
-    interop: "Exposure & image",
     iptc: "IPTC",
     icc: "Color profile",
     ihdr: "File",
+    gif: "File",
   };
   for (const [namespace, record] of Object.entries(output)) {
-    if (namespace === "makerNote" || namespace === "userComment" || namespace === "ifd1" || namespace === "jfif") {
-      continue;
-    }
-    if (typeof record === "string") continue;
     const baseGroup = groupByNamespace[namespace] ?? "XMP";
     for (const [name, value] of Object.entries(record)) {
-      if (name === "GPSLatitudeRef" || name === "GPSLongitudeRef" || name === "GPSAltitudeRef") {
+      if (
+        name === "GPSLatitudeRef" ||
+        name === "GPSLongitudeRef" ||
+        name === "GPSAltitudeRef" ||
+        name === "Exif IFD Pointer" ||
+        name === "GPS Info IFD Pointer" ||
+        name === "Interoperability IFD Pointer"
+      ) {
         continue;
       }
       const group =
         namespace === "ihdr" &&
         ["ImageWidth", "ImageHeight", "BitDepth", "ColorType", "Compression", "Filter", "Interlace"].includes(name)
           ? "File"
-          : groupFor(name, namespace === "gps" ? "GPS" : baseGroup);
+          : groupFor(name, name.startsWith("GPS") ? "GPS" : baseGroup);
       const { risk, reason } = classifyField(name, group);
       fields.push({
         id: `${idPrefix}:${namespace}:${name}`,
         group,
         name,
         label: labelFor(name),
-        value: formatValue(name, value),
+        value:
+          name === "MakerNote"
+            ? "(manufacturer-private data)"
+            : name === "UserComment"
+              ? cleanUserComment(value)
+              : value,
         risk,
         riskReason: reason,
         removal: { kind: "display" },
       });
     }
-  }
-  if (typeof output.userComment === "string" && output.userComment) {
-    fields.push({
-      id: `${idPrefix}:userComment`,
-      group: "Description & rights",
-      name: "UserComment",
-      label: "User comment",
-      value: cleanUserComment(output.userComment),
-      risk: "medium",
-      riskReason: "Free-text comment stored in the file.",
-      removal: { kind: "display" },
-    });
-  }
-  if (output.makerNote) {
-    fields.push({
-      id: `${idPrefix}:makerNote`,
-      group: "Camera & identity",
-      name: "MakerNote",
-      label: "Maker note",
-      value: "(manufacturer-private data)",
-      risk: "high",
-      riskReason: "Manufacturer-private block; can contain serials and settings.",
-      removal: { kind: "display" },
-    });
   }
   return fields;
 }
@@ -439,8 +384,13 @@ export async function readMetadata(
   const warnings: string[] = [];
 
   if (format === "jpeg") {
-    const output = await parseWithExifr(bytes);
-    const payload = exifPayloadOf(bytes);
+    const output = await parseWithReader(bytes, format);
+    let payload: Uint8Array | null = null;
+    try {
+      payload = exifPayloadOf(bytes);
+    } catch {
+      warnings.push("The JPEG segment structure is corrupt; the EXIF block could not be located.");
+    }
     let parsedExif: ParsedExif | null = null;
     let unknownTags: LoadedMetadata["unknownTags"] = [];
     if (payload) {
@@ -466,15 +416,21 @@ export async function readMetadata(
         );
       }
     }
+    let segments: MetaField[] = [];
+    try {
+      segments = segmentFields(bytes, output);
+    } catch {
+      warnings.push("The JPEG segment structure is corrupt; segment metadata could not be listed.");
+    }
     const fields = [
       ...(parsedExif ? jpegExifFields(parsedExif, output) : []),
-      ...segmentFields(bytes, output),
+      ...segments,
     ];
     return { fields, warnings, parsedExif, unknownTags };
   }
 
   if (format === "png") {
-    const output = await parseWithExifr(bytes);
+    const output = await parseWithReader(bytes, format);
     const fields = displayFields(output, "png");
     const chunkTypes = parsePngChunks(bytes).map((chunk) => chunk.type);
     const metadataChunks = [...new Set(chunkTypes)].filter((type) =>
@@ -496,21 +452,13 @@ export async function readMetadata(
   }
 
   if (format === "webp") {
-    // exifr has no WebP parser: extract the EXIF chunk's TIFF payload
-    // and parse that directly.
-    const fields: MetaField[] = [];
+    // ExifReader parses WebP EXIF and XMP natively; chunk rows below
+    // name what the strip export removes.
+    const output = await parseWithReader(bytes, format);
+    const fields: MetaField[] = displayFields(output, "webp");
     const chunks = parseWebpChunks(bytes);
     const exifChunk = chunks.find((chunk) => chunk.type === "EXIF");
     if (exifChunk) {
-      let payload = bytes.subarray(exifChunk.dataStart, exifChunk.dataEnd);
-      if (
-        payload.length > 6 &&
-        payload[0] === 0x45 && payload[1] === 0x78 && payload[2] === 0x69 && payload[3] === 0x66
-      ) {
-        payload = payload.subarray(6);
-      }
-      const output = await parseWithExifr(payload);
-      fields.push(...displayFields(output, "webp"));
       fields.push({
         id: "webp:chunk:EXIF",
         group: "Other metadata",
@@ -528,7 +476,7 @@ export async function readMetadata(
         group: "XMP",
         name: "WebpXmpChunk",
         label: "WebP XMP chunk",
-        value: "Removed on export (contents not parsed)",
+        value: "Removed on export",
         risk: "medium",
         riskReason: "XMP block removed by the strip export.",
         removal: { kind: "display" },
@@ -538,7 +486,7 @@ export async function readMetadata(
   }
 
   // HEIC / AVIF / TIFF / GIF / unknown: read-only display.
-  const output = await parseWithExifr(bytes);
+  const output = await parseWithReader(bytes, format);
   const fields = displayFields(output, format);
   return { fields, warnings, parsedExif: null, unknownTags: [] };
 }

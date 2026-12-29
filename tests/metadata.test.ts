@@ -180,3 +180,54 @@ describe("PNG and WebP strip exports", () => {
     ).toThrow(/read-only/);
   });
 });
+
+describe("ExifReader paths (v0.5.0)", () => {
+  it("displays WebP XMP contents, not just the chunk", async () => {
+    const original = fixture("sample.webp");
+    const xmp =
+      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+      "<dc:creator><rdf:Seq><rdf:li>WebP Sample Creator</rdf:li></rdf:Seq></dc:creator>" +
+      "</rdf:Description></rdf:RDF></x:xmpmeta>";
+    const payload = new TextEncoder().encode(xmp);
+    const chunk = new Uint8Array(8 + payload.length + (payload.length % 2));
+    chunk.set(new TextEncoder().encode("XMP "), 0);
+    new DataView(chunk.buffer).setUint32(4, payload.length, true);
+    chunk.set(payload, 8);
+    const withXmp = new Uint8Array(original.length + chunk.length);
+    withXmp.set(original, 0);
+    withXmp.set(chunk, original.length);
+    new DataView(withXmp.buffer).setUint32(4, withXmp.length - 8, true);
+    const loaded = await readMetadata(withXmp, "webp");
+    const creator = loaded.fields.find((field) => field.name === "creator");
+    expect(creator?.value).toBe("WebP Sample Creator");
+    expect(loaded.fields.map((f) => f.name)).toContain("WebpXmpChunk");
+  });
+
+  it("parses a GIF read-only", async () => {
+    const comment = new TextEncoder().encode("Fictional GIF comment");
+    const gif = new Uint8Array([
+      ...new TextEncoder().encode("GIF89a"),
+      1, 0, 1, 0, 0, 0, 0,
+      0x21, 0xfe, comment.length, ...comment, 0x00, 0x3b,
+    ]);
+    const loaded = await readMetadata(gif, "gif");
+    expect(loaded.fields.length).toBeGreaterThan(0);
+    expect(
+      loaded.fields.some((field) => field.name === "GIF Version"),
+    ).toBe(true);
+  });
+
+  it("malformed bytes yield no fields, not a crash", async () => {
+    const loaded = await readMetadata(
+      new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x08, 1, 2, 3]),
+      "jpeg",
+    );
+    expect(Array.isArray(loaded.fields)).toBe(true);
+    const garbage = await readMetadata(
+      new TextEncoder().encode("not an image at all"),
+      "tiff",
+    );
+    expect(garbage.fields).toHaveLength(0);
+  });
+});
