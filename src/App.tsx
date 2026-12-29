@@ -363,7 +363,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.3.0",
+      version: "0.3.1",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -551,7 +551,7 @@ export default function App() {
       </header>
 
       <main id="main" className="main" tabIndex={-1}>
-        <div hidden={view !== "tool"}>
+        <div className="view-stack" hidden={view !== "tool"}>
         <section className="intro">
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
           <p>
@@ -984,7 +984,7 @@ export default function App() {
           </ul>
         </section>
         </div>
-        <div hidden={view !== "history"}>
+        <div className="view-stack" hidden={view !== "history"}>
           <HistoryPage headingRef={historyHeadingRef} />
         </div>
       </main>
@@ -1025,7 +1025,7 @@ export default function App() {
 
       <footer className="footer">
         <p>
-          exif-scrub v0.3.0 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.3.1 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

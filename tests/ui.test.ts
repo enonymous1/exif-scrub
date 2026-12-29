@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PRESET_DESCRIPTIONS,
@@ -80,5 +82,25 @@ describe("sticky export bar visibility (judgment call 1)", () => {
     expect(shouldShowExportBar({ ...base, loaded: false })).toBe(false);
     expect(shouldShowExportBar({ ...base, exportable: false })).toBe(false);
     expect(shouldShowExportBar({ ...base, toolView: false })).toBe(false);
+  });
+});
+
+describe("layout spacing and sticky footer (v0.3.1)", () => {
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+
+  it("tool and history wrappers carry the column gap rhythm", () => {
+    expect(css).toMatch(/\.view-stack \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*gap: 1\.25rem;/s);
+    expect(app).toContain('className="view-stack" hidden={view !== "tool"}');
+    expect(app).toContain('className="view-stack" hidden={view !== "history"}');
+  });
+
+  it("hidden still wins over the flex wrapper", () => {
+    expect(css).toMatch(/\[hidden\] \{[^}]*display: none !important;/s);
+  });
+
+  it("footer sticks to the viewport bottom on short pages", () => {
+    expect(css).toMatch(/\.app \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*min-height: 100dvh;/s);
+    expect(css).toMatch(/\.main \{[^}]*flex: 1;[^}]*width: 100%;/s);
   });
 });

@@ -1,0 +1,56 @@
+# AGENTS.md
+
+Client-side-only EXIF viewer/editor: Vite + React 19 + TypeScript strict,
+plain CSS, no backend, router, or state library. Photos never leave the
+browser; that claim is the product, and it is enforced, not promised.
+
+## Commands
+
+- Install: `npm ci` (Node >= 20.19)
+- Dev: `npm run dev` · Preview build: `npm run preview`
+- Test: `npm test` (Vitest) · Single file: `npx vitest run tests/<file>`
+- Typecheck: `npm run typecheck` · Build: `npm run build`
+- Site guards: `npm run check:site` (CSP) and `npm run check:bundle`
+  (140 KB initial gzip budget) after a build
+- Screenshots: `npm run screenshots` (Playwright device descriptors;
+  manifest in `screenshots/`)
+
+Done means: tests, typecheck, build, check:site, and check:bundle all
+pass and are reported with real numbers. Never claim a gate passed
+without running it.
+
+## Boundaries
+
+Always:
+- Keep CSP `connect-src 'none'`. Any change that adds a network request,
+  external font/script, or analytics breaks the core claim: stop and ask.
+- JPEG export must leave scan/pixel bytes untouched; verify by re-parsing
+  the export and comparing pixel data, not by trusting the library.
+- Fixtures and screenshots use fictional/sample photos only. Never commit
+  a real photo or real metadata.
+- Preserve the disclosed limitations in UI and README: unknown EXIF tags
+  do not survive a piexifjs rewrite, WebP XMP is removed but not
+  displayed, MakerNote offsets are not preserved.
+- Stacked blocks in both views keep the 1.25rem column gap via the
+  `.view-stack` wrapper; `[hidden]` must keep winning over it.
+
+Ask first:
+- Adding a dependency, a backend, or any upload path.
+- Changing risk-tier defaults (Share-safe is the default preset) or the
+  whitelisted editable fields.
+- Raising the bundle budget instead of shrinking the bundle.
+
+Never:
+- Edit `dist/` or `node_modules/`; both are generated.
+- Weaken CSP, axe, screenshot-manifest, layout, or bundle guards to go
+  green.
+- Commit secrets or `.env` files.
+
+## Further context
+
+- `README.md`: user-facing behavior and limitations; keep it truthful
+  when behavior changes.
+- `docs/workflows.md`: workflow/action vendors and usage; read before
+  touching CI or Pages.
+- `.github/workflows/`: Pages validate/build/deploy are separate jobs;
+  keep them split.

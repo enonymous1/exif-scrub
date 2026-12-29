@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.3.1 - 2026-12-29
+
+Layout spacing and footer fix (from Justin's screenshot of the live
+v0.3.0): the sample-photo button touched the dropzone and the cards
+below nearly touched each other, and the footer floated above the
+bottom of tall viewports.
+
+- Root cause: tool content sits inside a plain wrapper div, so the
+  1.25rem column gap on `.main` never applied between intro, dropzone,
+  sample row, status, workspace, format matrix, and limits card. Both
+  view wrappers now carry a `.view-stack` flex column with that gap;
+  `[hidden]` still wins, so view switching is unchanged.
+- Sticky footer: `.app` is a flex column with `min-height: 100dvh`
+  and `.main` flexes, so the footer sits at the viewport bottom when
+  content is short and is pushed below the fold naturally when it is
+  long. The mobile export-bar footer padding is unchanged.
+- Guard tests pin the wrapper gap, the `[hidden]` rule, and the
+  sticky-footer rules.
+- Added per-repo `AGENTS.md`.
+
 ## v0.3.0 — 2026-12-14
 
 All 8 UI/UX audit judgment calls built (Justin picked the full set

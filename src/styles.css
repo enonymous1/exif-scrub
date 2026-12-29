@@ -126,6 +126,12 @@ body {
   top: 0;
 }
 
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
 .app.drag-over {
   outline: 3px dashed var(--accent);
   outline-offset: -10px;
@@ -233,9 +239,19 @@ body {
 
 /* Layout */
 .main {
+  flex: 1;
+  width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+/* Tool/history content lives in a wrapper div (hidden toggles views),
+   so the column gap rhythm must live on the wrapper, not only .main.
+   [hidden] display:none !important below still wins over this. */
+.view-stack {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
