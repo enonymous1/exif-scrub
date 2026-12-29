@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-29T22:17:45.581Z",
-  "commit": "731d19b62fc92267b49d5d2f22ac609192d4c455",
+  "generated": "2026-12-29T22:28:46.731Z",
+  "commit": "89d1d65eadf3676c61600625a1c5c0ceb5710984",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -14,7 +14,7 @@
       "deviceScaleFactor": 1,
       "isMobile": false,
       "hasTouch": false,
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
     },
     {
       "file": "screenshots/desktop-light.png",
@@ -28,7 +28,7 @@
       "deviceScaleFactor": 1,
       "isMobile": false,
       "hasTouch": false,
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
     },
     {
       "file": "screenshots/mobile-dark.png",
@@ -42,7 +42,7 @@
       "deviceScaleFactor": 2.625,
       "isMobile": true,
       "hasTouch": true,
-      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
     },
     {
       "file": "screenshots/mobile-light.png",
@@ -56,7 +56,7 @@
       "deviceScaleFactor": 2.625,
       "isMobile": true,
       "hasTouch": true,
-      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
     },
     {
       "file": "screenshots/history-desktop-dark.png",
@@ -70,7 +70,7 @@
       "deviceScaleFactor": 1,
       "isMobile": false,
       "hasTouch": false,
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
     },
     {
       "file": "screenshots/history-desktop-light.png",
@@ -84,7 +84,7 @@
       "deviceScaleFactor": 1,
       "isMobile": false,
       "hasTouch": false,
-      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
     },
     {
       "file": "screenshots/history-mobile-dark.png",
@@ -98,7 +98,7 @@
       "deviceScaleFactor": 2.625,
       "isMobile": true,
       "hasTouch": true,
-      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
     },
     {
       "file": "screenshots/history-mobile-light.png",
@@ -112,7 +112,7 @@
       "deviceScaleFactor": 2.625,
       "isMobile": true,
       "hasTouch": true,
-      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36"
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
     }
   ],
   "axe": [

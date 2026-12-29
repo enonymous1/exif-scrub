@@ -85,6 +85,7 @@ export default function App() {
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
   const firstViewRef = useRef(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const chooseButtonRef = useRef<HTMLButtonElement>(null);
   const previewUrlRef = useRef<string | null>(null);
   const loadedRef = useRef<LoadedFile | null>(null);
   const busyRef = useRef(false);
@@ -247,6 +248,23 @@ export default function App() {
     }
   }, [loadBytes]);
 
+  /* Clear returns to the exact empty state, whichever way the photo
+     arrived (sample, picker, drop, paste). */
+  const clearPhoto = useCallback(() => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+    loadedRef.current = null;
+    setLoaded(null);
+    setPreset("share-safe");
+    setKeep(new Set());
+    setEdits({});
+    setVerification(null);
+    setError(null);
+    setPreviewFailed(false);
+    setStatus("Photo cleared. Nothing is loaded.");
+    chooseButtonRef.current?.focus();
+  }, []);
+
   const fields = loaded?.metadata.fields ?? [];
   const support = loaded ? supportFor(loaded.format) : null;
 
@@ -363,7 +381,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.3.1",
+      version: "0.3.2",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -512,6 +530,7 @@ export default function App() {
       </a>
       <header className="topbar">
         <div className="brand">
+          <a className="brand-link" href="./" aria-label="exif-scrub home">
           <svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">
             <rect width="100" height="100" rx="20" fill="#0f172a" />
             <rect x="14" y="22" width="72" height="56" rx="8" fill="none" stroke="#f8fafc" strokeWidth="6" />
@@ -519,6 +538,7 @@ export default function App() {
             <path d="M14 68 L42 48 L58 60 L72 50 L86 62 L86 78 L14 78 Z" fill="#38bdf8" />
           </svg>
           <span className="wordmark">exif-scrub</span>
+          </a>
           <span className="wordmark-sub">photo metadata, scrubbed locally</span>
         </div>
         <nav className="topbar-nav" aria-label="Views">
@@ -538,14 +558,6 @@ export default function App() {
           </a>
         </nav>
         <div className="topbar-actions">
-          <a
-            className="topbar-link"
-            href="https://github.com/enonymous1/exif-scrub"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
           <ThemePicker mode={themeMode} onChange={setThemeMode} />
         </div>
       </header>
@@ -584,6 +596,7 @@ export default function App() {
           </p>
           <button
             type="button"
+            ref={chooseButtonRef}
             className="button primary dropzone-button"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
@@ -614,6 +627,11 @@ export default function App() {
           <button type="button" className="button secondary" onClick={() => void loadSample()} disabled={busy}>
             Try the fictional sample photo
           </button>
+          {loaded && (
+            <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
+              Clear photo
+            </button>
+          )}
           <span className="sample-note">
             Drawn in your browser, planted with GPS at Null Island (0, 0),
             serial FICTIONAL-0001, and a sample artist name.
@@ -1025,7 +1043,7 @@ export default function App() {
 
       <footer className="footer">
         <p>
-          exif-scrub v0.3.1 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.3.2 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>

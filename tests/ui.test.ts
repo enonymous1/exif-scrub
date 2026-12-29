@@ -104,3 +104,47 @@ describe("layout spacing and sticky footer (v0.3.1)", () => {
     expect(css).toMatch(/\.main \{[^}]*flex: 1;[^}]*width: 100%;/s);
   });
 });
+
+describe("nav, brand link, and clear (v0.3.2)", () => {
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+
+  it("top nav has no GitHub link; footer Source remains", () => {
+    expect(app).not.toContain('className="topbar-link"');
+    expect(css).not.toContain(".topbar-link");
+    expect(app).toContain("Source");
+    expect(app).toContain('href="https://github.com/enonymous1/exif-scrub"');
+  });
+
+  it("brand links home with a relative href and accessible name", () => {
+    expect(app).toContain(
+      '<a className="brand-link" href="./" aria-label="exif-scrub home">',
+    );
+    expect(css).toMatch(/\.brand-link \{[^}]*display: flex;/s);
+  });
+
+  it("clear button shows when loaded and resets to empty state", () => {
+    expect(app).toContain("{loaded && (");
+    expect(app).toContain("Clear photo");
+    expect(app).toContain("onClick={clearPhoto}");
+    expect(app).toContain("URL.revokeObjectURL(previewUrlRef.current)");
+    expect(app).toContain('setStatus("Photo cleared. Nothing is loaded.")');
+    expect(app).toContain("chooseButtonRef.current?.focus()");
+  });
+
+  it("dependency versions match the Dependabot PR #2 set", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(__dirname, "..", "package.json"), "utf8"),
+    ) as { version: string; devDependencies: Record<string, string> };
+    expect(pkg.version).toBe("0.3.2");
+    expect(pkg.devDependencies).toMatchObject({
+      "@types/react": "19.3.4",
+      "@types/react-dom": "19.3.0",
+      "@vitejs/plugin-react": "6.4.0",
+      "playwright-core": "1.66.1",
+      typescript: "7.1.2",
+      vite: "8.4.6",
+      vitest: "5.1.2",
+    });
+  });
+});

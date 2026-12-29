@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.3.2 - 2026-12-29
+
+Dependency bumps folded in from Dependabot PR #2, plus three UI
+changes Justin asked for after using the live v0.3.1.
+
+- Dev dependencies updated to the PR #2 set: @types/react 19.3.4,
+  @types/react-dom 19.3.0, @vitejs/plugin-react 6.4.0,
+  playwright-core 1.66.1, typescript 7.1.2, vite 8.4.6,
+  vitest 5.1.2. No runtime dependencies changed.
+- Removed the GitHub link from the top nav. The footer Source link
+  and the FAQ GitHub link remain.
+- The top-left icon and exif-scrub wordmark now link home (relative
+  `./`, so local dev stays local and production lands on the Pages
+  URL). It is a plain link, so it reloads the app and clears any
+  loaded photo; the stored theme mode survives the reload.
+- Added a Clear photo button beside the sample-photo button,
+  visible whenever a photo is loaded (sample or real). Clearing
+  returns to the empty state: photo, edits, preset, verification,
+  and errors reset, preview URL revoked, focus moves to Choose a
+  photo, and the status line announces the clear.
+- Guard tests pin the nav, brand link, clear button, and the
+  dependency version set. Screenshots refreshed for the nav change.
+
 ## v0.3.1 - 2026-12-29
 
 Layout spacing and footer fix (from Justin's screenshot of the live
