@@ -8,6 +8,8 @@ import {
   GROUP_ORDER,
   PRESET_DESCRIPTIONS,
   PRESET_LABELS,
+  exportDiffSummary,
+  groupReasonPlan,
   groupRemovalSummary,
   editableDefForKey,
   keepSetForPreset,
@@ -94,7 +96,17 @@ export default function App() {
   const exportBarRef = useRef<HTMLDivElement>(null);
   const verificationRef = useRef<HTMLDivElement>(null);
   const previewColumnRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
+  const appRef = useRef<HTMLDivElement>(null);
   const [exportCardVisible, setExportCardVisible] = useState(true);
+  /* Field-group open state: groups default open, Add a field defaults
+     closed. Controlled so Expand all / Collapse all and individual
+     summary clicks stay in sync (chevrons follow the open attribute). */
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [addFieldOpen, setAddFieldOpen] = useState(false);
 
   /* Theme: stored value is the mode; Auto follows the OS live. */
   useEffect(() => {
@@ -128,7 +140,8 @@ export default function App() {
     }
     const heading = view === "history" ? historyHeadingRef.current : toolHeadingRef.current;
     heading?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
+    // The page never scrolls; the content region does.
+    mainRef.current?.scrollTo({ top: 0 });
   }, [view]);
 
   const loadBytes = useCallback(async (name: string, bytes: Uint8Array) => {
@@ -158,6 +171,8 @@ export default function App() {
       setPreset("share-safe");
       setKeep(keepSetForPreset(metadata.fields, "share-safe"));
       setEdits({});
+      setCollapsedGroups(new Set());
+      setAddFieldOpen(false);
       const count = metadataFields(metadata.fields).length;
       const support = supportFor(format);
       setStatus(
@@ -258,6 +273,8 @@ export default function App() {
     setPreset("share-safe");
     setKeep(new Set());
     setEdits({});
+    setCollapsedGroups(new Set());
+    setAddFieldOpen(false);
     setVerification(null);
     setError(null);
     setPreviewFailed(false);
@@ -381,7 +398,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.3.3",
+      version: "0.3.4",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -443,6 +460,37 @@ export default function App() {
   const removedCount = metadataFields(fields).filter(
     (field) => !isKept(field),
   ).length;
+  const addedCount = absentEditable.filter((def) =>
+    edits[def.key]?.trim(),
+  ).length;
+  const exportDiff = exportDiffSummary(fields, isKept, addedCount);
+
+  /* Expand/collapse all covers every field group plus Add a field,
+     so "all" means all. Buttons disable when they would be no-ops. */
+  const hasAddFieldGroup = support === "full" && absentEditable.length > 0;
+  const allGroupsOpen =
+    groupedFields.every(([group]) => !collapsedGroups.has(group)) &&
+    (!hasAddFieldGroup || addFieldOpen);
+  const allGroupsClosed =
+    groupedFields.every(([group]) => collapsedGroups.has(group)) &&
+    (!hasAddFieldGroup || !addFieldOpen);
+  const expandAllGroups = () => {
+    setCollapsedGroups(new Set());
+    setAddFieldOpen(true);
+  };
+  const collapseAllGroups = () => {
+    setCollapsedGroups(new Set(groupedFields.map(([group]) => group)));
+    setAddFieldOpen(false);
+  };
+  const setGroupOpen = (group: string, open: boolean) => {
+    setCollapsedGroups((previous) => {
+      if (previous.has(group) === !open) return previous;
+      const next = new Set(previous);
+      if (open) next.delete(group);
+      else next.add(group);
+      return next;
+    });
+  };
 
   /* Mobile sticky export bar: visible only while the real export
      card is off screen (CSS hides it entirely on desktop, where the
@@ -461,7 +509,9 @@ export default function App() {
       (entries) => {
         for (const entry of entries) setExportCardVisible(entry.isIntersecting);
       },
-      { threshold: 0 },
+      // Root is the scroll region, not the viewport: the card is
+      // visible only while it intersects the content area.
+      { threshold: 0, root: mainRef.current },
     );
     observer.observe(card);
     return () => observer.disconnect();
@@ -485,7 +535,9 @@ export default function App() {
     const column = previewColumnRef.current;
     if (!column) return;
     const apply = () => {
-      const top = Math.min(84, window.innerHeight - column.offsetHeight - 16);
+      const scrollerHeight =
+        mainRef.current?.clientHeight ?? window.innerHeight;
+      const top = Math.min(0, scrollerHeight - column.offsetHeight - 16);
       column.style.top = `${top}px`;
     };
     apply();
@@ -497,6 +549,22 @@ export default function App() {
       window.removeEventListener("resize", apply);
     };
   }, [loaded]);
+
+  /* The mobile export bar sits above the pinned footer; publish the
+     measured footer height so CSS can offset the bar by it (the
+     footer text wraps on narrow screens, so it is not a constant). */
+  useEffect(() => {
+    const footer = footerRef.current;
+    const app = appRef.current;
+    if (!footer || !app) return;
+    const apply = () => {
+      app.style.setProperty("--footer-height", `${footer.offsetHeight}px`);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, []);
 
   /* Bring the verification panel into view after export; focus stays
      on the Download button (the aria-live status announces it). */
@@ -515,7 +583,7 @@ export default function App() {
   }, [verification]);
 
   return (
-    <div className={`${dragOver ? "app drag-over" : "app"}${loaded && support && support !== "read-only" ? " has-export-bar" : ""}`}>
+    <div ref={appRef} className={`${dragOver ? "app drag-over" : "app"}${loaded && support && support !== "read-only" ? " has-export-bar" : ""}`}>
       <a
         className="skip-link"
         href="#main"
@@ -523,6 +591,7 @@ export default function App() {
           // Hash is the router here; a plain #main jump would switch
           // views. Move focus without touching the hash.
           event.preventDefault();
+          mainRef.current?.scrollTo({ top: 0 });
           document.getElementById("main")?.focus();
         }}
       >
@@ -562,7 +631,7 @@ export default function App() {
         </div>
       </header>
 
-      <main id="main" className="main" tabIndex={-1}>
+      <main id="main" className="main" tabIndex={-1} ref={mainRef}>
         <div className="view-stack" hidden={view !== "tool"}>
         <section className="intro">
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
@@ -790,6 +859,9 @@ export default function App() {
                     </ul>
                   </div>
                 )}
+                {support !== "read-only" && metadataCount > 0 && (
+                  <p className="export-diff">{exportDiff.label}</p>
+                )}
                 <div className="export-actions">
                   <button
                     type="button"
@@ -832,15 +904,54 @@ export default function App() {
                   </p>
                 </div>
               )}
-              {groupedFields.map(([group, groupFields]) => (
-                  <details key={group} className="card field-group" open>
+              {groupedFields.length + (hasAddFieldGroup ? 1 : 0) > 1 && (
+                <div className="group-controls">
+                  <button
+                    type="button"
+                    className="button secondary group-control"
+                    onClick={expandAllGroups}
+                    disabled={allGroupsOpen}
+                  >
+                    Expand all
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary group-control"
+                    onClick={collapseAllGroups}
+                    disabled={allGroupsClosed}
+                  >
+                    Collapse all
+                  </button>
+                </div>
+              )}
+              {groupedFields.map(([group, groupFields]) => {
+                const reasonPlan = groupReasonPlan(groupFields);
+                return (
+                  <details
+                    key={group}
+                    className="card field-group"
+                    open={!collapsedGroups.has(group)}
+                    onToggle={(event) =>
+                      setGroupOpen(group, event.currentTarget.open)
+                    }
+                  >
                     <summary>
-                      <span>{group}</span>
+                      <h2>{group}</h2>
                       <span className="group-chevron" aria-hidden="true" />
                       <span className="group-count">
                         {groupRemovalSummary(groupFields, isKept).label}
                       </span>
                     </summary>
+                    <div className="group-reasons">
+                      {reasonPlan.intro.map((entry) => (
+                        <p key={`${entry.risk}-${entry.reason}`} className="group-reason">
+                          <span className={`risk-badge risk-${entry.risk}`}>
+                            {RISK_LABELS[entry.risk]}
+                          </span>
+                          <span className="group-reason-text">{entry.reason}</span>
+                        </p>
+                      ))}
+                    </div>
                     <ul className="field-list">
                       {groupFields.map((field) => (
                         <FieldRow
@@ -848,6 +959,7 @@ export default function App() {
                           field={field}
                           kept={isKept(field)}
                           editable={support === "full"}
+                          showReason={reasonPlan.fieldReasonIds.has(field.id)}
                           editValue={edits[field.id] ?? ""}
                           editError={editErrors[field.id]}
                           onToggle={() => toggleKeep(field)}
@@ -856,19 +968,22 @@ export default function App() {
                       ))}
                     </ul>
                   </details>
-              ))}
+                );
+              })}
 
-              {support === "full" && absentEditable.length > 0 && (
-                <details className="card field-group">
+              {hasAddFieldGroup && (
+                <details
+                  className="card field-group"
+                  open={addFieldOpen}
+                  onToggle={(event) =>
+                    setAddFieldOpen(event.currentTarget.open)
+                  }
+                >
                   <summary>
-                    <span>Add a field</span>
+                    <h2>Add a field</h2>
                     <span className="group-chevron" aria-hidden="true" />
                     <span className="group-count">
-                      {
-                        absentEditable.filter((def) => edits[def.key]?.trim())
-                          .length
-                      }{" "}
-                      of {absentEditable.length} added
+                      {addedCount} of {absentEditable.length} added
                     </span>
                   </summary>
                   <p className="export-note">
@@ -1043,9 +1158,9 @@ export default function App() {
         </div>
       )}
 
-      <footer className="footer">
+      <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.3.3 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.3.4 · Your photos never leave this tab ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>
@@ -1059,6 +1174,7 @@ function FieldRow({
   field,
   kept,
   editable,
+  showReason,
   editValue,
   editError,
   onToggle,
@@ -1067,6 +1183,9 @@ function FieldRow({
   field: MetaField;
   kept: boolean;
   editable: boolean;
+  /** True only when this field's risk reason differs from the group
+      intro reason for its tier (see groupReasonPlan). */
+  showReason: boolean;
   editValue: string;
   editError: string | undefined;
   onToggle: () => void;
@@ -1084,7 +1203,7 @@ function FieldRow({
           </span>
         </span>
         <span className="field-value">{field.value || "(empty)"}</span>
-        <span className="field-reason">{field.riskReason}</span>
+        {showReason && <span className="field-reason">{field.riskReason}</span>}
         {editable && def && (
           <label className="edit-label">
             <span className="edit-prefix" aria-hidden="true">Edit</span>
@@ -1116,7 +1235,10 @@ function FieldRow({
               onChange={onToggle}
               aria-label={`Keep ${field.label}`}
             />
-            <span>{kept ? "Keep" : "Remove"}</span>
+            {/* Label always reads Keep, matching the accessible name;
+                the checked state (plus row strikethrough) carries
+                kept vs removed. */}
+            <span>Keep</span>
           </label>
         ) : (
           <span className={kept ? "action-tag kept" : "action-tag removed"}>

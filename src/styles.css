@@ -64,8 +64,13 @@
   box-sizing: border-box;
 }
 
-html {
-  scrollbar-gutter: stable;
+html,
+body {
+  height: 100%;
+  /* App shell: the page itself never scrolls; .main is the only
+     scroll region, between the pinned header and footer. clip, not
+     hidden: hidden boxes remain programmatically scrollable. */
+  overflow: clip;
 }
 
 body {
@@ -129,8 +134,13 @@ body {
 .app {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Fixed shell: without it, the scroller's overflow area propagates
+     to the viewport and the page scrolls behind the pinned bars. */
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: clip;
 }
 .app.drag-over {
   outline: 3px dashed var(--accent);
@@ -146,9 +156,11 @@ body {
   padding: 0.7rem 1.25rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
-  position: sticky;
-  top: 0;
+  /* Pinned by the app shell (outside the scroll region), not sticky.
+     Relative + z-index keeps the theme menu above scrolled content. */
+  position: relative;
   z-index: 20;
+  flex-shrink: 0;
 }
 .brand {
   display: flex;
@@ -239,16 +251,18 @@ body {
   color: var(--accent);
 }
 
-/* Layout */
+/* Layout: .main is the full-width scroll region so its themed
+   scrollbar sits at the content-area edge; the centered column and
+   page padding live on the inner wrapper. */
 .main {
   flex: 1;
+  min-height: 0;
   width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scroll-padding-top: 1rem;
+  scroll-padding-bottom: 1rem;
 }
 /* Tool/history content lives in a wrapper div (hidden toggles views),
    so the column gap rhythm must live on the wrapper, not only .main.
@@ -257,6 +271,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
 }
 .intro h1 {
   margin: 0.5rem 0 0.6rem;
@@ -389,7 +407,9 @@ code {
   flex-direction: column;
   gap: 1.25rem;
   position: sticky;
-  top: 84px;
+  /* Sticky within the .main scroller; header is outside it now.
+     JS bottom-aligns tall columns with a negative top. */
+  top: 0;
 }
 .preview {
   width: 100%;
@@ -446,6 +466,12 @@ code {
   flex-wrap: wrap;
   margin-top: 0.9rem;
 }
+/* Live diff totals above Download, parity with the mobile bar. */
+.export-diff {
+  margin: 0.9rem 0 0;
+  font-weight: 700;
+  font-size: 1.02rem;
+}
 .verification {
   /* Above the export buttons (v0.3.0): inside the sticky desktop
      column, a panel below the buttons sat below the fold where page
@@ -487,6 +513,42 @@ code {
 }
 .field-group summary::-webkit-details-marker {
   display: none;
+}
+/* Group title is a real h2 for the heading outline; visually it is
+   exactly the summary text it replaced. */
+.field-group summary h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+.group-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.group-control {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.92rem;
+}
+/* One risk reason per tier at the top of the group, instead of the
+   same sentence repeated under every field. */
+.group-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.1rem 0 0.55rem;
+}
+.group-reason {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.group-reason .risk-badge {
+  flex-shrink: 0;
 }
 .group-count {
   background: var(--surface-muted);
@@ -682,9 +744,21 @@ a {
 }
 .footer {
   border-top: 1px solid var(--border);
-  padding: 1.1rem 1.25rem 2rem;
+  /* One line of text: padding fits the line, not a page footer. */
+  padding: 0.35rem 1.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
   text-align: center;
   color: var(--muted);
+  flex-shrink: 0;
+}
+.footer p {
+  margin: 0;
+}
+/* Source link keeps a 44px touch target inside the slim footer. */
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.35rem;
 }
 
 @media (max-width: 860px) {
@@ -1070,11 +1144,15 @@ a {
   display: none;
 }
 @media (max-width: 860px) {
-  .app.has-export-bar .main {
-    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  /* Bar overlays the bottom of the scroll region, above the pinned
+     footer (--footer-height is measured in App). Inner padding keeps
+     the last content reachable above it; scroll-padding keeps
+     keyboard focus from landing underneath it. */
+  .app.has-export-bar .view-stack {
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
   }
-  .app.has-export-bar .footer {
-    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
+  .app.has-export-bar .main {
+    scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
   .export-bar {
     display: flex;
@@ -1084,7 +1162,7 @@ a {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--footer-height, 0px);
     z-index: 25;
     padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
     background: var(--surface);
@@ -1128,11 +1206,14 @@ a {
 }
 
 .verification {
-  scroll-margin-top: 96px;
+  /* Header/footer are outside the scroller now; a small margin is
+     enough, plus room above the mobile export bar at the bottom. */
+  scroll-margin-top: 1rem;
+  scroll-margin-bottom: 1rem;
 }
 @media (max-width: 860px) {
   .verification {
-    scroll-margin-top: 168px;
+    scroll-margin-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

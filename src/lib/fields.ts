@@ -288,7 +288,7 @@ export const PRESET_DESCRIPTIONS: Record<Preset, string> = {
   "edit-only":
     "Edit only keeps every field; nothing is removed, only your edits change.",
   custom:
-    "Custom: your per-field Keep/Remove choices below decide what the export contains.",
+    "Custom: your per-field Keep choices below decide what the export contains.",
 };
 
 /**
@@ -303,6 +303,76 @@ export function groupRemovalSummary(
   const total = groupFields.length;
   const removed = groupFields.filter((field) => !isKept(field)).length;
   return { removed, total, label: `${removed} of ${total} removed` };
+}
+
+/**
+ * Export diff totals for the export card ("33 removed, 21 kept").
+ * Counts metadata fields only (File facts are never removed), using
+ * the same kept predicate the rows and group pills render with, so
+ * the line always adds up against the list and the mobile bar.
+ * Fields added through the Add a field group are reported separately
+ * because they are not in the loaded field list yet.
+ */
+export function exportDiffSummary(
+  fields: MetaField[],
+  isKept: (field: MetaField) => boolean,
+  addedCount = 0,
+): { removed: number; kept: number; added: number; label: string } {
+  const meta = metadataFields(fields);
+  const removed = meta.filter((field) => !isKept(field)).length;
+  const kept = meta.length - removed;
+  const label =
+    `${removed} removed, ${kept} kept` +
+    (addedCount > 0 ? `, ${addedCount} added` : "");
+  return { removed, kept, added: addedCount, label };
+}
+
+/**
+ * Risk-reason display plan for one group. Repeating the same reason
+ * sentence under every field cost about a seventh of the loaded
+ * page scroll, so each unique reason renders exactly once per group:
+ * the most common reason per risk tier goes in the group intro, and
+ * a field whose reason differs from its tier's intro reason keeps
+ * its own line (first carrier only, so a differing reason shared by
+ * two fields still renders once). No unique sentence is dropped.
+ */
+export function groupReasonPlan(groupFields: MetaField[]): {
+  intro: { risk: Risk; reason: string }[];
+  fieldReasonIds: ReadonlySet<string>;
+} {
+  const tierOrder: Risk[] = [];
+  const counts = new Map<Risk, Map<string, number>>();
+  for (const field of groupFields) {
+    if (!counts.has(field.risk)) {
+      counts.set(field.risk, new Map());
+      tierOrder.push(field.risk);
+    }
+    const byReason = counts.get(field.risk) as Map<string, number>;
+    byReason.set(field.riskReason, (byReason.get(field.riskReason) ?? 0) + 1);
+  }
+  const intro: { risk: Risk; reason: string }[] = [];
+  const modalByTier = new Map<Risk, string>();
+  for (const risk of tierOrder) {
+    let best = "";
+    let bestCount = -1;
+    for (const [reason, count] of counts.get(risk) as Map<string, number>) {
+      if (count > bestCount) {
+        best = reason;
+        bestCount = count;
+      }
+    }
+    modalByTier.set(risk, best);
+    intro.push({ risk, reason: best });
+  }
+  const fieldReasonIds = new Set<string>();
+  const rendered = new Set(intro.map((entry) => entry.reason));
+  for (const field of groupFields) {
+    if (field.riskReason === modalByTier.get(field.risk)) continue;
+    if (rendered.has(field.riskReason)) continue;
+    rendered.add(field.riskReason);
+    fieldReasonIds.add(field.id);
+  }
+  return { intro, fieldReasonIds };
 }
 
 /**

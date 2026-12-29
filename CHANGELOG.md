@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.3.4 - 2026-12-29
+
+The full v0.3.3 audit recommendation list, plus an app-shell layout
+Justin asked for. The audit's skip/defer calls stay skipped: no
+field search or risk filter, no sticky group headers, edit boxes
+stay visible on removed fields, preset wrapping unchanged.
+
+- Keep/remove toggle labeling: the visible label always reads
+  "Keep", matching the accessible name ("Keep GPS Latitude"). The
+  checked state plus the strikethrough row carry kept vs removed.
+  Before, 28 of 45 toggles showed unchecked plus "Remove" under
+  Share-safe, reading state and action in opposite directions.
+  Display-only rows keep their past-tense Kept/Removed tags.
+- Risk reasons once per group: the most common reason per risk
+  tier now sits at the top of the group with its badge, and a
+  field keeps its own line only where its reason differs. Every
+  unique sentence still renders exactly once per group. Sample
+  page: 54 reason lines down to 15, desktop height 8,052px to
+  7,267px, Pixel 7 height 13,869px to 12,388px.
+- Expand all / Collapse all above the field groups, covering
+  every group including Add a field. Buttons disable when they
+  would be no-ops, group open state is controlled so summary
+  clicks, chevrons, preset changes, and clear/reload stay in sync.
+- Export diff summary in the export card ("33 removed, 21 kept",
+  plus ", n added" when Add a field entries are pending), live
+  across presets, toggles, and edits, at parity with the mobile
+  sticky bar and the group header pills.
+- Group titles are real h2 headings inside their summaries, so
+  screen-reader heading navigation reaches the groups. No visual
+  change.
+- App shell: header and footer are pinned outside the scroll
+  region and only the main content scrolls, with the themed thin
+  scrollbar in the content area. Footer padding shrunk to fit its
+  one line (107px to 56px desktop, 212px to 81px on Pixel 7
+  where the text wraps; the Source link keeps a 44px target).
+  The mobile export bar now sits above the pinned footer, the
+  export-card observer roots at the scroll region, and view
+  switches, the skip link, and verification scrolling all target
+  the content region.
+
 ## v0.3.3 - 2026-12-29
 
 Field-group headers now show they collapse. Justin spotted that the

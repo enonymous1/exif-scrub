@@ -71,8 +71,13 @@ Switching views never loses a loaded photo.
   camera settings. *Strip everything* removes all metadata. *Edit
   only* keeps everything. Touching any keep checkbox switches to
   Custom; a one-line description under the preset row always says
-  what the active preset does, and each field group header shows
-  "n of m removed" live. Deselecting Orientation warns that viewers
+  what the active preset does, each field group header shows
+  "n of m removed" live, and the export card totals the outcome
+  ("33 removed, 21 kept") above Download. Field groups collapse
+  individually or all at once (Expand all / Collapse all), each
+  risk reason is explained once per group instead of under every
+  field, and keep checkboxes always read "Keep" with the checked
+  state carrying kept vs removed. Deselecting Orientation warns that viewers
   may rotate the photo. On phones a sticky export bar (preset +
   removed count + Download) appears whenever the export card is
   scrolled off screen, and hides while it is visible.
@@ -152,7 +157,7 @@ are in this repo.
 
 ### Bundle
 
-Initial JS+CSS measured at v0.3.3: 135,094 B gzip (React + exifr full
+Initial JS+CSS measured at v0.3.4: 135,944 B gzip (React + exifr full
 bundle + piexifjs dominate; the history page and v0.3.0 UI work stay
 within budget, so no lazy chunk). Budget: 140 KB gzip, enforced by
 `scripts/check-bundle.mjs`.

@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-29T22:46:36.285Z",
-  "commit": "9edb49abcc4d21719c4b49876adce0fe2579e876",
+  "generated": "2026-12-29T23:05:13.108Z",
+  "commit": "9dc33317efecf0cab8f4c0c62743edab4e6a080a",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -9,7 +9,7 @@
       "theme": "dark",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1080
       },
       "deviceScaleFactor": 1,
       "isMobile": false,
@@ -23,7 +23,7 @@
       "theme": "light",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1080
       },
       "deviceScaleFactor": 1,
       "isMobile": false,
@@ -65,7 +65,7 @@
       "theme": "dark",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1080
       },
       "deviceScaleFactor": 1,
       "isMobile": false,
@@ -79,7 +79,7 @@
       "theme": "light",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1080
       },
       "deviceScaleFactor": 1,
       "isMobile": false,

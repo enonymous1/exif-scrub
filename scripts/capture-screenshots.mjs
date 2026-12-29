@@ -139,6 +139,9 @@ async function main() {
   const browser = await chromium.launch({
     executablePath,
     args: ["--no-proxy-server"],
+    // Playwright hides scrollbars by default; the app shell's content
+    // scrollbar is part of what these shots must show.
+    ignoreDefaultArgs: ["--hide-scrollbars"],
   });
   const manifest = {
     generated: new Date().toISOString(),
@@ -151,12 +154,12 @@ async function main() {
   let failures = 0;
 
   const specs = [
-    { name: "desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 }, view: "tool" },
-    { name: "desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 }, view: "tool" },
+    { name: "desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "tool" },
+    { name: "desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "tool" },
     { name: "mobile-dark", device: "Pixel 7", scheme: "dark", view: "tool" },
     { name: "mobile-light", device: "Pixel 7", scheme: "light", view: "tool" },
-    { name: "history-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1000 }, view: "history" },
-    { name: "history-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1000 }, view: "history" },
+    { name: "history-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "history" },
+    { name: "history-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "history" },
     { name: "history-mobile-dark", device: "Pixel 7", scheme: "dark", view: "history" },
     { name: "history-mobile-light", device: "Pixel 7", scheme: "light", view: "history" },
   ];
@@ -194,6 +197,24 @@ async function main() {
           null,
           { timeout: 15000 },
         );
+        // Frame the loaded workspace inside the shell: pinned header
+        // and footer, content scrollbar, expand/collapse controls,
+        // group reasons, Keep labels, and the export diff line.
+        // Desktop aligns the workspace top; mobile aligns the export
+        // card (controls and first group follow in the same frame).
+        await page.evaluate((isMobile) => {
+          const main = document.querySelector(".main");
+          const target = document.querySelector(
+            isMobile ? ".export-card" : ".workspace",
+          );
+          if (!main || !target) return;
+          const top =
+            target.getBoundingClientRect().top -
+            main.getBoundingClientRect().top +
+            main.scrollTop -
+            16;
+          main.scrollTo({ top });
+        }, descriptor.isMobile);
       }
       await page.waitForTimeout(400);
       const file = `screenshots/${spec.name}.png`;
@@ -219,7 +240,7 @@ async function main() {
     // verification panel reports removed fields gone + identical pixels.
     const context = await browser.newContext({
       ...devices["Desktop Chrome"],
-      viewport: { width: 1440, height: 1000 },
+      viewport: { width: 1440, height: 1080 },
       colorScheme: "dark",
     });
     const page = await context.newPage();

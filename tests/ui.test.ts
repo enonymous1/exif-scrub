@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   PRESET_DESCRIPTIONS,
+  exportDiffSummary,
+  groupReasonPlan,
   groupRemovalSummary,
   type MetaField,
   type Preset,
@@ -99,9 +101,32 @@ describe("layout spacing and sticky footer (v0.3.1)", () => {
     expect(css).toMatch(/\[hidden\] \{[^}]*display: none !important;/s);
   });
 
-  it("footer sticks to the viewport bottom on short pages", () => {
-    expect(css).toMatch(/\.app \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*min-height: 100dvh;/s);
-    expect(css).toMatch(/\.main \{[^}]*flex: 1;[^}]*width: 100%;/s);
+  it("app shell pins header/footer; only main scrolls (v0.3.4)", () => {
+    expect(css).toMatch(
+      /\.app \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*position: fixed;[^}]*inset: 0;[^}]*height: 100vh;[^}]*height: 100dvh;[^}]*overflow: clip;/s,
+    );
+    expect(css).toMatch(/html,\s*body \{[^}]*height: 100%;[^}]*overflow: clip;/s);
+    expect(css).toMatch(
+      /\.main \{[^}]*flex: 1;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*scrollbar-gutter: stable;/s,
+    );
+    expect(css).toMatch(/\.topbar \{[^}]*flex-shrink: 0;/s);
+    expect(css).not.toMatch(/\.topbar \{[^}]*position: sticky;/s);
+  });
+
+  it("footer padding fits its one line; Source keeps a 44px target", () => {
+    expect(css).toMatch(
+      /\.footer \{[^}]*padding: 0\.35rem 1\.25rem calc\(0\.35rem \+ env\(safe-area-inset-bottom, 0px\)\);[^}]*flex-shrink: 0;/s,
+    );
+    expect(css).toMatch(/\.footer p \{[^}]*margin: 0;/s);
+    expect(css).toMatch(/\.footer a \{[^}]*min-height: 44px;/s);
+  });
+
+  it("export bar offsets above the pinned footer; IO roots at scroller", () => {
+    expect(css).toContain("bottom: var(--footer-height, 0px);");
+    expect(app).toContain("root: mainRef.current");
+    expect(app).toContain('"--footer-height"');
+    expect(app).toContain("mainRef.current?.scrollTo({ top: 0 })");
+    expect(app).not.toContain("window.scrollTo");
   });
 });
 
@@ -136,7 +161,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readFileSync(join(__dirname, "..", "package.json"), "utf8"),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.3.3");
+    expect(pkg.version).toBe("0.3.4");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -176,5 +201,125 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.group-chevron \{\s*transition: none;/s,
     );
+  });
+});
+
+describe("audit recommendations (v0.3.4)", () => {
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+
+  it("toggle visible label always reads Keep, matching its accessible name", () => {
+    expect(app).toContain('aria-label={`Keep ${field.label}`}');
+    expect(app).toContain("<span>Keep</span>");
+    expect(app).not.toContain('kept ? "Keep" : "Remove"');
+    // Display-only rows keep the past-tense state tags.
+    expect(app).toContain('{kept ? "Kept" : "Removed"}');
+    expect(PRESET_DESCRIPTIONS.custom).not.toContain("Keep/Remove");
+  });
+
+  it("group titles are h2 headings inside summary, visually reset", () => {
+    expect(app).toContain("<h2>{group}</h2>");
+    expect(app).toContain("<h2>Add a field</h2>");
+    expect(css).toMatch(
+      /\.field-group summary h2 \{[^}]*margin: 0;[^}]*font-size: inherit;/s,
+    );
+  });
+
+  it("expand/collapse all controls every group including Add a field", () => {
+    expect(app).toContain("Expand all");
+    expect(app).toContain("Collapse all");
+    expect(app).toContain("onClick={expandAllGroups}");
+    expect(app).toContain("onClick={collapseAllGroups}");
+    expect(app).toContain("open={!collapsedGroups.has(group)}");
+    expect(app).toContain("open={addFieldOpen}");
+    expect(app).toContain("disabled={allGroupsOpen}");
+    expect(app).toContain("disabled={allGroupsClosed}");
+  });
+
+  it("export diff line renders above the export actions", () => {
+    const diffAt = app.indexOf('className="export-diff"');
+    const actionsAt = app.indexOf('className="export-actions"');
+    expect(diffAt).toBeGreaterThan(-1);
+    expect(actionsAt).toBeGreaterThan(diffAt);
+    expect(app).toContain("{exportDiff.label}");
+  });
+});
+
+describe("export diff summary (v0.3.4)", () => {
+  const fields = [
+    field("a"),
+    field("b"),
+    field("c"),
+    field("file", { group: "File" }),
+  ];
+
+  it("counts metadata only, kept plus removed equals the total", () => {
+    const keep = new Set(["a", "file"]);
+    const diff = exportDiffSummary(fields, (f) => keep.has(f.id));
+    expect(diff).toEqual({ removed: 2, kept: 1, added: 0, label: "2 removed, 1 kept" });
+  });
+
+  it("presets read as all kept and all removed", () => {
+    expect(exportDiffSummary(fields, () => true).label).toBe("0 removed, 3 kept");
+    expect(exportDiffSummary(fields, (f) => f.group === "File").label).toBe(
+      "3 removed, 0 kept",
+    );
+  });
+
+  it("added fields are reported separately", () => {
+    expect(exportDiffSummary(fields, () => true, 2).label).toBe(
+      "0 removed, 3 kept, 2 added",
+    );
+  });
+});
+
+describe("group risk-reason dedupe (v0.3.4)", () => {
+  const gps = "Location data can pinpoint where the photo was taken.";
+  const identity = "Identifies the person, device, or place behind the photo.";
+  const unknown =
+    "Unrecognized field, treated as medium risk rather than assumed safe.";
+
+  it("modal reason per tier goes to the intro, repeats render once", () => {
+    const fields = [
+      field("a", { risk: "high", riskReason: gps }),
+      field("b", { risk: "high", riskReason: gps }),
+      field("c", { risk: "high", riskReason: identity }),
+      field("d", { risk: "medium", riskReason: unknown }),
+      field("e", { risk: "medium", riskReason: unknown }),
+    ];
+    const plan = groupReasonPlan(fields);
+    expect(plan.intro).toEqual([
+      { risk: "high", reason: gps },
+      { risk: "medium", reason: unknown },
+    ]);
+    // Only the differing field keeps its own line.
+    expect([...plan.fieldReasonIds]).toEqual(["c"]);
+  });
+
+  it("every unique sentence survives exactly once per group", () => {
+    const fields = [
+      field("a", { risk: "high", riskReason: gps }),
+      field("b", { risk: "high", riskReason: identity }),
+      field("c", { risk: "high", riskReason: identity }),
+      field("d", { risk: "high", riskReason: gps }),
+      field("e", { risk: "low", riskReason: "Basic file facts." }),
+    ];
+    const plan = groupReasonPlan(fields);
+    const rendered = [
+      ...plan.intro.map((entry) => entry.reason),
+      ...fields
+        .filter((f) => plan.fieldReasonIds.has(f.id))
+        .map((f) => f.riskReason),
+    ];
+    expect(new Set(rendered).size).toBe(rendered.length);
+    expect(new Set(rendered)).toEqual(
+      new Set(fields.map((f) => f.riskReason)),
+    );
+  });
+
+  it("empty group plans nothing", () => {
+    const plan = groupReasonPlan([]);
+    expect(plan.intro).toEqual([]);
+    expect(plan.fieldReasonIds.size).toBe(0);
   });
 });
