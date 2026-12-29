@@ -16,17 +16,21 @@ Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
 external font or script.
 
-| Desktop (dark) | Desktop (light) |
+| Tool, desktop (dark) | Tool, desktop (light) |
 | --- | --- |
-| ![Desktop dark](screenshots/desktop-dark.png) | ![Desktop light](screenshots/desktop-light.png) |
+| ![Tool desktop dark](screenshots/desktop-dark.png) | ![Tool desktop light](screenshots/desktop-light.png) |
 
-| Mobile (dark) | Mobile (light) |
+| Tool, mobile (dark) | Tool, mobile (light) |
 | --- | --- |
-| ![Mobile dark](screenshots/mobile-dark.png) | ![Mobile light](screenshots/mobile-light.png) |
+| <img src="screenshots/mobile-dark.png" alt="Tool mobile dark" width="260"> | <img src="screenshots/mobile-light.png" alt="Tool mobile light" width="260"> |
 
-| History, desktop (dark) | History, mobile (light) |
+| History, desktop (dark) | History, desktop (light) |
 | --- | --- |
-| ![History desktop dark](screenshots/history-desktop-dark.png) | ![History mobile light](screenshots/history-mobile-light.png) |
+| ![History desktop dark](screenshots/history-desktop-dark.png) | ![History desktop light](screenshots/history-desktop-light.png) |
+
+| History, mobile (dark) | History, mobile (light) |
+| --- | --- |
+| <img src="screenshots/history-mobile-dark.png" alt="History mobile dark" width="260"> | <img src="screenshots/history-mobile-light.png" alt="History mobile light" width="260"> |
 
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with

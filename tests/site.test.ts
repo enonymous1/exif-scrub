@@ -94,6 +94,46 @@ describe("screenshot manifest guard", () => {
   });
 });
 
+describe("README gallery guard", () => {
+  const galleryRows = () =>
+    read("README.md")
+      .split("\n")
+      .filter((line) => line.includes("screenshots/") && line.includes(".png"))
+      .map((line) =>
+        [...line.matchAll(/screenshots\/([a-z-]+)\.png/g)].map((m) => m[1]),
+      );
+
+  it("embeds all 8 screenshots, paired dark/light per form factor", () => {
+    expect(galleryRows()).toEqual([
+      ["desktop-dark", "desktop-light"],
+      ["mobile-dark", "mobile-light"],
+      ["history-desktop-dark", "history-desktop-light"],
+      ["history-mobile-dark", "history-mobile-light"],
+    ]);
+  });
+
+  it("mobile shots carry one shared display width and alt text", () => {
+    const readme = read("README.md");
+    const widths = new Set<string>();
+    for (const file of [
+      "mobile-dark",
+      "mobile-light",
+      "history-mobile-dark",
+      "history-mobile-light",
+    ]) {
+      const img = readme.match(
+        new RegExp(`<img src="screenshots/${file}\\.png"[^>]*>`),
+      )?.[0];
+      expect(img, `${file} should be an HTML img tag`).toBeDefined();
+      expect(img).toMatch(/alt="[^"]+"/);
+      const width = img?.match(/width="([0-9]+)"/)?.[1];
+      expect(width, `${file} should carry a width attribute`).toBeDefined();
+      if (width) widths.add(width);
+    }
+    expect(widths).toEqual(new Set(["260"]));
+  });
+});
+
 describe("privacy architecture guard", () => {
   it("vite config injects CSP connect-src none at build time", () => {
     const config = read("vite.config.ts");

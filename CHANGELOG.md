@@ -18,6 +18,12 @@ bottom of tall viewports.
   long. The mobile export-bar footer padding is unchanged.
 - Guard tests pin the wrapper gap, the `[hidden]` rule, and the
   sticky-footer rules.
+- README gallery restructured like with like: tool desktop, tool
+  mobile, history desktop, and history mobile, each dark beside
+  light, all 8 shots embedded. Mobile shots render at a fixed
+  260px display width so the tall Pixel 7 captures stay in
+  proportion with the desktop rows. Guard tests pin the pairing
+  and the shared mobile width.
 - Added per-repo `AGENTS.md`.
 
 ## v0.3.0 — 2026-12-14
