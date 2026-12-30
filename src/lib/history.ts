@@ -506,67 +506,104 @@ export const GOOD_USES: GoodUseItem[] = [
   },
 ];
 
-export interface Concern {
-  title: string;
-  body: string;
-  /** How the tool's tiers/presets address it. */
+/* Privacy concerns (v0.5.11): same card shell as What failed
+   and Good uses, with the risk tier as the tag. The tag set is
+   closed and honest against the classifier: XMP is mixed
+   (mirrored GPS and document IDs high, history and paths
+   medium), and the children entry is a composite of every
+   risk above, not an invented fourth tier. It spans both
+   columns as the closing capstone. Neutral tags, no risk
+   color: five red tags would make an alarm wall. */
+export const CONCERN_TAGS = [
+  "High risk",
+  "Medium risk",
+  "Medium to high risk",
+  "Every risk above",
+] as const;
+export type ConcernTag = (typeof CONCERN_TAGS)[number];
+
+export interface Concern extends NoteItem {
+  risk: ConcernTag;
+  glyph: string;
+  /** How the tool's tiers/presets address it; anchored footer.
+      The tier prefix lives in the tag, not repeated here. */
   mitigation: string;
-  sourceIds: string[];
+  /** Capstone card spanning both grid columns (children only). */
+  wide?: boolean;
 }
 
 export const CONCERNS: Concern[] = [
   {
     title: "GPS pattern aggregation",
     body: "One geotagged photo is a data point; ten evening photos at the same coordinates are a home address. School, workplace, place of worship, and a child's routine all emerge from repetition, not from any single file.",
-    mitigation: "High risk: Share-safe and Strip everything remove the whole GPS IFD.",
+    risk: "High risk",
+    glyph: "pin-cluster",
+    mitigation: "Share-safe and Strip everything remove the whole GPS IFD.",
     sourceIds: ["exiftool-gps"],
   },
   {
     title: "Serial-number cross-linking",
     body: "Body and lens serials are permanent hardware identifiers. A real-name account and a pseudonymous account that both publish originals from the same camera can be linked with no GPS involved.",
-    mitigation: "High risk: removed by Share-safe; MakerNote (the second copy) goes too.",
+    risk: "High risk",
+    glyph: "linked-tags",
+    mitigation: "Removed by Share-safe; MakerNote (the second copy) goes too.",
     sourceIds: ["exiftool-gps"],
   },
   {
     title: "Owner and artist names",
     body: "Camera-owner, artist, and IPTC creator/contact fields often inherit your real name, email, or phone from setup screens and export presets, then travel with every file.",
-    mitigation: "High risk: removed by Share-safe; keep deliberately via Custom when credit matters.",
+    risk: "High risk",
+    glyph: "name-tag",
+    mitigation: "Removed by Share-safe; keep deliberately via Custom when credit matters.",
     sourceIds: ["iptc-standard"],
   },
   {
     title: "Timestamps and routines",
     body: "Exact capture times reveal when a home sits empty during travel, when children are at a location, and the rhythm of a household, especially combined across a public album.",
-    mitigation: "Medium risk: removed by Share-safe, kept by Edit-only.",
+    risk: "Medium risk",
+    glyph: "calendar",
+    mitigation: "Removed by Share-safe, kept by Edit-only.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "Embedded thumbnail leak",
     body: "A crop is not a redaction if the pre-crop preview is still embedded. Anything you cropped out for safety may still be viewable at thumbnail size.",
-    mitigation: "High risk: Share-safe drops the 1st IFD thumbnail entirely.",
+    risk: "High risk",
+    glyph: "crop-frame",
+    mitigation: "Share-safe drops the 1st IFD thumbnail entirely.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "MakerNote's hidden second copy",
     body: "Clearing BodySerialNumber by name while leaving the proprietary MakerNote can leave the serial recoverable from the binary blob by a specialized reader.",
-    mitigation: "High risk: Share-safe removes MakerNote wholesale rather than field by field.",
+    risk: "High risk",
+    glyph: "hidden-copy",
+    mitigation: "Share-safe removes MakerNote wholesale rather than field by field.",
     sourceIds: ["exiftool-gps"],
   },
   {
     title: "XMP edit history and file paths",
     body: "XMP can carry save/edit history, document IDs, original filenames, and mirrored GPS: a workflow diary that survives even when EXIF was cleaned.",
+    risk: "Medium to high risk",
+    glyph: "history-path",
     mitigation: "XMP/IPTC segments are dropped when their fields are deselected; Share-safe deselects them.",
     sourceIds: ["adobe-xmp"],
   },
   {
     title: "AI prompts in PNG text",
     body: "Image generators commonly write the full prompt and settings into PNG text chunks or EXIF user comments. Sharing the file shares the prompt, including anything personal typed into it.",
+    risk: "Medium risk",
+    glyph: "prompt",
     mitigation: "PNG strip-all export removes text and eXIf chunks losslessly.",
     sourceIds: ["png-spec"],
   },
   {
     title: "Children and school locations",
     body: "Photos of children combine every risk above with a subject who cannot consent to the disclosure: home and school coordinates, routine timestamps, and a permanent device link across years of posts.",
+    risk: "Every risk above",
+    glyph: "shield",
     mitigation: "Share-safe as the floor; Strip everything for public posting of children's photos.",
+    wide: true,
     sourceIds: ["exiftool-gps"],
   },
 ];

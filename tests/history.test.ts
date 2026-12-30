@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readText } from "./helpers";
 import {
   COMPARISON,
+  CONCERN_TAGS,
   CONCERNS,
   FAILURE_CONSEQUENCES,
   GOOD_USE_TAGS,
@@ -415,5 +416,94 @@ describe("good uses card grid (v0.5.10)", () => {
         /Share-safe|Strip everything|Custom|Edit-only|this tool/,
       );
     }
+  });
+});
+
+describe("privacy concerns card grid (v0.5.11)", () => {
+  it("nine cards, closed tag set, glyphs unique across catalogs", () => {
+    expect(CONCERNS).toHaveLength(9);
+    const known = new Set<string>(CONCERN_TAGS);
+    const glyphs = new Set<string>();
+    for (const concern of CONCERNS) {
+      expect(known.has(concern.risk), concern.title).toBe(true);
+      expect(concern.mitigation.length, concern.title).toBeGreaterThan(20);
+      expect(concern.mitigation, concern.title).toMatch(
+        /Share-safe|Strip everything|Custom|Edit-only|strip-all/,
+      );
+      // Tier prefix lives in the tag, not duplicated in footer.
+      expect(concern.mitigation, concern.title).not.toMatch(
+        /^(High|Medium|Low) risk:/,
+      );
+      expect(concern.body, concern.title).not.toContain(concern.mitigation);
+      glyphs.add(concern.glyph);
+    }
+    expect(glyphs.size).toBe(9);
+    const counts = new Map<string, number>();
+    for (const concern of CONCERNS)
+      counts.set(concern.risk, (counts.get(concern.risk) ?? 0) + 1);
+    expect(counts.get("High risk")).toBe(5);
+    expect(counts.get("Medium risk")).toBe(2);
+    expect(counts.get("Medium to high risk")).toBe(1);
+    expect(counts.get("Every risk above")).toBe(1);
+    // Glyph keys collide with neither sibling catalog.
+    for (const wart of WARTS) expect(glyphs.has(wart.glyph)).toBe(false);
+    for (const use of GOOD_USES) expect(glyphs.has(use.glyph)).toBe(false);
+  });
+
+  it("exactly one wide card, the children capstone, last", () => {
+    const wide = CONCERNS.filter((concern) => concern.wide);
+    expect(wide).toHaveLength(1);
+    expect(wide[0]!.title).toBe("Children and school locations");
+    expect(CONCERNS[CONCERNS.length - 1]).toBe(wide[0]);
+    expect(wide[0]!.risk).toBe("Every risk above");
+    expect(wide[0]!.glyph).toBe("shield");
+    // Stronger recommendation, no invented tier word in footer.
+    expect(wide[0]!.mitigation).toContain("Strip everything");
+    expect(wide[0]!.mitigation).not.toMatch(/(High|Medium|Low) risk/);
+  });
+
+  it("tier tags match the real classifier", () => {
+    const byGlyph = new Map(CONCERNS.map((concern) => [concern.glyph, concern]));
+    const high: [string, string, string][] = [
+      ["pin-cluster", "GPSLatitude", "Location (GPS)"],
+      ["linked-tags", "BodySerialNumber", "Camera & identity"],
+      ["name-tag", "Artist", "Camera & identity"],
+      ["crop-frame", "Thumbnail", "Other metadata"],
+      ["hidden-copy", "MakerNote", "Camera & identity"],
+    ];
+    for (const [glyph, name, group] of high) {
+      expect(classifyField(name, group).risk, name).toBe("high");
+      expect(byGlyph.get(glyph)?.risk, glyph).toBe("High risk");
+    }
+    expect(classifyField("DateTimeOriginal", "Dates & software").risk).toBe("medium");
+    expect(byGlyph.get("calendar")?.risk).toBe("Medium risk");
+    expect(classifyField("UserComment", "Description & rights").risk).toBe("medium");
+    expect(byGlyph.get("prompt")?.risk).toBe("Medium risk");
+    // XMP mixed, asserted both ways: document IDs and mirrored
+    // GPS classify high, unrecognized history fields medium.
+    expect(classifyField("DocumentID", "XMP").risk).toBe("high");
+    expect(classifyField("GPSLatitude", "XMP").risk).toBe("high");
+    expect(classifyField("History", "XMP").risk).toBe("medium");
+    expect(byGlyph.get("history-path")?.risk).toBe("Medium to high risk");
+  });
+
+  it("shared shell, wide span rule, token ban unchanged", () => {
+    const css = readText(join(ROOT, "src/styles.css"));
+    const cardCss = [...css.matchAll(/\.catalog[^{]*\{[^}]*\}/g)]
+      .map((match) => match[0])
+      .join("\n");
+    expect(cardCss).toContain(".catalog-card-wide");
+    expect(cardCss).toContain("grid-column: 1 / -1");
+    // Footer anchoring applies to all nine cards via the shell.
+    expect(cardCss).toContain("margin-top: auto !important");
+    expect(cardCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    expect(cardCss).not.toMatch(/max-width/);
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("tag: concern.risk");
+    expect(page).toContain("footer: concern.mitigation");
+    expect(page).toContain("wide: concern.wide");
+    expect(page).toContain("catalog-card-wide");
+    expect(page).not.toContain("note-list");
+    expect(css).not.toContain(".note-list");
   });
 });

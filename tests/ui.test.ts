@@ -161,7 +161,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.5.10");
+    expect(pkg.version).toBe("0.5.11");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",

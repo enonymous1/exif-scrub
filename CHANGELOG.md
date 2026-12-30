@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.11 - 2026-12-30
+
+- Privacy concerns gets the same card treatment as What
+  failed and Good uses: nine cards in the shared catalog
+  shell, risk tier as the neutral outline tag (High risk x5,
+  Medium risk x2, Medium to high risk for XMP, whose mirrored
+  GPS and document IDs classify high while edit history and
+  paths classify medium), mitigation line anchored at the
+  card bottom with the tier prefix dropped. No risk color:
+  the tier word is in the tag, and five red tags would make
+  an alarm wall. The children and school locations entry
+  spans both columns as a closing capstone with a sober
+  shield glyph and an "Every risk above" tag, not an
+  invented fourth tier. Tags are guard-tested against the
+  real classifier.
+- Screenshot set grows to 28 with privacy desktop/mobile
+  pairs, dark and light, README rows paired like with like.
+
 ## v0.5.10 - 2026-12-30
 
 - Good uses gets the same card treatment as What failed: six

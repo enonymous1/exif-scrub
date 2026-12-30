@@ -14,6 +14,7 @@
  *   screenshots/layers-{desktop,mobile}-{dark,light}.png (strata)
  *   screenshots/failures-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/good-uses-{desktop,mobile}-{dark,light}.png (cards)
+ *   screenshots/privacy-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -182,6 +183,10 @@ async function main() {
     { name: "good-uses-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "good-uses" },
     { name: "good-uses-mobile-dark", device: "Pixel 7", scheme: "dark", view: "good-uses" },
     { name: "good-uses-mobile-light", device: "Pixel 7", scheme: "light", view: "good-uses" },
+    { name: "privacy-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "privacy" },
+    { name: "privacy-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "privacy" },
+    { name: "privacy-mobile-dark", device: "Pixel 7", scheme: "dark", view: "privacy" },
+    { name: "privacy-mobile-light", device: "Pixel 7", scheme: "light", view: "privacy" },
   ];
 
   try {
@@ -235,6 +240,8 @@ async function main() {
                   ? "#history-warts"
                   : view === "good-uses"
                     ? "#history-good"
+                    : view === "privacy"
+                      ? "#history-privacy"
                 : isMobile
                   ? "#anatomy-detail"
                   : ".anatomy-scroll",

@@ -54,8 +54,9 @@ function SourceRefs({ ids }: { ids: string[] }) {
   );
 }
 
-/* Catalog cards (What failed v0.5.9, Good uses v0.5.10): one
-   shared shell so the two sections cannot drift apart.
+/* Catalog cards (What failed v0.5.9, Good uses v0.5.10,
+   Privacy concerns v0.5.11): one shared shell so the three
+   sections cannot drift apart.
    Hand-drawn stroke glyphs, same approach as the timeline
    category nodes, no icon library. Glyphs are decoration;
    tag, date chip, and footer are real text in reading order. */
@@ -158,6 +159,77 @@ const CATALOG_GLYPHS: Record<string, React.ReactNode> = {
       <path d="M8.5 13h7M8.5 16.5h5" />
     </>
   ),
+  "pin-cluster": (
+    <>
+      <path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10Z" />
+      <circle cx="12" cy="11" r="2.2" />
+      <circle cx="4.5" cy="5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="19.5" cy="5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="19.5" cy="18.5" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "linked-tags": (
+    <>
+      <path d="M3.5 3.5h7l10 10-7 7-10-10Z" />
+      <circle cx="8" cy="8" r="1.6" />
+      <path d="m14.5 14.5 2 2" />
+      <circle cx="18.5" cy="18.5" r="1.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "name-tag": (
+    <>
+      <rect x="3.5" y="7" width="17" height="11" rx="2" />
+      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" />
+      <circle cx="7.5" cy="12.5" r="1.8" />
+      <path d="M11.5 11h5.5M11.5 14.5h4" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5.5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3.5v4M16 3.5v4" />
+      <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="17.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "crop-frame": (
+    <>
+      <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+      <rect x="8" y="8" width="8" height="8" rx="1" strokeDasharray="2.5 2.5" />
+    </>
+  ),
+  "hidden-copy": (
+    <>
+      <path d="M9 4c3.5 0 7 3 7 7.2 0 4.4-3.2 8.8-7.4 8.8C4.8 20 2.5 16.8 2.5 12.6 2.5 8.2 5.6 4 9 4Z" />
+      <path d="M15.5 6.5c2.8.6 5 3.2 5 6.5 0 3.8-2.4 7.4-5.8 8" strokeDasharray="2.5 2.5" />
+      <circle cx="8.5" cy="11" r="1" fill="currentColor" stroke="none" />
+      <circle cx="11.5" cy="15" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "history-path": (
+    <>
+      <path d="M4 19c4 0 4-6 8-6s4-6 8-6" />
+      <circle cx="4" cy="19" r="1.8" />
+      <circle cx="12" cy="13" r="1.8" />
+      <path d="M16.5 4h3.5v3.5" />
+      <path d="M20 4l-4.5 4.5" />
+    </>
+  ),
+  prompt: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <path d="m7 9.5 3 2.5-3 2.5M12.5 15H17" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3.5 5 6v5.5c0 4.4 2.9 7.6 7 9 4.1-1.4 7-4.6 7-9V6Z" />
+      <path d="M12 7v10" />
+    </>
+  ),
 };
 
 interface CatalogItem {
@@ -168,13 +240,18 @@ interface CatalogItem {
   glyph: string;
   footer: string;
   dateChip?: string;
+  /** Span both grid columns (privacy capstone only). */
+  wide?: boolean | undefined;
 }
 
 function CatalogCards({ items }: { items: CatalogItem[] }) {
   return (
     <ul className="catalog-grid">
       {items.map((item) => (
-        <li key={item.title} className="catalog-card">
+        <li
+          key={item.title}
+          className={item.wide ? "catalog-card catalog-card-wide" : "catalog-card"}
+        >
           <div className="catalog-card-head">
             <span className="catalog-glyph" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -1091,17 +1168,14 @@ export function HistoryPage({
 
       <section className="card history-section" aria-labelledby="history-privacy">
         <h2 id="history-privacy" tabIndex={-1}>Privacy concerns, mapped to the presets</h2>
-        <ul className="note-list">
-          {CONCERNS.map((concern) => (
-            <li key={concern.title}>
-              <h3>{concern.title}</h3>
-              <p>
-                {concern.body} <SourceRefs ids={concern.sourceIds} />
-              </p>
-              <p className="mitigation">{concern.mitigation}</p>
-            </li>
-          ))}
-        </ul>
+        <CatalogCards
+          items={CONCERNS.map((concern) => ({
+            ...concern,
+            tag: concern.risk,
+            footer: concern.mitigation,
+            wide: concern.wide,
+          }))}
+        />
       </section>
 
       <section className="card history-section" aria-labelledby="history-what-to-do">

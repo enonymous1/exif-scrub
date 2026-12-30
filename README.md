@@ -64,10 +64,18 @@ external font or script.
 | --- | --- |
 | <img src="screenshots/good-uses-mobile-dark.png" alt="Good uses mobile dark" width="260"> | <img src="screenshots/good-uses-mobile-light.png" alt="Good uses mobile light" width="260"> |
 
+| Privacy, desktop (dark) | Privacy, desktop (light) |
+| --- | --- |
+| ![Privacy desktop dark](screenshots/privacy-desktop-dark.png) | ![Privacy desktop light](screenshots/privacy-desktop-light.png) |
+
+| Privacy, mobile (dark) | Privacy, mobile (light) |
+| --- | --- |
+| <img src="screenshots/privacy-mobile-dark.png" alt="Privacy mobile dark" width="260"> | <img src="screenshots/privacy-mobile-light.png" alt="Privacy mobile light" width="260"> |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 24 shots). See
+history views, dark and light, 28 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history
@@ -187,7 +195,7 @@ npm test             # 115 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
-npm run screenshots  # 8 device-descriptor shots + axe + export/view-switch checks
+npm run screenshots  # 28 device-descriptor shots + axe + export/view-switch checks
 npm run fixtures     # regenerate synthetic test fixtures (needs Python + Pillow)
 ```
 
