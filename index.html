@@ -5,22 +5,173 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <!--CSP-->
-    <title>exif-scrub: view, edit &amp; scrub photo metadata locally</title>
+    <title>EXIF Metadata Remover and Editor, No Upload | exif-scrub</title>
     <meta
       name="description"
-      content="Drop a photo to see its EXIF, GPS, XMP, and IPTC metadata, choose what to keep, edit a few fields, and export a cleaned copy. Nothing is uploaded: the page runs under CSP connect-src 'none'."
+      content="Remove EXIF, GPS, XMP and IPTC metadata from photos in your browser. No upload, no re-encode: pixels stay byte-identical and every export is verified."
     />
     <link rel="canonical" href="https://enonymous1.github.io/exif-scrub/" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="exif-scrub: photo metadata, scrubbed locally" />
+    <meta property="og:title" content="EXIF Metadata Remover and Editor, No Upload | exif-scrub" />
     <meta
       property="og:description"
-      content="See what your photo reveals, remove what it shouldn't. Client-side only, verified lossless exports."
+      content="See what your photo reveals, remove what it should not. No upload, no re-encode, verified lossless exports under CSP connect-src 'none'."
     />
     <meta property="og:url" content="https://enonymous1.github.io/exif-scrub/" />
     <meta property="og:image" content="https://enonymous1.github.io/exif-scrub/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="EXIF Metadata Remover and Editor, No Upload | exif-scrub" />
+    <meta
+      name="twitter:description"
+      content="Remove EXIF, GPS, XMP and IPTC metadata in your browser. No upload, no re-encode, verified lossless exports."
+    />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "exif-scrub",
+          "url": "https://enonymous1.github.io/exif-scrub/",
+          "applicationCategory": "UtilitiesApplication",
+          "operatingSystem": "Any (runs in the browser)",
+          "browserRequirements": "Requires JavaScript",
+          "description": "Remove EXIF, GPS, XMP and IPTC metadata from photos entirely in your browser. No upload and no re-encode: pixel data stays byte-identical and every export is verified.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "featureList": [
+            "View EXIF, GPS, XMP and IPTC metadata",
+            "Share-safe, Strip everything, Edit only and Custom presets",
+            "Edit selected JPEG metadata fields",
+            "Lossless export with byte-identical pixel data",
+            "Export verification by re-parsing",
+            "CSP connect-src 'none': no network connection possible"
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Is my photo uploaded anywhere?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Reading, editing, and exporting all happen in your browser, and the page is served with a Content Security Policy that includes connect-src 'none', so the browser itself blocks the page from opening any network connection. There are no analytics, external fonts, or third-party scripts. You can confirm it in your browser's network inspector: loading a photo makes no requests."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does removing metadata reduce photo quality?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No, because nothing is re-encoded. For JPEG, metadata segments are removed or rebuilt and the compressed pixel data is copied byte for byte. For PNG and WebP, metadata chunks are removed and the image data is untouched. After every export the tool re-parses the result and checks that removed fields are gone, kept fields are present, and the pixel data is identical to the original."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which photo formats can exif-scrub clean?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "JPEG gets the full treatment: view every field, choose what to keep, edit selected fields, and export. PNG and WebP can be viewed and exported with all metadata chunks stripped. HEIC, AVIF, TIFF, and GIF can be viewed but not exported: the tool has no lossless way to rewrite those containers in the browser, so it labels them read-only instead of quietly re-encoding your photo."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What does the Share-safe preset keep and remove?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Share-safe is the default. It removes high-risk fields (GPS location, serial numbers, owner and artist names, the embedded thumbnail, MakerNote, and unique image IDs) and medium-risk fields (timestamps, camera make and model, software, descriptions, and tags the tool cannot name). It keeps low-risk camera settings such as exposure, focal length, ISO, dimensions, color space, and orientation. Strip everything removes all of it, Edit only keeps all of it, and Custom lets you decide field by field."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I edit metadata instead of only removing it?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, for JPEG. Any field can be deleted, and a checked set of fields can be edited or added when missing: artist, copyright, image description, camera make and model, software, the three date/time fields, and GPS latitude and longitude. Values are validated before export. PNG and WebP are strip-only, and HEIC, AVIF, TIFF, and GIF are read-only."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "I removed GPS, so why could my location still be in the file?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Because GPS is often written twice: once in the EXIF GPS block and again inside the XMP packet, and IPTC blocks can carry location names too. Cleaning only the EXIF copy leaves the others behind. exif-scrub lists the XMP and IPTC blocks as fields of their own, and Share-safe removes them along with the GPS block. The tool also never shows your coordinates on a map, since map tiles would send the location to a tile server; it shows the coordinates as text with a copy button instead."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What are the embedded thumbnail and MakerNote, and why do they matter?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Many JPEGs carry a small preview image inside the EXIF block, made before any crop, so cropping a photo for safety can leave the cropped-out part viewable at thumbnail size. MakerNote is a manufacturer data block that can hold a second copy of things like the camera serial number. Share-safe removes both. If you keep a MakerNote while other EXIF changes, its internal offsets may no longer line up; Edit only with no changes preserves the whole EXIF block byte for byte."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What happens to metadata tags the tool cannot name?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "They are listed as medium-risk fields rather than hidden. Share-safe removes them. If you choose to keep one, the project's own EXIF writer preserves it byte for byte, so keeping an unknown tag never silently corrupts or drops it."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do I know the cleaned copy is actually clean?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Every export is verified before you rely on it. The tool re-parses the exported bytes and reports that the fields you removed are gone, the fields you kept are present, and the pixel data is byte-identical to the original. You can also download a JSON report of what was kept and removed. Your original file is never overwritten."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Does exif-scrub work offline?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Mostly, with one honest caveat. Once the page has loaded and you have read at least one photo, everything runs locally and needs no connection. The metadata reader is loaded from the same site the first time you open a photo, so going offline before that first read can make the read fail. Reloading the page also needs a connection, since there is no offline cache."
+              }
+            }
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "name": "How to remove photo metadata without uploading the photo",
+          "description": "Clean a photo's EXIF, GPS, XMP and IPTC metadata locally in the browser with exif-scrub.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "name": "Open the photo",
+              "text": "Drag a photo onto exif-scrub, paste it, or choose it with the file picker. The photo is read locally and never uploaded."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Review what it reveals",
+              "text": "Fields are grouped and labeled high, medium, or low risk, including GPS, serial numbers, XMP and IPTC blocks, and the embedded thumbnail."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Choose a preset",
+              "text": "Share-safe removes high- and medium-risk fields and keeps camera settings. Strip everything, Edit only, and per-field Custom choices are also available, and selected JPEG fields can be edited."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Download the cleaned copy",
+              "text": "Export a cleaned copy without re-encoding: the compressed pixel data is copied byte for byte and the original is never overwritten."
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Check the verification",
+              "text": "The export is re-parsed to confirm removed fields are gone, kept fields are present, and pixel data is identical. A JSON report can be downloaded too."
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <script src="theme-init.js"></script>
   </head>
   <body>

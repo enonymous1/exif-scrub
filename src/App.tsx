@@ -44,6 +44,7 @@ import {
   type Verification,
 } from "./lib/metadata";
 import { makeSamplePhoto } from "./lib/sample";
+import { FAQ } from "./lib/faq";
 import { shouldShowExportBar } from "./lib/ui";
 import {
   readStoredThemeMode,
@@ -447,7 +448,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.5.12",
+      version: "0.5.13",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1159,7 +1160,7 @@ export default function App() {
                 <td>Strip EXIF/XMP chunks</td>
               </tr>
               <tr>
-                <td>HEIC / AVIF / TIFF</td>
+                <td>HEIC / AVIF / TIFF / GIF</td>
                 <td>Yes</td>
                 <td>No</td>
                 <td>Read-only</td>
@@ -1174,48 +1175,28 @@ export default function App() {
           </p>
         </section>
 
-        <section className="card faq" aria-label="How it works and limitations">
-          <h2>How it works, and its limits</h2>
-          <ul>
-            <li>
-              <strong>Private by construction.</strong> No uploads, no
-              analytics, no external fonts or scripts. The built page
-              carries <code>connect-src &apos;none&apos;</code>, so even
-              a compromised script could not phone home with your photo.
-            </li>
-            <li>
-              <strong>Risk tiers are advice, not law.</strong> GPS,
-              serials, owner names, and the embedded thumbnail are high
-              risk; timestamps and device details medium; exposure
-              settings low. Unrecognized fields default to medium and
-              are removed by Share-safe.
-            </li>
-            <li>
-              <strong>MakerNote offsets.</strong> If you keep a
-              manufacturer MakerNote while other EXIF changes, its
-              internal offsets may no longer line up. Share-safe removes
-              it; Edit only with no changes preserves the whole EXIF
-              block byte-for-byte.
-            </li>
-            <li>
-              <strong>Unknown tags.</strong> Tags the tool cannot name
-              are listed as medium-risk fields. Share-safe removes
-              them; keep one and the writer preserves it
-              byte-for-byte.
-            </li>
-            <li>
-              Built with{" "}
-              <a href="https://github.com/mattiasw/ExifReader" target="_blank" rel="noopener noreferrer">
-                ExifReader
-              </a>{" "}
-              for reading; JPEG EXIF writing is done by the
-              project&apos;s own raw-entry writer. Source on{" "}
-              <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
-              .
-            </li>
-          </ul>
+        <section className="card faq" aria-label="Frequently asked questions">
+          <h2>Frequently asked questions</h2>
+          <div className="faq-list">
+            {FAQ.map((entry) => (
+              <div className="faq-entry" key={entry.question}>
+                <h3>{entry.question}</h3>
+                <p>{entry.answer}</p>
+              </div>
+            ))}
+          </div>
+          <p className="faq-credit">
+            Built with{" "}
+            <a href="https://github.com/mattiasw/ExifReader" target="_blank" rel="noopener noreferrer">
+              ExifReader
+            </a>{" "}
+            for reading; JPEG EXIF writing is done by the project&apos;s
+            own raw-entry writer. Source on{" "}
+            <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+            .
+          </p>
         </section>
         </div>
         <div className="view-stack" hidden={view !== "history"}>
@@ -1279,7 +1260,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.5.12
+          exif-scrub v0.5.13
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

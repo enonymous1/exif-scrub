@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.5.13 - 2026-12-30
+
+- FAQ plus structured data plus keyword title/meta (competitor
+  audit item 2). The tool view's "How it works, and its limits"
+  card becomes a ten-question FAQ under the format matrix:
+  upload (no, CSP connect-src 'none' proof), quality (no
+  re-encode, pixel data byte-identical and verified), format
+  matrix (JPEG full, PNG/WebP strip, HEIC/AVIF/TIFF/GIF
+  read-only, GIF now named in the matrix too), Share-safe
+  keep/remove, edit versus strip, GPS duplication in XMP/IPTC
+  and the no-map stance, thumbnail and MakerNote hidden
+  copies, unknown tags preserved byte-for-byte when kept,
+  export verification, and the offline first-read caveat.
+  Answers are plain-text data in src/lib/faq.ts, guard-tied
+  to format support, presets, editable fields, and the CSP.
+- index.html gains JSON-LD structured data (WebApplication,
+  FAQPage, HowTo) with the FAQPage answers guard-tested to
+  match the visible Q&A exactly, and a keyword-forward title
+  and meta description ("EXIF Metadata Remover and Editor,
+  No Upload", 56 and 150 characters) with matching OG and
+  Twitter cards. Canonical unchanged. The schema.org
+  @context string is allowlisted in check:site as inert,
+  never fetched; the JSON-LD block is the only inline script
+  and is a data block, not executable code.
+
 ## v0.5.12 - 2026-12-30
 
 - History contents chips become a sticky bar at the top of the

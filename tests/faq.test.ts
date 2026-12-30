@@ -1,0 +1,177 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FAQ } from "../src/lib/faq";
+import { EDITABLE_FIELDS, PRESET_DESCRIPTIONS } from "../src/lib/fields";
+import { supportFor } from "../src/lib/format";
+import { readText } from "./helpers";
+
+const ROOT = join(__dirname, "..");
+const read = (path: string) => readText(join(ROOT, path));
+const html = read("index.html");
+
+interface JsonLdNode {
+  "@type": string;
+  [key: string]: unknown;
+}
+
+function structuredData(): JsonLdNode[] {
+  const match = html.match(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+  );
+  expect(match, "index.html carries JSON-LD").not.toBeNull();
+  const parsed = JSON.parse(match![1]!) as { "@graph": JsonLdNode[] };
+  return parsed["@graph"];
+}
+
+describe("FAQ section (v0.5.13)", () => {
+  it("renders every FAQ entry as visible question and answer", () => {
+    const app = read("src/App.tsx");
+    expect(app).toContain("Frequently asked questions");
+    expect(app).toContain("FAQ.map");
+    expect(FAQ.length).toBeGreaterThanOrEqual(8);
+    for (const entry of FAQ) {
+      expect(entry.question.endsWith("?")).toBe(true);
+      expect(entry.answer.length).toBeGreaterThan(80);
+    }
+    const questions = FAQ.map((entry) => entry.question);
+    expect(new Set(questions).size).toBe(questions.length);
+  });
+
+  it("format answer matches supportFor for every format", () => {
+    expect(supportFor("jpeg")).toBe("full");
+    expect(supportFor("png")).toBe("strip-only");
+    expect(supportFor("webp")).toBe("strip-only");
+    for (const format of ["heic", "avif", "tiff", "gif"] as const) {
+      expect(supportFor(format)).toBe("read-only");
+    }
+    const answer = FAQ.find((entry) =>
+      entry.question.includes("Which photo formats"),
+    )!.answer;
+    for (const name of ["JPEG", "PNG", "WebP", "HEIC", "AVIF", "TIFF", "GIF"]) {
+      expect(answer).toContain(name);
+    }
+    expect(answer).toContain("read-only");
+    // The visible matrix tells the same story, GIF included.
+    expect(read("src/App.tsx")).toContain("HEIC / AVIF / TIFF / GIF");
+  });
+
+  it("preset and edit answers match shipped presets and editable fields", () => {
+    const shareSafe = FAQ.find((entry) =>
+      entry.question.includes("Share-safe preset"),
+    )!.answer;
+    expect(PRESET_DESCRIPTIONS["share-safe"]).toContain(
+      "removes high- and medium-risk fields",
+    );
+    for (const term of ["GPS", "serial", "thumbnail", "MakerNote", "ISO"]) {
+      expect(shareSafe).toContain(term);
+    }
+    const edit = FAQ.find((entry) =>
+      entry.question.includes("edit metadata instead"),
+    )!.answer;
+    const editableNames = EDITABLE_FIELDS.map((def) => def.name);
+    for (const name of ["Artist", "Copyright", "Make", "Model", "Software"]) {
+      expect(editableNames).toContain(name);
+      expect(edit.toLowerCase()).toContain(name.toLowerCase());
+    }
+    expect(edit).toContain("GPS latitude and longitude");
+  });
+
+  it("privacy, quality, and offline answers match the architecture", () => {
+    const all = FAQ.map((entry) => entry.answer).join("\n");
+    expect(read("vite.config.ts")).toContain("connect-src 'none'");
+    expect(all).toContain("connect-src 'none'");
+    expect(all).toContain("byte for byte");
+    expect(all).toContain("re-parses");
+    // No re-encode quality figure borrowed from anywhere: the claim
+    // is byte-identical pixels, verified.
+    expect(all).not.toMatch(/[0-9]+% quality/);
+    // Offline caveat stays honest about the lazy reader chunk.
+    expect(read("src/lib/metadata.ts")).toContain('await import("./reader")');
+    expect(all).toContain("first time you open a photo");
+    expect(all).toContain("no offline cache");
+    // GPS answer keeps the no-map stance.
+    expect(all).toContain("never shows your coordinates on a map");
+  });
+});
+
+describe("structured data and keyword meta (v0.5.13)", () => {
+  it("JSON-LD parses and FAQPage matches the visible Q&A exactly", () => {
+    const graph = structuredData();
+    const faqPage = graph.find((node) => node["@type"] === "FAQPage")!;
+    const entities = faqPage["mainEntity"] as {
+      name: string;
+      acceptedAnswer: { text: string };
+    }[];
+    expect(entities).toHaveLength(FAQ.length);
+    entities.forEach((entity, index) => {
+      expect(entity.name).toBe(FAQ[index]!.question);
+      expect(entity.acceptedAnswer.text).toBe(FAQ[index]!.answer);
+    });
+  });
+
+  it("WebApplication and HowTo claims are truthful", () => {
+    const graph = structuredData();
+    const app = graph.find((node) => node["@type"] === "WebApplication")!;
+    expect(app["name"]).toBe("exif-scrub");
+    expect(app["url"]).toBe("https://enonymous1.github.io/exif-scrub/");
+    expect(app["offers"]).toEqual({
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    });
+    const features = (app["featureList"] as string[]).join("\n");
+    expect(features).toContain("connect-src 'none'");
+    expect(features).not.toMatch(/batch|ZIP|map/i);
+
+    const howTo = graph.find((node) => node["@type"] === "HowTo")!;
+    const steps = howTo["step"] as { name: string; text: string }[];
+    expect(steps.map((step) => step.name)).toEqual([
+      "Open the photo",
+      "Review what it reveals",
+      "Choose a preset",
+      "Download the cleaned copy",
+      "Check the verification",
+    ]);
+    const stepText = steps.map((step) => step.text).join("\n");
+    expect(stepText).toContain("Share-safe");
+    expect(stepText).toContain("byte for byte");
+    expect(stepText).toContain("never uploaded");
+  });
+
+  it("title and meta lead with keywords at sane lengths, canonical kept", () => {
+    const title = html.match(/<title>([^<]+)<\/title>/)![1]!;
+    expect(title).toContain("EXIF Metadata Remover");
+    expect(title).toContain("No Upload");
+    expect(title.length).toBeGreaterThanOrEqual(30);
+    expect(title.length).toBeLessThanOrEqual(65);
+
+    const description = html.match(
+      /name="description"\s*\n?\s*content="([^"]+)"/,
+    )![1]!;
+    for (const term of ["EXIF", "GPS", "XMP", "IPTC", "No upload"]) {
+      expect(description).toContain(term);
+    }
+    expect(description.length).toBeGreaterThanOrEqual(120);
+    expect(description.length).toBeLessThanOrEqual(170);
+
+    expect(html).toContain(
+      '<link rel="canonical" href="https://enonymous1.github.io/exif-scrub/" />',
+    );
+    expect(html).toContain('property="og:title" content="EXIF Metadata Remover');
+    expect(html).toContain('name="twitter:title" content="EXIF Metadata Remover');
+  });
+
+  it("the only inline script is the JSON-LD data block", () => {
+    const scripts = [...html.matchAll(/<script([^>]*)>/g)].map(
+      (match) => match[1]!,
+    );
+    for (const attrs of scripts) {
+      const ok =
+        attrs.includes('src="theme-init.js"') ||
+        attrs.includes('type="module"') ||
+        attrs.includes('type="application/ld+json"');
+      expect(ok, `unexpected script tag: <script${attrs}>`).toBe(true);
+    }
+    expect(scripts.filter((attrs) => attrs.includes("ld+json"))).toHaveLength(1);
+  });
+});

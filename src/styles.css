@@ -753,15 +753,21 @@ code {
   color: var(--muted);
   font-size: 0.9rem;
 }
-.faq ul {
-  margin: 0;
-  padding-left: 1.2rem;
+.faq-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 1.1rem;
+}
+.faq-entry h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.faq-entry p {
+  margin: 0;
   color: var(--muted);
 }
-.faq strong {
-  color: var(--fg);
+.faq-credit {
+  margin: 1.1rem 0 0;
+  color: var(--muted);
 }
 a {
   color: var(--accent);

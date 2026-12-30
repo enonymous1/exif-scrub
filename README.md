@@ -14,7 +14,10 @@ keep, edit a whitelisted set of fields, and export a cleaned copy.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
-external font or script.
+external font or script. A FAQ under the tool answers the upload,
+quality, format, preset, GPS-duplication, and offline questions, and
+the page carries FAQPage, WebApplication, and HowTo structured data
+guard-tested to match the visible answers.
 
 | Tool, desktop (dark) | Tool, desktop (light) |
 | --- | --- |

@@ -59,6 +59,9 @@ const sourceUrls = [...historyData.matchAll(/url: "(https:\/\/[^"]+)"/g)].map(
 const allowed = [
   ...sourceUrls,
   "https://enonymous1.github.io/exif-scrub",
+  // Inert JSON-LD @context identifier in index.html; never fetched
+  // (connect-src 'none' would block it regardless).
+  "https://schema.org",
   "https://github.com/enonymous1/exif-scrub",
   "https://github.com/mattiasw/ExifReader",
   // Inert XML namespace fallback string inside ExifReader's XMP code.
