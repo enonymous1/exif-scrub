@@ -1287,3 +1287,132 @@ a {
 .trust-row code {
   white-space: nowrap;
 }
+
+/* v0.5.2 audit recommendations */
+
+/* 1: history contents list. Chips are 44px targets; buttons, not
+   anchors, so the hash router is never touched. */
+.history-contents {
+  margin-top: 1rem;
+}
+.history-contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history-contents button {
+  min-height: 44px;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 620;
+  cursor: pointer;
+}
+.history-contents button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+/* Contents jumps land the heading at the top of the scroller. */
+.history-section h2 {
+  scroll-margin-top: 1rem;
+}
+
+/* 2: mobile footer half of the pinned-chrome trim. The tagline
+   duplicates the intro/trust row, so on narrow screens the footer
+   is one line (version + Source) instead of two; the Source link
+   keeps its 44px target. Desktop footer is unchanged. */
+@media (max-width: 860px) {
+  .footer {
+    padding: 0.25rem 1rem calc(0.25rem + env(safe-area-inset-bottom, 0px));
+    font-size: 0.92rem;
+  }
+  .footer-tagline {
+    display: none;
+  }
+}
+
+/* 3: skip-link targets inside the scroller. */
+.export-card,
+.fields-column summary {
+  scroll-margin-top: 1rem;
+}
+
+/* 4: mobile export bar preset is a cycle button, 44px target. */
+@media (max-width: 860px) {
+  .export-bar-preset-button {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    margin: 0;
+    padding: 0.3rem 0.6rem 0.3rem 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .export-bar-cycle {
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+}
+
+/* 5: verification panel expandable kept-fields list. */
+.kept-fields-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.kept-fields {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.3rem;
+  columns: 2;
+  column-gap: 2rem;
+}
+.kept-fields li {
+  break-inside: avoid;
+}
+@media (max-width: 860px) {
+  .kept-fields {
+    columns: 1;
+  }
+}
+
+/* 8 (deferred, added by widening): GPS combined coordinate line. */
+.gps-coordinate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.8rem;
+  margin: 0.4rem 0 0.8rem;
+}
+.gps-coordinate-label {
+  font-weight: 700;
+}
+.gps-coordinate-text {
+  font-size: 1rem;
+  user-select: all;
+}
+.gps-copy-button {
+  min-height: 44px;
+}
+.gps-coordinate-fallback {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+}
+.gps-copy-status {
+  color: var(--muted);
+}

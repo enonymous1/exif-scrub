@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ANATOMY_DESCRIPTIONS,
+  anatomyPresetForToolPreset,
   ANATOMY_FOOTNOTES,
   ANATOMY_IFDS,
   ANATOMY_LEGEND,
@@ -9,7 +10,11 @@ import {
   type AnatomyBlock,
   type AnatomyPreset,
 } from "../lib/anatomy";
-import { PRESET_DESCRIPTIONS, PRESET_LABELS } from "../lib/fields";
+import {
+  PRESET_DESCRIPTIONS,
+  PRESET_LABELS,
+  type Preset,
+} from "../lib/fields";
 import {
   COMPARISON,
   CONCERNS,
@@ -184,11 +189,29 @@ function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
   );
 }
 
-function AnatomySection() {
-  const [preset, setPreset] = useState<AnatomyPreset>("share-safe");
+function AnatomySection({
+  toolPreset,
+  active,
+}: {
+  toolPreset: Preset;
+  active: boolean;
+}) {
+  const [preset, setPreset] = useState<AnatomyPreset>(() =>
+    anatomyPresetForToolPreset(toolPreset),
+  );
+  /* Each visit to history starts the switcher from the tool's
+     current preset (Custom maps to Share-safe; see
+     anatomyPresetForToolPreset). Switching here is a teaching
+     view only and never writes back to the tool preset or the
+     loaded photo. */
+  useEffect(() => {
+    if (active) setPreset(anatomyPresetForToolPreset(toolPreset));
+    // Sync on arrival only, not when the tool preset changes while
+    // history is already open (it cannot: the tool is hidden).
+  }, [active]);
   return (
     <section className="card history-section" aria-labelledby="history-anatomy">
-      <h2 id="history-anatomy">Anatomy of a JPEG</h2>
+      <h2 id="history-anatomy" tabIndex={-1}>Anatomy of a JPEG</h2>
       <p className="anatomy-intro">
         A JPEG is a sequence of marker segments. Metadata lives in the
         APPn segments before the compressed pixel data (the SOS scan),
@@ -250,7 +273,53 @@ function AnatomySection() {
   );
 }
 
-export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHeadingElement | null> }) {
+/* Contents list: buttons, not anchors. The hash is the router, so
+   an in-page href would rewrite it and risk bouncing views (the
+   v0.2.1 lesson); buttons scroll the section heading into view
+   inside the app-shell scroller and move focus to it. */
+const HISTORY_CONTENTS: { id: string; label: string }[] = [
+  { id: "history-timeline", label: "Timeline" },
+  { id: "history-anatomy", label: "Anatomy" },
+  { id: "history-alternatives", label: "Layers" },
+  { id: "history-warts", label: "What failed" },
+  { id: "history-good", label: "Good uses" },
+  { id: "history-privacy", label: "Privacy" },
+  { id: "history-what-to-do", label: "What to do" },
+  { id: "history-sources", label: "Sources" },
+];
+
+function HistoryContents() {
+  return (
+    <nav className="history-contents" aria-label="History contents">
+      <ul>
+        {HISTORY_CONTENTS.map((entry) => (
+          <li key={entry.id}>
+            <button
+              type="button"
+              onClick={() => {
+                const target = document.getElementById(entry.id);
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {entry.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+export function HistoryPage({
+  headingRef,
+  toolPreset,
+  active,
+}: {
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  toolPreset: Preset;
+  active: boolean;
+}) {
   return (
     <article className="history">
       <header className="intro">
@@ -266,10 +335,11 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
           about it. Researched 2026-12-14; numbered references point to
           the sources at the end.
         </p>
+        <HistoryContents />
       </header>
 
       <section className="card history-section" aria-labelledby="history-timeline">
-        <h2 id="history-timeline">Timeline</h2>
+        <h2 id="history-timeline" tabIndex={-1}>Timeline</h2>
         <ol className="timeline">
           {TIMELINE.map((entry) => (
             <li key={`${entry.year}-${entry.title}`} className="timeline-entry">
@@ -292,10 +362,10 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
         </p>
       </section>
 
-      <AnatomySection />
+      <AnatomySection toolPreset={toolPreset} active={active} />
 
       <section className="card history-section" aria-labelledby="history-alternatives">
-        <h2 id="history-alternatives">Alternatives, really layers</h2>
+        <h2 id="history-alternatives" tabIndex={-1}>Alternatives, really layers</h2>
         <p>
           These systems are not replacements for each other; a single file
           commonly carries several at once, duplicating the same facts.
@@ -337,12 +407,12 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       </section>
 
       <section className="card history-section" aria-labelledby="history-warts">
-        <h2 id="history-warts">What failed</h2>
+        <h2 id="history-warts" tabIndex={-1}>What failed</h2>
         <NoteList items={WARTS} />
       </section>
 
       <section className="card history-section" aria-labelledby="history-good">
-        <h2 id="history-good">Good uses today</h2>
+        <h2 id="history-good" tabIndex={-1}>Good uses today</h2>
         <p>
           Metadata is not the enemy. Undisclosed metadata is. Kept
           deliberately, it earns its place:
@@ -351,7 +421,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       </section>
 
       <section className="card history-section" aria-labelledby="history-privacy">
-        <h2 id="history-privacy">Privacy concerns, mapped to the presets</h2>
+        <h2 id="history-privacy" tabIndex={-1}>Privacy concerns, mapped to the presets</h2>
         <ul className="note-list">
           {CONCERNS.map((concern) => (
             <li key={concern.title}>
@@ -366,7 +436,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       </section>
 
       <section className="card history-section" aria-labelledby="history-what-to-do">
-        <h2 id="history-what-to-do">What to do</h2>
+        <h2 id="history-what-to-do" tabIndex={-1}>What to do</h2>
         <ol className="advice-list">
           <li>
             <strong>Keep two copies.</strong> A private original with full
@@ -406,7 +476,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
       </section>
 
       <section className="card history-section" aria-labelledby="history-sources">
-        <h2 id="history-sources">Sources</h2>
+        <h2 id="history-sources" tabIndex={-1}>Sources</h2>
         <p className="history-note">
           Researched 2026-12-14. Primary sources preferred; where
           secondary sources conflicted (GPS introduction version, Exif

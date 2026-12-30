@@ -205,8 +205,12 @@ async function main() {
         });
       } else {
         await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+        // Wait for the rendered workspace, not the sample note text
+        // (which mentions FICTIONAL-0001 before anything loads):
+        // framing before the fields render races and pairs dark and
+        // light shots at different scroll positions.
         await page.waitForFunction(
-          () => document.body.textContent?.includes("FICTIONAL-0001"),
+          () => document.querySelector(".workspace .field-row"),
           null,
           { timeout: 15000 },
         );
@@ -266,7 +270,7 @@ async function main() {
     await page.goto(base, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
     await page.waitForFunction(
-      () => document.body.textContent?.includes("FICTIONAL-0001"),
+      () => document.querySelector(".workspace .field-row"),
       null,
       { timeout: 15000 },
     );

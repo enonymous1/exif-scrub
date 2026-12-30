@@ -49,7 +49,9 @@ forgeability), good uses, privacy concerns mapped to the presets, and
 numbered primary sources (CIPA, IPTC, Adobe/ISO XMP, C2PA, W3C PNG,
 ExifTool). Content lives as typed data in `src/lib/history.ts` with
 guard tests for chronology, sourcing, and external-link safety.
-Switching views never loses a loaded photo.
+A contents list jumps to each section, the anatomy switcher
+starts from the tool's current preset, switching views never
+loses a loaded photo, and each view restores its scroll position.
 
 ## Privacy model
 
@@ -80,15 +82,20 @@ Switching views never loses a loaded photo.
   state carrying kept vs removed. Deselecting Orientation warns that viewers
   may rotate the photo. On phones a sticky export bar (preset +
   removed count + Download) appears whenever the export card is
-  scrolled off screen, and hides while it is visible.
+  scrolled off screen, and hides while it is visible; tapping its
+  preset cycles Share-safe, Strip everything, and Edit only.
+  Keyboard users get Skip to fields and Skip to export links once
+  a photo is loaded. The Location (GPS) group shows one combined
+  coordinate line with a copy button (no map link, clipboard
+  failure falls back to selectable text).
 - **Lossless export, then proof.** JPEG exports rebuild only the EXIF
   APP1 segment (via the project's own raw-entry EXIF writer)
   and drop deselected XMP/IPTC/ICC/comment segments; the compressed
   image scan is copied byte for byte, never re-encoded. PNG/WebP
   exports remove metadata chunks the same way. After building the
   file, the tool re-parses it and reports removed fields confirmed
-  gone, kept fields confirmed present, and whether pixel data is
-  byte-identical. A JSON metadata report can be downloaded too.
+  gone, kept fields confirmed present (expandable to the named
+  list), and whether pixel data is byte-identical. A JSON metadata report can be downloaded too.
 - **Editing is whitelisted.** Any field can be removed; only Artist,
   Copyright, ImageDescription, Make, Model, Software, the three
   date/time fields, and GPS latitude/longitude can be edited (with

@@ -584,6 +584,80 @@ export function gpsToDecimal(
   return decimal;
 }
 
+/**
+ * One combined "lat, lon" decimal line from the GPS rows, for
+ * display and copying. No map link: that would break the
+ * no-network promise in spirit. Handles the shapes the readers
+ * produce: signed decimal with a DMS parenthetical (JPEG, refs
+ * folded into the row), unsigned decimal with separate ref rows,
+ * DMS text, and the XMP "degrees,minutesRef" form. Missing refs
+ * leave the sign as written (unsigned reads as north/east).
+ * Returns null unless both axes parse inside their ranges.
+ */
+export function combinedCoordinates(
+  fields: MetaField[],
+): { latitude: number; longitude: number; text: string } | null {
+  const find = (names: string[]) =>
+    fields.find((field) => names.includes(field.name));
+  const latitude = parseCoordinateAxis(
+    find(["GPSLatitude", "latitude"]),
+    find(["GPSLatitudeRef"]),
+    "S",
+    90,
+  );
+  const longitude = parseCoordinateAxis(
+    find(["GPSLongitude", "longitude"]),
+    find(["GPSLongitudeRef"]),
+    "W",
+    180,
+  );
+  if (latitude === null || longitude === null) return null;
+  return {
+    latitude,
+    longitude,
+    text: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+  };
+}
+
+function parseCoordinateAxis(
+  field: MetaField | undefined,
+  refField: MetaField | undefined,
+  negativeRef: "S" | "W",
+  limit: number,
+): number | null {
+  if (!field) return null;
+  const value = field.value.trim();
+  const ref = (refField?.value.trim().charAt(0) ?? "").toUpperCase();
+  let decimal: number | null = null;
+  const xmp = value.match(/^(\d+),(\d+(?:\.\d+)?)([NSEW])$/i);
+  const dms = value.match(
+    /^(\d+(?:\.\d+)?)°\s*(\d+(?:\.\d+)?)['′]\s*(\d+(?:\.\d+)?)["″]\s*([NSEW])?/i,
+  );
+  // A leading number followed by ", number" is a DMS triple, not a
+  // decimal; refusing it beats silently reporting whole degrees.
+  const plain = /^-?\d+(?:\.\d+)?\s*,\s*\d/.test(value)
+    ? null
+    : value.match(/^(-?\d+(?:\.\d+)?)/);
+  if (xmp) {
+    decimal = Number(xmp[1]) + Number(xmp[2]) / 60;
+    if ((xmp[3] ?? "").toUpperCase() === negativeRef) decimal = -decimal;
+  } else if (dms) {
+    decimal =
+      Number(dms[1]) + Number(dms[2]) / 60 + Number(dms[3]) / 3600;
+    const hemisphere = (dms[4] ?? ref).toUpperCase();
+    if (hemisphere === negativeRef) decimal = -decimal;
+  } else if (plain) {
+    decimal = Number(plain[1]);
+    // Unsigned decimal plus a southern/western ref row negates;
+    // an already-signed value (JPEG rows) is never double-negated.
+    if (decimal > 0 && ref === negativeRef) decimal = -decimal;
+  }
+  if (decimal === null || !Number.isFinite(decimal)) return null;
+  if (Math.abs(decimal) > limit) return null;
+  // Avoid "-0.000000" for Null Island style zeroes.
+  return decimal === 0 ? 0 : decimal;
+}
+
 /* ------------------------------------------------------------------ */
 /* Value display                                                       */
 /* ------------------------------------------------------------------ */

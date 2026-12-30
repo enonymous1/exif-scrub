@@ -8,6 +8,7 @@ import {
   ANATOMY_LEGEND,
   ANATOMY_SEGMENTS,
   ANATOMY_TABLE,
+  anatomyPresetForToolPreset,
   type AnatomyPreset,
 } from "../src/lib/anatomy";
 
@@ -130,5 +131,31 @@ describe("anatomy switcher markup guards", () => {
   it("kept blocks have their own tone distinct from structural", () => {
     expect(css).toContain(".anatomy-box.tone-keep rect");
     expect(css).toContain(".anatomy-swatch.tone-keep");
+  });
+});
+
+describe("anatomy switcher syncs with tool preset (v0.5.2)", () => {
+  it("starts from the tool preset; Custom maps to Share-safe", () => {
+    expect(anatomyPresetForToolPreset("share-safe")).toBe("share-safe");
+    expect(anatomyPresetForToolPreset("strip-all")).toBe("strip-all");
+    expect(anatomyPresetForToolPreset("edit-only")).toBe("edit-only");
+    // Custom has no single block state; Share-safe is the baseline.
+    expect(anatomyPresetForToolPreset("custom")).toBe("share-safe");
+  });
+
+  it("history switching never writes back to the tool", () => {
+    const history = readFileSync(
+      join(ROOT, "src", "components", "HistoryPage.tsx"),
+      "utf8",
+    );
+    const app = readFileSync(join(ROOT, "src", "App.tsx"), "utf8");
+    // Sync is one-way: tool preset flows in as a prop, the anatomy
+    // switcher only sets its own local state.
+    expect(app).toContain("toolPreset={preset}");
+    expect(history).toContain(
+      "if (active) setPreset(anatomyPresetForToolPreset(toolPreset));",
+    );
+    expect(history).not.toContain("applyPreset");
+    expect(history).not.toContain("setKeep");
   });
 });

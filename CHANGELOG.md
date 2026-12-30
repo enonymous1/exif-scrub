@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.5.2 - 2026-12-29
+
+The build recommendations from the 2026-12-29 pre-push UI/UX
+audit, plus the two deferred items Justin added the same evening.
+The skip call (trimming empty-state cards) was honored.
+
+- History page contents list (Timeline, Anatomy, Layers, What
+  failed, Good uses, Privacy, What to do, Sources) under the intro.
+  Buttons, not anchors, so the hash router never moves; each jump
+  scrolls the section heading into view and focuses it. Switching
+  views now restores each view's scroll position instead of
+  resetting to the top; a dropped or pasted photo still starts the
+  tool at the top.
+- Mobile pinned chrome: the footer is one line on narrow screens
+  (version + Source; the tagline duplicates the intro), 81px to
+  53px, with the Source link keeping its 44px target. Desktop
+  footer unchanged. The mobile header half was not approved and is
+  untouched.
+- Skip to fields and Skip to export links beside Skip to main
+  content when a photo is loaded, visible on focus, landing focus
+  on the first field group and the export card inside the shell
+  scroller.
+- The mobile sticky export bar preset is now a button that cycles
+  Share-safe, Strip everything, Edit only (Custom cycles back to
+  Share-safe); counts update through the same shared predicate as
+  the export card. Strip-only formats keep the static label.
+- The verification panel gains an expandable kept-fields list
+  naming every kept field confirmed present, guard-tested to match
+  the diff line count and labels exactly.
+- The anatomy switcher now starts each history visit from the
+  tool's current preset (Custom maps to Share-safe, since a custom
+  selection has no single block state). Switching in history is a
+  teaching view only and never changes the tool preset or the
+  loaded photo.
+- The Location (GPS) group gains one combined coordinate line
+  ("lat, lon" decimal) with a Copy coordinates button and an
+  aria-live confirmation. No map link. If the clipboard is
+  unavailable or denied, the coordinates appear in a selectable
+  text field instead. Southern/western signs, missing refs, DMS
+  and XMP forms, and Null Island 0, 0 are guard-tested.
+
 ## v0.5.1 - 2026-12-29
 
 Interactive anatomy preset switcher on the Background & history

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { HistoryPage } from "./components/HistoryPage";
 import { ThemePicker } from "./components/ThemePicker";
 import { hashForView, parseRoute, type View } from "./lib/route";
@@ -8,6 +15,7 @@ import {
   GROUP_ORDER,
   PRESET_DESCRIPTIONS,
   PRESET_LABELS,
+  combinedCoordinates,
   exportDiffSummary,
   groupReasonPlan,
   groupRemovalSummary,
@@ -98,6 +106,15 @@ export default function App() {
   const verificationRef = useRef<HTMLDivElement>(null);
   const previewColumnRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const fieldsColumnRef = useRef<HTMLDivElement>(null);
+  /* Per-view scroll positions for the one shared scroller: leaving a
+     view remembers where it was, returning restores it. Recorded on
+     scroll against the view that is actually showing. */
+  const scrollPositionsRef = useRef<Record<View, number>>({
+    tool: 0,
+    history: 0,
+  });
+  const currentViewRef = useRef<View>(view);
   const footerRef = useRef<HTMLElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
   const [exportCardVisible, setExportCardVisible] = useState(true);
@@ -134,15 +151,22 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
-  useEffect(() => {
+  /* Layout effect, not effect: the restore (and the current-view
+     switch that scroll recording keys off) must land before the
+     browser dispatches scroll events for the swapped content, or a
+     clamped scrollTop would overwrite the outgoing view's saved
+     position. */
+  useLayoutEffect(() => {
+    currentViewRef.current = view;
     if (firstViewRef.current) {
       firstViewRef.current = false;
       return;
     }
     const heading = view === "history" ? historyHeadingRef.current : toolHeadingRef.current;
     heading?.focus({ preventScroll: true });
-    // The page never scrolls; the content region does.
-    mainRef.current?.scrollTo({ top: 0 });
+    // The page never scrolls; the content region does. Restore where
+    // this view was left instead of resetting to the top.
+    mainRef.current?.scrollTo({ top: scrollPositionsRef.current[view] });
   }, [view]);
 
   const loadBytes = useCallback(async (name: string, bytes: Uint8Array) => {
@@ -224,6 +248,7 @@ export default function App() {
       setDragOver(false);
       const file = event.dataTransfer?.files?.[0];
       if (file) {
+        scrollPositionsRef.current.tool = 0;
         window.location.hash = hashForView("tool");
         void loadFile(file);
       }
@@ -232,6 +257,7 @@ export default function App() {
       const file = event.clipboardData?.files?.[0];
       if (file) {
         event.preventDefault();
+        scrollPositionsRef.current.tool = 0;
         window.location.hash = hashForView("tool");
         void loadFile(file);
       }
@@ -324,6 +350,20 @@ export default function App() {
     setVerification(null);
   };
 
+  /* Mobile export bar preset button cycles the same three presets
+     the export card offers (Custom cycles back to Share-safe), so
+     changing preset never means scrolling back to the card. Counts
+     follow through the shared keptPredicate. */
+  const cyclePreset = () => {
+    const order: Exclude<Preset, "custom">[] = [
+      "share-safe",
+      "strip-all",
+      "edit-only",
+    ];
+    const index = order.indexOf(preset as Exclude<Preset, "custom">);
+    applyPreset(order[(index + 1) % order.length] ?? "share-safe");
+  };
+
   const toggleKeep = (field: MetaField) => {
     if (field.removal.kind === "display") return;
     const next = new Set(keep);
@@ -407,7 +447,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.5.1",
+      version: "0.5.2",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -592,6 +632,40 @@ export default function App() {
       >
         Skip to main content
       </a>
+      {loaded && view === "tool" && (
+        <>
+          <a
+            className="skip-link"
+            href="#fields"
+            onClick={(event) => {
+              event.preventDefault();
+              // Land on the first field-group summary: a real control
+              // whose outline shows, with toggles next in tab order.
+              const target =
+                fieldsColumnRef.current?.querySelector<HTMLElement>(
+                  "summary",
+                ) ?? fieldsColumnRef.current;
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: "start" });
+            }}
+          >
+            Skip to fields
+          </a>
+          {support !== "read-only" && (
+            <a
+              className="skip-link"
+              href="#export"
+              onClick={(event) => {
+                event.preventDefault();
+                exportCardRef.current?.focus({ preventScroll: true });
+                exportCardRef.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Skip to export
+            </a>
+          )}
+        </>
+      )}
       <header className="topbar">
         <div className="brand">
           <a className="brand-link" href="./" aria-label="exif-scrub home">
@@ -626,7 +700,16 @@ export default function App() {
         </div>
       </header>
 
-      <main id="main" className="main" tabIndex={-1} ref={mainRef}>
+      <main
+        id="main"
+        className="main"
+        tabIndex={-1}
+        ref={mainRef}
+        onScroll={(event) => {
+          scrollPositionsRef.current[currentViewRef.current] =
+            event.currentTarget.scrollTop;
+        }}
+      >
         <div className="view-stack" hidden={view !== "tool"}>
         <section className="intro">
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
@@ -766,7 +849,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="card export-card" ref={exportCardRef}>
+              <div className="card export-card" ref={exportCardRef} tabIndex={-1}>
                 <h2>Export</h2>
                 {support === "full" && (
                   <>
@@ -852,6 +935,19 @@ export default function App() {
                         {formatBytes(verification.exportedSize)}
                       </li>
                     </ul>
+                    {verification.keptPresent.length > 0 && (
+                      <details className="kept-fields-details">
+                        <summary>
+                          Kept fields confirmed present (
+                          {verification.keptPresent.length})
+                        </summary>
+                        <ul className="kept-fields">
+                          {verification.keptPresent.map((label, index) => (
+                            <li key={`${label}-${index}`}>{label}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </div>
                 )}
                 {support !== "read-only" && metadataCount > 0 && (
@@ -883,7 +979,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="fields-column">
+            <div className="fields-column" ref={fieldsColumnRef} tabIndex={-1}>
               {metadataCount === 0 && (
                 <div className="card empty-fields">
                   <h2>No metadata found</h2>
@@ -947,6 +1043,16 @@ export default function App() {
                         </p>
                       ))}
                     </div>
+                    {group === "Location (GPS)" &&
+                      (() => {
+                        const coordinates = combinedCoordinates(fields);
+                        return coordinates ? (
+                          <GpsCoordinateLine
+                            key={`${loaded.name}-${coordinates.text}`}
+                            text={coordinates.text}
+                          />
+                        ) : null;
+                      })()}
                     <ul className="field-list">
                       {groupFields.map((field) => (
                         <FieldRow
@@ -1113,7 +1219,11 @@ export default function App() {
         </section>
         </div>
         <div className="view-stack" hidden={view !== "history"}>
-          <HistoryPage headingRef={historyHeadingRef} />
+          <HistoryPage
+            headingRef={historyHeadingRef}
+            toolPreset={preset}
+            active={view === "history"}
+          />
         </div>
       </main>
 
@@ -1127,13 +1237,29 @@ export default function App() {
           inert={!exportBarVisible}
         >
           <div className="export-bar-text">
-            <span className="export-bar-preset">
-              {support === "strip-only"
-                ? "Strip all metadata"
-                : preset === "custom"
-                  ? "Custom selection"
-                  : PRESET_LABELS[preset]}
-            </span>
+            {support === "strip-only" ? (
+              <span className="export-bar-preset">Strip all metadata</span>
+            ) : (
+              <button
+                type="button"
+                className="export-bar-preset-button"
+                onClick={cyclePreset}
+                aria-label={`Privacy preset: ${
+                  preset === "custom"
+                    ? "Custom selection"
+                    : PRESET_LABELS[preset]
+                }. Activate to change preset.`}
+              >
+                <span className="export-bar-preset">
+                  {preset === "custom"
+                    ? "Custom selection"
+                    : PRESET_LABELS[preset]}
+                </span>
+                <span className="export-bar-cycle" aria-hidden="true">
+                  ↻
+                </span>
+              </button>
+            )}
             <span className="export-bar-sub">
               {Object.keys(editErrors).length > 0
                 ? "Fix the highlighted edit to export"
@@ -1153,12 +1279,67 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.5.1 · Your photos never leave this tab ·{" "}
+          exif-scrub v0.5.2
+          <span className="footer-tagline">
+            {" "}
+            · Your photos never leave this tab
+          </span>{" "}
+          ·{" "}
           <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
             Source
           </a>
         </p>
       </footer>
+    </div>
+  );
+}
+
+/* Combined GPS coordinate line with copy. No map link, no network:
+   the clipboard is local, and if it is unavailable or denied the
+   coordinates appear in a selectable text field instead. */
+function GpsCoordinateLine({ text }: { text: string }) {
+  const [copyStatus, setCopyStatus] = useState("");
+  const [showFallback, setShowFallback] = useState(false);
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(text);
+      setShowFallback(false);
+      setCopyStatus("Coordinates copied.");
+    } catch {
+      setShowFallback(true);
+      setCopyStatus(
+        "Copy failed. Select the coordinates and copy them manually.",
+      );
+    }
+  };
+  return (
+    <div className="gps-coordinate">
+      <span className="gps-coordinate-label">Coordinates</span>
+      <code className="gps-coordinate-text">{text}</code>
+      <button
+        type="button"
+        className="button secondary gps-copy-button"
+        onClick={() => void copy()}
+      >
+        Copy coordinates
+      </button>
+      {showFallback && (
+        <input
+          className="gps-coordinate-fallback"
+          type="text"
+          readOnly
+          value={text}
+          aria-label="Coordinates, select and copy manually"
+          onFocus={(event) => event.currentTarget.select()}
+          onClick={(event) => event.currentTarget.select()}
+        />
+      )}
+      <span className="gps-copy-status" role="status" aria-live="polite">
+        {copyStatus}
+      </span>
     </div>
   );
 }

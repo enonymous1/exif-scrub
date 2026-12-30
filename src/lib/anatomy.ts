@@ -12,6 +12,18 @@ import type { Preset } from "./fields";
      preserved byte-for-byte. */
 
 export type AnatomyPreset = Exclude<Preset, "custom">;
+
+/**
+ * The history anatomy switcher starts from the tool's current
+ * preset on each visit, so the diagram teaches the mapping the
+ * user just chose. Custom has no single block state (it depends on
+ * the per-field selection), so it maps to Share-safe, the default
+ * teaching baseline. Switching in history never writes back to the
+ * tool; it is a teaching view only.
+ */
+export function anatomyPresetForToolPreset(preset: Preset): AnatomyPreset {
+  return preset === "custom" ? "share-safe" : preset;
+}
 export type AnatomyTone =
   | "structural"
   | "keep"

@@ -161,7 +161,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readFileSync(join(__dirname, "..", "package.json"), "utf8"),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.5.1");
+    expect(pkg.version).toBe("0.5.2");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -179,7 +179,9 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
   const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
 
   it("every field-group summary carries a decorative chevron", () => {
-    const summaries = app.match(/<summary>/g) ?? [];
+    // Field-group summaries only: the verification panel kept-fields
+    // summary (v0.5.2) is a plain disclosure, not a field group.
+    const summaries = app.match(/<summary>\s*<h2>/g) ?? [];
     const chevrons =
       app.match(/<span className="group-chevron" aria-hidden="true" \/>/g) ?? [];
     expect(summaries.length).toBe(2);
@@ -354,5 +356,104 @@ describe("link target sizes (2026-12-29 audit)", () => {
     ]) {
       expect(rule(selector), selector).toContain("margin-block: 0");
     }
+  });
+});
+
+describe("audit recommendations (v0.5.2)", () => {
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const history = readFileSync(
+    join(__dirname, "..", "src", "components", "HistoryPage.tsx"),
+    "utf8",
+  );
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+
+  it("history contents entries all point at real section headings", () => {
+    const contents = [...history.matchAll(/\{ id: "(history-[a-z-]+)", label:/g)].map(
+      (match) => match[1],
+    );
+    expect(contents).toHaveLength(8);
+    for (const id of contents) {
+      expect(history).toContain(`<h2 id="${id}" tabIndex={-1}>`);
+    }
+    // Buttons, not anchors: the hash is the router and must not move.
+    expect(history).toContain('aria-label="History contents"');
+    expect(history).not.toMatch(/href="#history-/);
+    expect(css).toMatch(/\.history-contents button \{[^}]*min-height: 44px;/s);
+  });
+
+  it("per-view scroll positions are recorded and restored", () => {
+    expect(app).toContain("scrollPositionsRef");
+    expect(app).toContain(
+      "scrollPositionsRef.current[currentViewRef.current]",
+    );
+    expect(app).toContain(
+      "mainRef.current?.scrollTo({ top: scrollPositionsRef.current[view] });",
+    );
+    // Restore runs in a layout effect so clamped scroll events from
+    // the swapped content cannot overwrite the saved position.
+    expect(app).toContain("useLayoutEffect(() => {");
+    // A dropped/pasted photo starts the tool at the top.
+    expect(app.match(/scrollPositionsRef\.current\.tool = 0;/g)).toHaveLength(2);
+  });
+
+  it("mobile footer is one line; Source keeps its 44px target", () => {
+    expect(app).toContain('className="footer-tagline"');
+    expect(css).toMatch(
+      /@media \(max-width: 860px\) \{\s*\.footer \{[^}]*\}\s*\.footer-tagline \{\s*display: none;/s,
+    );
+    expect(css).toMatch(/\.footer a \{[^}]*min-height: 44px;/s);
+  });
+
+  it("skip links to fields and export render when a photo is loaded", () => {
+    expect(app).toContain("Skip to fields");
+    expect(app).toContain("Skip to export");
+    expect(app).toContain('{loaded && view === "tool" && (');
+    expect(css).toMatch(/\.skip-link:focus \{\s*top: 0;/s);
+  });
+
+  it("mobile export bar preset cycles the card presets", () => {
+    expect(app).toContain("const cyclePreset = () => {");
+    expect(app).toContain('"share-safe",\n      "strip-all",\n      "edit-only",');
+    expect(app).toContain('className="export-bar-preset-button"');
+    expect(app).toContain("Activate to change preset.");
+    expect(css).toMatch(
+      /\.export-bar-preset-button \{[^}]*min-height: 44px;/s,
+    );
+    // Strip-only formats have no presets to cycle.
+    expect(app).toContain('support === "strip-only" ? (');
+  });
+
+  it("verification panel lists kept fields from the shared count", () => {
+    expect(app).toContain('className="kept-fields-details"');
+    expect(app).toContain("verification.keptPresent.map(");
+    expect(app).toContain(
+      "{verification.keptPresent.length} kept fields confirmed present",
+    );
+    expect(css).toMatch(
+      /\.kept-fields-details summary \{[^}]*min-height: 44px;/s,
+    );
+  });
+});
+
+describe("GPS coordinate copy line (v0.5.2)", () => {
+  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+
+  it("renders in the Location group with copy and live confirmation", () => {
+    expect(app).toContain('group === "Location (GPS)"');
+    expect(app).toContain("combinedCoordinates(fields)");
+    expect(app).toContain("Copy coordinates");
+    expect(app).toContain("navigator.clipboard.writeText(text)");
+    expect(app).toContain('setCopyStatus("Coordinates copied.")');
+    expect(app).toContain('aria-live="polite"');
+    expect(css).toMatch(/\.gps-copy-button \{[^}]*min-height: 44px;/s);
+  });
+
+  it("clipboard failure shows selectable text; no map link anywhere", () => {
+    expect(app).toContain("gps-coordinate-fallback");
+    expect(app).toContain(
+      "Copy failed. Select the coordinates and copy them manually.",
+    );
+    expect(app).not.toMatch(/google\.com\/maps|openstreetmap|maps\.apple/);
   });
 });

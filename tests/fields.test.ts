@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyField,
+  combinedCoordinates,
   decimalToGps,
   editableDefForKey,
   formatValue,
@@ -166,5 +167,80 @@ describe("honest field counting (UI/UX audit)", () => {
       low: 0,
     });
     expect(riskCounts([gps, xmpChild], "read-only").high).toBe(2);
+  });
+});
+
+describe("combined GPS coordinates (v0.5.2)", () => {
+  const gps = (name: string, value: string): MetaField =>
+    field(name, "high", { name, group: "Location (GPS)", value });
+
+  it("sample Null Island reads 0, 0 without negative zero", () => {
+    const fields = [
+      gps("GPSLatitude", "0.000000° (0, 0, 0 N)"),
+      gps("GPSLongitude", "0.000000° (0, 0, 0 E)"),
+    ];
+    expect(combinedCoordinates(fields)?.text).toBe("0.000000, 0.000000");
+  });
+
+  it("signed JPEG decimals are not double-negated by the parenthetical", () => {
+    const fields = [
+      gps("GPSLatitude", "-33.856800° (33, 51, 24.48 S)"),
+      gps("GPSLongitude", "-122.419400° (122, 25, 9.84 W)"),
+    ];
+    expect(combinedCoordinates(fields)?.text).toBe(
+      "-33.856800, -122.419400",
+    );
+  });
+
+  it("unsigned decimals take their sign from separate ref rows", () => {
+    const fields = [
+      gps("GPSLatitude", "33.856800"),
+      gps("GPSLatitudeRef", "S"),
+      gps("GPSLongitude", "122.419400"),
+      gps("GPSLongitudeRef", "W"),
+    ];
+    expect(combinedCoordinates(fields)?.text).toBe(
+      "-33.856800, -122.419400",
+    );
+  });
+
+  it("missing refs leave the sign as written", () => {
+    const fields = [
+      gps("GPSLatitude", "51.507400"),
+      gps("GPSLongitude", "-0.127800"),
+    ];
+    expect(combinedCoordinates(fields)?.text).toBe("51.507400, -0.127800");
+  });
+
+  it("parses DMS text and the XMP degrees,minutes form", () => {
+    expect(
+      combinedCoordinates([
+        gps("GPSLatitude", "33° 51' 24.48\" S"),
+        gps("GPSLongitude", "151° 12' 55.08\" E"),
+      ])?.text,
+    ).toBe("-33.856800, 151.215300");
+    expect(
+      combinedCoordinates([
+        gps("latitude", "33,51.408S"),
+        gps("longitude", "151,12.918E"),
+      ])?.text,
+    ).toBe("-33.856800, 151.215300");
+  });
+
+  it("returns null when an axis is missing, a DMS triple, or out of range", () => {
+    expect(combinedCoordinates([gps("GPSLatitude", "10.000000")])).toBeNull();
+    expect(
+      combinedCoordinates([
+        gps("GPSLatitude", "33, 51, 24.48"),
+        gps("GPSLongitude", "151.215300"),
+      ]),
+    ).toBeNull();
+    expect(
+      combinedCoordinates([
+        gps("GPSLatitude", "91.000000"),
+        gps("GPSLongitude", "151.215300"),
+      ]),
+    ).toBeNull();
+    expect(combinedCoordinates([])).toBeNull();
   });
 });

@@ -167,6 +167,16 @@ describe("export count parity (diff line equals verification)", () => {
       expect(diff.removed + diff.kept, preset).toBe(total);
       expect(verification.removedStillPresent, preset).toEqual([]);
       expect(verification.keptMissing, preset).toEqual([]);
+      // The panel's expandable kept-fields list (v0.5.2) is exactly
+      // the kept metadata fields, no more and no fewer.
+      const isKept = keptPredicate(loaded.fields, keep, "full");
+      const keptLabels = metadataFields(loaded.fields)
+        .filter((field) => isKept(field))
+        .map((field) => field.label)
+        .sort();
+      expect([...verification.keptPresent].sort(), preset).toEqual(
+        keptLabels,
+      );
     }
   });
 
