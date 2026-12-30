@@ -30,6 +30,36 @@ export const FORMAT_LABELS: Record<ImageFormat, string> = {
   unknown: "Unknown",
 };
 
+
+const SUPPORT_ACTIONS: Record<FormatSupport, string> = {
+  full: "view, edit, export",
+  "strip-only": "view and strip",
+  "read-only": "view only",
+};
+
+/**
+ * Dropzone support pills, grouped by what actually works per format.
+ * Derived from supportFor so the pills cannot promise more than the
+ * tool delivers; seven identical pills would imply seven equal
+ * outcomes. Guard-tested against supportFor for every format.
+ */
+export const SUPPORT_PILLS: Array<{
+  support: FormatSupport;
+  formats: ImageFormat[];
+  text: string;
+}> = (["full", "strip-only", "read-only"] as FormatSupport[]).map(
+  (support) => {
+    const formats = (
+      ["jpeg", "png", "webp", "heic", "avif", "tiff", "gif"] as ImageFormat[]
+    ).filter((format) => supportFor(format) === support);
+    return {
+      support,
+      formats,
+      text: `${formats.map((format) => FORMAT_LABELS[format]).join(", ")}: ${SUPPORT_ACTIONS[support]}`,
+    };
+  },
+);
+
 /**
  * Detect format from magic bytes, never from the file name or MIME type
  * (both lie, and pasted clipboard images often have neither).

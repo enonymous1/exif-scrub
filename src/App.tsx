@@ -32,6 +32,7 @@ import {
 } from "./lib/fields";
 import {
   FORMAT_LABELS,
+  SUPPORT_PILLS,
   detectFormat,
   extensionFor,
   supportFor,
@@ -44,7 +45,12 @@ import {
   type LoadedMetadata,
   type Verification,
 } from "./lib/metadata";
-import { makeSamplePhoto } from "./lib/sample";
+import {
+  makeSamplePhoto,
+  makeSamplePng,
+  sampleThumbnailDataUrl,
+  type SampleVariant,
+} from "./lib/sample";
 import { FAQ, FAQ_GROUPS } from "./lib/faq";
 import {
   batchEntryName,
@@ -101,6 +107,10 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [verification, setVerification] = useState<Verification | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [sampleThumbs] = useState(() => ({
+    jpeg: sampleThumbnailDataUrl("jpeg"),
+    png: sampleThumbnailDataUrl("png"),
+  }));
   const [previewFailed, setPreviewFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<View>(() => parseRoute(window.location.hash));
@@ -399,11 +409,15 @@ export default function App() {
     };
   }, [loadFiles]);
 
-  const loadSample = useCallback(async () => {
+  const loadSample = useCallback(async (variant: SampleVariant = "jpeg") => {
     setBusy(true);
     try {
-      const bytes = await makeSamplePhoto();
-      await loadBytes("sample-photo.jpg", bytes);
+      const bytes =
+        variant === "png" ? await makeSamplePng() : await makeSamplePhoto();
+      await loadBytes(
+        variant === "png" ? "sample-photo.png" : "sample-photo.jpg",
+        bytes,
+      );
     } catch (sampleError) {
       setError(
         sampleError instanceof Error
@@ -582,7 +596,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.1",
+      version: "0.6.2",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -988,10 +1002,7 @@ export default function App() {
               Drop photos, see their metadata, export cleaned copies.{" "}
             </span>
             <span className="intro-detail">
-              <strong>Nothing is uploaded</strong>: this page runs under a
-              Content Security Policy of{" "}
-              <code>connect-src &apos;none&apos;</code>, so the browser
-              itself blocks any network connection. New to this?{" "}
+              New to this?{" "}
               <a href="#/history">Read the background &amp; history</a>:
               where EXIF came from, what failed, and what to remove.
             </span>
@@ -999,57 +1010,109 @@ export default function App() {
         </section>
 
         <section className="dropzone" aria-label="Load a photo">
-          <p className="dropzone-title">
-            {dragOver ? "Drop the photos to inspect them" : "Drag & drop photos anywhere"}
-          </p>
-          <p className="dropzone-sub">
-            …or paste an image (Ctrl+V on desktop). Pasted screenshots usually
-            carry no EXIF. That result is shown honestly too.
-          </p>
-          <button
-            type="button"
-            ref={chooseButtonRef}
-            className="button primary dropzone-button"
-            disabled={busy}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Choose photos
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,.heic,.heif,.avif,.tif,.tiff"
-            className="visually-hidden"
-            multiple
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              if (files.length > 0) void loadFiles(files);
-              event.target.value = "";
-            }}
-          />
-        </section>
-        <p className="trust-row">
-          <strong>Nothing is uploaded</strong>: CSP{" "}
-          <code>connect-src &apos;none&apos;</code> blocks this page from
-          any network connection.{" "}
-          <a href="#/history">Background &amp; history</a>
-        </p>
-        <div className="sample-row">
-          <button type="button" className="button secondary" onClick={() => void loadSample()} disabled={busy}>
-            Try the fictional sample photo
-          </button>
-          {(loaded || batchItems) && (
-            <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
-              {batchItems && !loaded ? "Clear all" : "Clear photo"}
+          <div className="dropzone-action">
+            <div className="dropzone-heading">
+            <span className="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V5" />
+                <path d="M7 9.5 12 4.5l5 5" />
+                <path d="M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3" />
+              </svg>
+            </span>
+            <p className="dropzone-title">
+              {dragOver ? "Drop the photos to inspect them" : "Drag & drop photos anywhere"}
+            </p>
+            </div>
+            <button
+              type="button"
+              ref={chooseButtonRef}
+              className="button primary dropzone-button"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Choose photos
             </button>
-          )}
-          <span className="sample-note">
-            Drawn in your browser, planted with GPS at Null Island (0, 0),
-            serial FICTIONAL-0001, and a sample artist name.
-          </span>
-        </div>
+            <p className="dropzone-sub">
+              …or paste an image (Ctrl+V). Pasted screenshots usually
+              carry no EXIF.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.heic,.heif,.avif,.tif,.tiff"
+              className="visually-hidden"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                if (files.length > 0) void loadFiles(files);
+                event.target.value = "";
+              }}
+            />
+          </div>
+          <div className="dropzone-side">
+            <ul className="support-pills" aria-label="What works with each format">
+              {SUPPORT_PILLS.map((pill) => (
+                <li key={pill.support} className="support-pill">
+                  {pill.text}
+                </li>
+              ))}
+            </ul>
+            <p className="dropzone-privacy">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4.5 12.5 9.5 17.5 19.5 6.5" />
+              </svg>
+              <span>
+                <strong>Nothing is uploaded</strong>: CSP{" "}
+                <code>connect-src &apos;none&apos;</code> blocks network
+                access.
+              </span>
+            </p>
+            <div className="dropzone-samples">
+              <p className="sample-label">Or try a fictional sample:</p>
+              <div className="sample-buttons">
+                <button
+                  type="button"
+                  className="button secondary sample-button"
+                  onClick={() => void loadSample("jpeg")}
+                  disabled={busy}
+                >
+                  {sampleThumbs.jpeg && (
+                    <img src={sampleThumbs.jpeg} alt="" aria-hidden="true" width="56" height="42" />
+                  )}
+                  <span className="sample-button-text">
+                    <strong>JPEG sample</strong>
+                    <span>view, edit, export</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="button secondary sample-button"
+                  onClick={() => void loadSample("png")}
+                  disabled={busy}
+                >
+                  {sampleThumbs.png && (
+                    <img src={sampleThumbs.png} alt="" aria-hidden="true" width="56" height="42" />
+                  )}
+                  <span className="sample-button-text">
+                    <strong>PNG sample</strong>
+                    <span>view and strip</span>
+                  </span>
+                </button>
+                {(loaded || batchItems) && (
+                  <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
+                    {batchItems && !loaded ? "Clear all" : "Clear photo"}
+                  </button>
+                )}
+              </div>
+              <p className="sample-note">
+                Drawn in your browser, planted fictional metadata:
+                GPS 0, 0, serial, PNG AI prompt.
+              </p>
+            </div>
+          </div>
+        </section>
 
         <p className="status" role="status" aria-live="polite">
           {status}
@@ -1668,7 +1731,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.1
+          exif-scrub v0.6.2
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

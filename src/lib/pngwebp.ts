@@ -2,7 +2,7 @@
  * PNG and WebP metadata stripping by chunk removal. Image chunks are
  * copied byte for byte; nothing is re-encoded.
  */
-import { asciiAt, concatBytes } from "./bytes";
+import { asciiAt, concatBytes, crc32 } from "./bytes";
 
 /* ------------------------------------------------------------------ */
 /* PNG                                                                 */
@@ -62,6 +62,20 @@ export function parsePngChunks(bytes: Uint8Array): PngChunk[] {
     if (type === "IEND") break;
   }
   return chunks;
+}
+
+/** One well-formed PNG chunk: length, type, data, CRC over type+data. */
+export function buildPngChunk(type: string, data: Uint8Array): Uint8Array {
+  const encoder = new TextEncoder();
+  const typeBytes = encoder.encode(type);
+  if (typeBytes.length !== 4) throw new Error(`Bad PNG chunk type: ${type}`);
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length, false);
+  out.set(typeBytes, 4);
+  out.set(data, 8);
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)), false);
+  return out;
 }
 
 export function stripPngMetadata(bytes: Uint8Array): Uint8Array {

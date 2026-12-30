@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.6.2 - 2026-12-30
+
+- Dropzone restaged as one self-contained card (dropzone audit
+  items 1 to 4): hand-drawn slate upload icon tile, Choose photos
+  above the paste hint, grouped support pills derived from
+  `supportFor` and guard-tied to it (JPEG view, edit, export; PNG
+  and WebP view and strip; HEIC/HEIF, AVIF, TIFF, and GIF view
+  only, never seven identical pills implying equal support), an
+  in-box privacy line keeping the CSP `connect-src 'none'` proof
+  in short form with an accent check, and a divider into sample
+  thumbnail buttons. The outside sample row and the mobile trust
+  row retire; empty-state height measured shorter before and
+  after on Desktop Chrome (415.0 to 377.3px) and Pixel 7 (654.7
+  to 626.3px). Settled behavior kept: drag anywhere, selectable
+  text, picker via the button only, Clear photo or Clear all
+  beside the samples when loaded.
+- Second fictional sample for the PNG strip path: the same drawn
+  scene at dusk, planted with tEXt author, software, and creation
+  time, an AI prompt in the `parameters` keyword (now classified
+  as a medium-risk description field), and an eXIf chunk with
+  artist and Null Island GPS. Chunk injection is own code with a
+  shared CRC-32; guard tests read, strip, and verify it. Sample
+  thumbnails render from the same canvas scene each sample draws,
+  so the preview is the actual sample, with no shipped asset and
+  no network request.
+
 ## v0.6.1 - 2026-12-30
 
 - The basics section at the top of Background and history

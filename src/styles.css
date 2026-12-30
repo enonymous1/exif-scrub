@@ -323,37 +323,216 @@ code {
   border-radius: 5px;
 }
 
-/* Dropzone */
+/* Dropzone: one self-contained card (v0.6.2 restage). Action on
+   the left, format truth, privacy line, and samples on the right;
+   stacked on mobile. A drop target, not a click target: selectable
+   text, picker via the Choose photos button only. */
 .dropzone {
   border: 2px dashed var(--border);
   border-radius: 16px;
   background: var(--surface);
-  padding: 2rem 1.5rem;
-  text-align: center;
-  cursor: pointer;
+  padding: 1rem 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 0.75rem 2rem;
+  align-items: center;
 }
-.dropzone:hover,
 .app.drag-over .dropzone {
   border-color: var(--accent);
 }
+.dropzone-action {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+.dropzone-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--accent);
+}
 .dropzone-title {
-  margin: 0 0 0.35rem;
+  margin: 0;
   font-size: 1.2rem;
   font-weight: 650;
 }
 .dropzone-sub {
-  margin: 0 auto;
+  margin: 0;
   color: var(--muted);
+  font-size: 0.94rem;
 }
-.sample-row {
+.dropzone-side {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.support-pills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
   flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.support-pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.24rem 0.65rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--surface-muted);
+}
+.dropzone-privacy {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.dropzone-privacy svg {
+  flex-shrink: 0;
+  margin-top: 0.12rem;
+  color: var(--accent);
+}
+.dropzone-privacy strong {
+  color: var(--fg);
+}
+.dropzone-privacy code {
+  white-space: nowrap;
+}
+.dropzone-samples {
+  border-top: 1px solid var(--border);
+  padding-top: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.sample-label {
+  margin: 0;
+  font-weight: 620;
+  font-size: 0.94rem;
+}
+.sample-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: stretch;
+}
+.sample-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.4rem;
+  min-height: 54px;
+  flex: 1 1 150px;
+  text-align: left;
+}
+.sample-button img {
+  width: 48px;
+  height: 36px;
+  border-radius: 7px;
+  object-fit: cover;
+  display: block;
+}
+.sample-button-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.sample-button-text span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 .sample-note {
+  margin: 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+}
+@media (max-width: 860px) {
+  .dropzone {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem 1rem;
+    gap: 0.5rem;
+  }
+  .dropzone-side {
+    gap: 0.45rem;
+  }
+  .dropzone-action {
+    gap: 0.45rem;
+  }
+  .dropzone-samples {
+    padding-top: 0.55rem;
+    gap: 0.4rem;
+  }
+  .support-pills {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+  }
+  .support-pill {
+    text-align: center;
+    padding: 0.18rem 0.5rem;
+    font-size: 0.86rem;
+  }
+  .sample-buttons {
+    justify-content: center;
+  }
+  .sample-button {
+    min-height: 50px;
+    gap: 0.5rem;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sample-button img {
+    width: 38px;
+    height: 29px;
+  }
+  .dropzone-heading {
+    justify-content: center;
+    width: 100%;
+  }
+  .sample-button-text span {
+    display: none;
+  }
+  .dropzone-sub,
+  .dropzone-privacy {
+    font-size: 0.9rem;
+  }
+  .dropzone-title {
+    font-size: 1.08rem;
+    white-space: nowrap;
+  }
+  .dropzone-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .sample-button-text strong {
+    white-space: nowrap;
+    font-size: 0.9rem;
+  }
+  .sample-label,
+  .sample-note {
+    text-align: center;
+  }
+  .dropzone-privacy {
+    justify-content: center;
+  }
 }
 
 .button {
@@ -626,9 +805,6 @@ code {
 }
 .field-row.removed .risk-badge {
   text-decoration: none;
-}
-.dropzone-button {
-  margin-top: 1rem;
 }
 .field-main {
   display: flex;
@@ -1619,9 +1795,8 @@ a {
 
 /* v0.3.0 judgment calls (all 8 from the UI/UX audit) */
 
-/* 4: mobile intro, short lead, detail becomes trust row */
-.intro-lead-short,
-.trust-row {
+/* 4: mobile intro, short lead; privacy line lives in the dropzone */
+.intro-lead-short {
   display: none;
 }
 @media (max-width: 860px) {
@@ -1632,30 +1807,6 @@ a {
   .intro-lead-short {
     display: inline;
   }
-  .trust-row {
-    display: block;
-    margin: 0;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--muted);
-    font-size: 0.94rem;
-  }
-  .trust-row strong {
-    color: var(--fg);
-  }
-}
-
-/* 8: dropzone is a drop target, not a click target */
-.dropzone {
-  cursor: default;
-}
-.dropzone:hover {
-  border-color: var(--border);
-}
-.app.drag-over .dropzone {
-  border-color: var(--accent);
 }
 
 /* 3: preset description line */
@@ -1781,10 +1932,6 @@ a {
   .verification {
     scroll-margin-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
   }
-}
-
-.trust-row code {
-  white-space: nowrap;
 }
 
 /* v0.5.2 audit recommendations */

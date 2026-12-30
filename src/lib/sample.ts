@@ -16,34 +16,59 @@ import {
   type ParsedExif,
 } from "./exif-writer";
 import { buildJpegSegment, parseJpeg, spliceJpeg } from "./jpeg";
+import { buildPngChunk, parsePngChunks } from "./pngwebp";
+
+export type SampleVariant = "jpeg" | "png";
+
+const PALETTES: Record<
+  SampleVariant,
+  { sky: [string, string]; ground: [string, string]; sun: string; far: string; near: string }
+> = {
+  jpeg: {
+    sky: ["#4682c8", "#a0c8e0"],
+    ground: ["#5a8c4a", "#3c6e34"],
+    sun: "#fad66e",
+    far: "#4a5c78",
+    near: "#384a66",
+  },
+  png: {
+    sky: ["#5b4a8a", "#d98a68"],
+    ground: ["#3e5c46", "#2c4434"],
+    sun: "#f2a65a",
+    far: "#4a4468",
+    near: "#36304e",
+  },
+};
 
 function drawScene(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
+  variant: SampleVariant = "jpeg",
 ): void {
+  const palette = PALETTES[variant];
   const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
-  sky.addColorStop(0, "#4682c8");
-  sky.addColorStop(1, "#a0c8e0");
+  sky.addColorStop(0, palette.sky[0]);
+  sky.addColorStop(1, palette.sky[1]);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height * 0.62);
   const ground = ctx.createLinearGradient(0, height * 0.62, 0, height);
-  ground.addColorStop(0, "#5a8c4a");
-  ground.addColorStop(1, "#3c6e34");
+  ground.addColorStop(0, palette.ground[0]);
+  ground.addColorStop(1, palette.ground[1]);
   ctx.fillStyle = ground;
   ctx.fillRect(0, height * 0.62, width, height * 0.38);
-  ctx.fillStyle = "#fad66e";
+  ctx.fillStyle = palette.sun;
   ctx.beginPath();
   ctx.arc(width * 0.78, height * 0.18, height * 0.08, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#4a5c78";
+  ctx.fillStyle = palette.far;
   ctx.beginPath();
   ctx.moveTo(0, height * 0.62);
   ctx.lineTo(width * 0.3, height * 0.3);
   ctx.lineTo(width * 0.55, height * 0.62);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#384a66";
+  ctx.fillStyle = palette.near;
   ctx.beginPath();
   ctx.moveTo(width * 0.38, height * 0.62);
   ctx.lineTo(width * 0.68, height * 0.36);
@@ -55,22 +80,43 @@ function drawScene(
   ctx.fillText("FICTIONAL SAMPLE", width * 0.03, height * 0.94);
 }
 
-async function canvasJpegBytes(
+async function canvasBytes(
   width: number,
   height: number,
+  type: "image/jpeg" | "image/png",
   quality: number,
+  variant: SampleVariant = "jpeg",
 ): Promise<Uint8Array> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available in this browser.");
-  drawScene(ctx, width, height);
+  drawScene(ctx, width, height, variant);
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", quality),
+    canvas.toBlob(resolve, type, quality),
   );
   if (!blob) throw new Error("Could not encode the sample photo.");
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+/**
+ * Dropzone sample thumbnail: the same canvas scene the sample file
+ * itself draws, so the preview is the actual sample, not stock
+ * imagery. A data URL, so no network and no shipped asset.
+ */
+export function sampleThumbnailDataUrl(variant: SampleVariant): string | null {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 224;
+    canvas.height = 168;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    drawScene(ctx, canvas.width, canvas.height, variant);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  } catch {
+    return null;
+  }
 }
 
 const XMP_PACKET =
@@ -83,8 +129,8 @@ const XMP_PACKET =
 
 export async function makeSamplePhoto(): Promise<Uint8Array> {
   const [base, thumb] = await Promise.all([
-    canvasJpegBytes(1200, 900, 0.92),
-    canvasJpegBytes(160, 120, 0.8),
+    canvasBytes(1200, 900, "image/jpeg", 0.92),
+    canvasBytes(160, 120, "image/jpeg", 0.8),
   ]);
   const encoder0 = new TextEncoder();
   const parsed: ParsedExif = {
@@ -194,4 +240,70 @@ export async function makeSamplePhoto(): Promise<Uint8Array> {
     commentSegment,
     withExif.subarray(insertAt),
   ]);
+}
+
+/**
+ * The fictional PNG sample: same drawn scene at dusk, planted with
+ * text chunks (author, software, creation time, and an AI prompt in
+ * the "parameters" keyword generators write) plus an eXIf chunk with
+ * artist and Null Island GPS, so the strip-only PNG path has a demo
+ * that shows what strip export removes. Chunk injection is pure and
+ * guard-tested; only the canvas encode needs a browser.
+ */
+export const PNG_SAMPLE_TEXT: ReadonlyArray<readonly [string, string]> = [
+  ["Author", "Sample Photographer"],
+  ["Software", "Sample Generator 1.0 (fictional)"],
+  ["Creation Time", "2026:01:02 03:04:05"],
+  [
+    "parameters",
+    "fictional mountains at Null Island, sample prompt, Steps: 20, Seed: 0001",
+  ],
+];
+
+export function injectPngSampleMetadata(base: Uint8Array): Uint8Array {
+  const encoder = new TextEncoder();
+  const textChunks = PNG_SAMPLE_TEXT.map(([keyword, value]) =>
+    buildPngChunk(
+      "tEXt",
+      concatBytes([encoder.encode(keyword), new Uint8Array([0]), encoder.encode(value)]),
+    ),
+  );
+  const exifPayload = serializeExif({
+    ifds: new Map([
+      [
+        "0th",
+        [
+          asciiEntry(315, "Sample Photographer"),
+          asciiEntry(305, "Sample Generator 1.0 (fictional)"),
+          asciiEntry(306, "2026:01:02 03:04:05"),
+        ],
+      ],
+      [
+        "GPS",
+        [
+          byteEntry(0, [2, 3, 0, 0]),
+          asciiEntry(1, "N"),
+          rationalEntry(2, [[0, 1], [0, 1], [0, 1]]),
+          asciiEntry(3, "E"),
+          rationalEntry(4, [[0, 1], [0, 1], [0, 1]]),
+        ],
+      ],
+    ]),
+    thumbnail: null,
+  });
+  if (!exifPayload) throw new Error("Sample PNG EXIF serialization failed.");
+  const chunks = parsePngChunks(base);
+  const ihdr = chunks[0];
+  if (!ihdr || ihdr.type !== "IHDR") throw new Error("Sample PNG has no IHDR chunk.");
+  return concatBytes([
+    base.subarray(0, ihdr.end),
+    ...textChunks,
+    buildPngChunk("eXIf", exifPayload),
+    base.subarray(ihdr.end),
+  ]);
+}
+
+export async function makeSamplePng(): Promise<Uint8Array> {
+  const base = await canvasBytes(1200, 900, "image/png", 0.92, "png");
+  return injectPngSampleMetadata(base);
 }

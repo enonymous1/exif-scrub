@@ -121,6 +121,7 @@ const MEDIUM_NAMES = new Set([
   "SpecialInstructions",
   "RelatedSoundFile",
   "Comment",
+  "parameters",
   "Description",
   "Title",
   "Subject",
@@ -243,7 +244,7 @@ export function groupFor(name: string, sourceGroup: string): string {
   if (sourceGroup === "IPTC") return "IPTC";
   if (sourceGroup === "ICC") return "Color profile";
   if (
-    ["Artist", "CameraOwnerName", "OwnerName", "Copyright", "CopyrightNotice", "XPAuthor"].includes(name) ||
+    ["Artist", "Author", "CameraOwnerName", "OwnerName", "Copyright", "CopyrightNotice", "XPAuthor"].includes(name) ||
     /serial/i.test(name) ||
     name === "MakerNote" ||
     name === "ImageUniqueID"
@@ -259,7 +260,7 @@ export function groupFor(name: string, sourceGroup: string): string {
     return "Dates & software";
   }
   if (
-    ["ImageDescription", "UserComment", "DocumentName", "XPComment", "XPTitle", "XPSubject", "XPKeywords"].includes(name)
+    ["ImageDescription", "UserComment", "DocumentName", "XPComment", "XPTitle", "XPSubject", "XPKeywords", "parameters", "Comment", "Description"].includes(name)
   ) {
     return "Description & rights";
   }

@@ -16,7 +16,10 @@ file, per-file predicted counts, and a ZIP download where each file
 is cleaned without re-encoding and verified before it enters the
 ZIP. Read-only or unreadable files are left out with the reason
 shown, never included uncleaned, and the optional report inside the
-ZIP lists field labels only, with no values.
+ZIP lists field labels only, with no values. The dropzone states
+what works per format up front (JPEG view, edit, export; PNG and
+WebP view and strip; HEIC/HEIF, AVIF, TIFF, and GIF view only) and
+offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
@@ -99,8 +102,10 @@ guard-tested to match the visible answers.
 | --- | --- |
 | <img src="screenshots/batch-mobile-dark.png" alt="Batch mobile dark" width="260"> | <img src="screenshots/batch-mobile-light.png" alt="Batch mobile light" width="260"> |
 
-Screenshots use the built-in fictional sample photo (drawn in the
-browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
+Screenshots use the built-in fictional sample photos (drawn in the
+browser; JPEG with GPS at Null Island 0,0 and serial
+`FICTIONAL-0001`, PNG with author, software, an AI prompt, and the
+same GPS) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
 history views, dark and light, 36 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.

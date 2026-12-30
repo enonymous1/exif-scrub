@@ -300,7 +300,7 @@ async function main() {
           main.scrollTo({ top });
         }, descriptor.isMobile);
       } else {
-        await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+        await page.getByRole("button", { name: /JPEG sample/ }).click();
         // Wait for the rendered workspace, not the sample note text
         // (which mentions FICTIONAL-0001 before anything loads):
         // framing before the fields render races and pairs dark and
@@ -364,7 +364,7 @@ async function main() {
       }
     });
     await page.goto(base, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
+    await page.getByRole("button", { name: /JPEG sample/ }).click();
     await page.waitForFunction(
       () => document.querySelector(".workspace .field-row"),
       null,
@@ -417,6 +417,33 @@ async function main() {
     console.log(`view-switch check: ${JSON.stringify(manifest.checks.viewSwitch)}`);
     if (!sampleKept) {
       console.error("FAIL loaded sample lost after history round-trip");
+      failures += 1;
+    }
+    // PNG sample flow: text chunks and the AI prompt load, strip
+    // export downloads and verifies.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page.getByRole("button", { name: /PNG sample/ }).click();
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample-photo.png") &&
+        document.body.textContent?.includes("fictional mountains at Null Island"),
+      null,
+      { timeout: 15000 },
+    );
+    const pngDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    const pngDownload = await pngDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    manifest.checks.pngSample = {
+      downloadFilename: pngDownload.suggestedFilename(),
+    };
+    console.log(`png sample check: ${JSON.stringify(manifest.checks.pngSample)}`);
+    if (pngDownload.suggestedFilename() !== "sample-photo-clean.png") {
+      console.error("FAIL png sample download check");
       failures += 1;
     }
     await context.close();

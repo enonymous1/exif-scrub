@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-30T20:46:37.695Z",
-  "commit": "314ddc691a516fc734abbcab369400b60e1db802",
+  "generated": "2026-12-30T20:58:52.987Z",
+  "commit": "0929fb1fef530a2c7dd64c8290ccf216557807ab",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -661,6 +661,9 @@
     },
     "viewSwitch": {
       "sampleKeptAfterHistoryRoundTrip": true
+    },
+    "pngSample": {
+      "downloadFilename": "sample-photo-clean.png"
     }
   }
 }
