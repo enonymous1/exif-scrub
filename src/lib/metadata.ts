@@ -34,7 +34,9 @@ import {
   formatValue,
   gpsToDecimal,
   groupFor,
+  keptPredicate,
   labelFor,
+  metadataFields,
   segmentFieldId,
   validateEdit,
   type IfdName,
@@ -523,12 +525,12 @@ export function buildExport(
 
   if (format === "png" || format === "webp") {
     const out = format === "png" ? stripPngMetadata(bytes) : stripWebpMetadata(bytes);
-    const keptIds = loaded.fields
-      .filter((field) => field.group === "File")
-      .map((field) => field.id);
-    const removedIds = loaded.fields
-      .filter((field) => field.group !== "File")
-      .map((field) => field.id);
+    // Same predicate and same metadata-only field set as the diff
+    // line: File facts are not counted on either side.
+    const isKept = keptPredicate(loaded.fields, keep, "strip-only");
+    const meta = metadataFields(loaded.fields);
+    const keptIds = meta.filter(isKept).map((field) => field.id);
+    const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
     return { bytes: out, removedIds, keptIds, editedKeys: [], exifRewritten: false };
   }
 
@@ -541,16 +543,15 @@ export function buildExport(
   const dropKinds = new Set<SegmentKind>();
   let exifChanged = activeEdits.length > 0;
 
-  for (const field of loaded.fields) {
-    const kept = keep.has(field.id);
-    if (field.removal.kind === "display") {
-      // Mirrors parent segment.
-      if (field.parentId && keep.has(field.parentId)) keptIds.push(field.id);
-      else removedIds.push(field.id);
-      continue;
-    }
+  // One shared predicate with the diff line, group pills, mobile
+  // bar, and JSON report, over metadata fields only, so the
+  // verification counts always add up against the promised counts.
+  const isKept = keptPredicate(loaded.fields, keep, "full");
+  for (const field of metadataFields(loaded.fields)) {
+    const kept = isKept(field);
     if (kept) keptIds.push(field.id);
     else removedIds.push(field.id);
+    if (field.removal.kind === "display") continue;
     if (field.removal.kind === "segment" && !kept) {
       dropKinds.add(field.removal.segment);
     }

@@ -23,6 +23,17 @@ page, plus a full text-width parity sweep.
   container width on both tabs. A guard test fails if a ch cap
   returns; px caps remain only for the 1180px container and the
   420px/480px edit-field components, allowlisted with reasons.
+- Export counts share one kept/removed predicate (rows, group
+  pills, diff line, mobile bar, JSON report, verification panel),
+  over metadata fields only. The diff line previously counted
+  display rows by their own keep-set entry while the export
+  builder mirrored their parent segment, and PNG verification
+  counted File facts the diff line excludes, so promised and
+  verified counts could disagree. Guard tests assert diff equals
+  verification on the sample across presets and strip formats.
+- Link targets: brand link and history source-list links are
+  44px; inline links get padding past the 24px WCAG AA floor
+  without moving text. Pinned header/footer heights unchanged.
 
 ## v0.5.0 - 2026-12-29
 

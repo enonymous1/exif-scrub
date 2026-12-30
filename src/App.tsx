@@ -13,6 +13,7 @@ import {
   groupRemovalSummary,
   editableDefForKey,
   keepSetForPreset,
+  keptPredicate,
   metadataFields,
   riskCounts,
   validateEdit,
@@ -285,6 +286,14 @@ export default function App() {
   const fields = loaded?.metadata.fields ?? [];
   const support = loaded ? supportFor(loaded.format) : null;
 
+  /* The one kept/removed predicate every count shares: rows, group
+     pills, diff line, mobile bar, JSON report, and (inside
+     buildExport) the verification panel, so they always add up. */
+  const isKept = useMemo(
+    () => keptPredicate(fields, keep, support ?? "full"),
+    [fields, keep, support],
+  );
+
   const counts = useMemo(
     () => (support ? riskCounts(fields, support) : { high: 0, medium: 0, low: 0 }),
     [fields, support],
@@ -411,14 +420,7 @@ export default function App() {
         name: field.name,
         value: field.value,
         risk: field.risk,
-        action:
-          support === "strip-only"
-            ? field.group === "File"
-              ? "kept"
-              : "removed"
-            : keep.has(field.id)
-              ? "kept"
-              : "removed",
+        action: isKept(field) ? "kept" : "removed",
         ...(edits[field.id]?.trim()
           ? { editedValue: edits[field.id]?.trim() }
           : {}),
@@ -450,13 +452,6 @@ export default function App() {
     (def) => !fields.some((field) => field.id === def.key),
   );
 
-  /* Same kept predicate the field rows render with, so group
-     summaries and the sticky bar always add up against the list. */
-  const isKept = useCallback(
-    (field: MetaField) =>
-      support === "strip-only" ? field.group === "File" : keep.has(field.id),
-    [support, keep],
-  );
   const removedCount = metadataFields(fields).filter(
     (field) => !isKept(field),
   ).length;

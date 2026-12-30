@@ -398,6 +398,40 @@ export function keepSetForPreset(
   return keep;
 }
 
+export type KeptPredicate = (field: MetaField) => boolean;
+
+/**
+ * The one kept/removed predicate every count shares: field rows,
+ * group pills, the export diff line, the mobile bar, the JSON
+ * report, and the export builder (whose removed/kept ids feed the
+ * verification panel and status line). Before this existed, the
+ * diff line counted display rows by their own keep-set entry while
+ * the export builder mirrored their parent segment, and strip-only
+ * verification counted File facts the diff line excludes, so the
+ * numbers could disagree by a field with no explanation.
+ *
+ * Rules: File rows are image facts, never removed and excluded
+ * from metadata counts. Strip-only formats remove every metadata
+ * field. Display rows mirror their parent segment. Everything
+ * else follows the keep set.
+ */
+export function keptPredicate(
+  fields: MetaField[],
+  keep: ReadonlySet<string>,
+  support: "full" | "strip-only" | "read-only" = "full",
+): KeptPredicate {
+  const byId = new Map(fields.map((field) => [field.id, field]));
+  return (field) => {
+    if (field.group === "File") return true;
+    if (support === "strip-only") return false;
+    if (field.removal.kind === "display") {
+      const parent = field.parentId ? byId.get(field.parentId) : undefined;
+      return parent ? keep.has(parent.id) : false;
+    }
+    return keep.has(field.id);
+  };
+}
+
 /**
  * Count helpers for honest UI copy. "File" rows are basic image facts
  * (dimensions, bit depth) that no export removes, so they are not

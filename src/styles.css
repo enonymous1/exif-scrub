@@ -117,6 +117,7 @@ body {
 }
 
 .skip-link {
+  margin-block: 0;
   position: absolute;
   left: 1rem;
   top: -4rem;
@@ -169,9 +170,13 @@ body {
   min-width: 0;
 }
 .brand-link {
+  margin-block: 0;
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  /* 44px target; the header row is already 44px (nav/theme), so
+     the pinned header height does not change. */
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
   border-radius: 8px;
@@ -740,6 +745,13 @@ code {
 }
 a {
   color: var(--accent);
+  /* Inline links get a hit area past the 24px WCAG AA floor
+     without moving the text: vertical padding expands the box,
+     negative margin cancels it in layout. Component links (nav,
+     brand, footer, buttons, source refs) set their own padding
+     and min-height and override this. */
+  padding-block: 0.22rem;
+  margin-block: -0.22rem;
 }
 .footer {
   border-top: 1px solid var(--border);
@@ -754,6 +766,7 @@ a {
 }
 /* Source link keeps a 44px touch target inside the slim footer. */
 .footer a {
+  margin-block: 0;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -789,6 +802,7 @@ a {
   margin-left: auto;
 }
 .nav-link {
+  margin-block: 0;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1029,6 +1043,7 @@ a {
   color: var(--fg);
 }
 .history-cta {
+  margin-block: 0;
   display: inline-flex;
   align-items: center;
   text-decoration: none;
@@ -1044,6 +1059,13 @@ a {
   border-radius: 6px;
 }
 .source-list a {
+  /* List entries are standalone targets, not inline-in-sentence:
+     full 44px height, text vertically centered when it wraps. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: 0;
+  padding-block: 0.3rem;
   overflow-wrap: anywhere;
 }
 
@@ -1077,6 +1099,7 @@ a {
   min-width: 24px;
   justify-content: center;
   padding: 0.15rem 0.3rem;
+  margin-block: 0;
 }
 .scroll-hint {
   display: none;

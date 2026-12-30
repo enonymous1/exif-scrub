@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bytesEqual } from "../src/lib/bytes";
-import { keepSetForPreset } from "../src/lib/fields";
+import {
+  exportDiffSummary,
+  keepSetForPreset,
+  keptPredicate,
+  metadataFields,
+} from "../src/lib/fields";
 import { exifPayloadOf, jpegScanBytes, parseJpeg } from "../src/lib/jpeg";
 import {
   buildExport,
@@ -128,6 +133,99 @@ describe("editing whitelisted fields", () => {
     expect(() =>
       buildExport(original, "jpeg", loaded, keep, { "exif:GPS:2": "999" }),
     ).toThrow(/Latitude/);
+  });
+});
+
+/* The diff line, mobile bar, JSON report, and verification panel
+   must never disagree: one shared keptPredicate, metadata fields
+   only, on both sides of the export. Caught by the 2026-12-29
+   pre-push audit (33/21 promised vs 32/22 verified in one state,
+   and PNG verification counting File facts the diff excludes). */
+describe("export count parity (diff line equals verification)", () => {
+  it("sample JPEG: every preset, diff equals verified, total constant", async () => {
+    const original = fixture("sample.jpg");
+    const loaded = await readMetadata(original, "jpeg");
+    const total = metadataFields(loaded.fields).length;
+    for (const preset of ["share-safe", "strip-all", "edit-only"] as const) {
+      const keep = keepSetForPreset(loaded.fields, preset);
+      const diff = exportDiffSummary(
+        loaded.fields,
+        keptPredicate(loaded.fields, keep, "full"),
+      );
+      const result = buildExport(original, "jpeg", loaded, keep, {});
+      const verification = await verifyExport(
+        original,
+        result.bytes,
+        "jpeg",
+        loaded,
+        result,
+      );
+      expect(diff.removed, preset).toBe(result.removedIds.length);
+      expect(diff.kept, preset).toBe(result.keptIds.length);
+      expect(diff.removed, preset).toBe(verification.removedVerified.length);
+      expect(diff.kept, preset).toBe(verification.keptPresent.length);
+      expect(diff.removed + diff.kept, preset).toBe(total);
+      expect(verification.removedStillPresent, preset).toEqual([]);
+      expect(verification.keptMissing, preset).toEqual([]);
+    }
+  });
+
+  it("display children mirror the parent even if the keep set desyncs", async () => {
+    const original = fixture("sample.jpg");
+    const loaded = await readMetadata(original, "jpeg");
+    const keep = keepSetForPreset(loaded.fields, "share-safe");
+    // Keep the XMP segment parent but drop its display children
+    // from the keep set: the old diff line counted the children
+    // removed while the export builder counted them kept.
+    keep.add("segment:xmp");
+    for (const field of loaded.fields) {
+      if (field.parentId === "segment:xmp") keep.delete(field.id);
+    }
+    const diff = exportDiffSummary(
+      loaded.fields,
+      keptPredicate(loaded.fields, keep, "full"),
+    );
+    const result = buildExport(original, "jpeg", loaded, keep, {});
+    const verification = await verifyExport(
+      original,
+      result.bytes,
+      "jpeg",
+      loaded,
+      result,
+    );
+    expect(diff.removed).toBe(verification.removedVerified.length);
+    expect(diff.kept).toBe(verification.keptPresent.length);
+    expect(diff.removed + diff.kept).toBe(
+      metadataFields(loaded.fields).length,
+    );
+  });
+
+  it("PNG and WebP strip: File facts counted on neither side", async () => {
+    for (const [file, format] of [
+      ["sample.png", "png"],
+      ["sample.webp", "webp"],
+    ] as const) {
+      const original = fixture(file);
+      const loaded = await readMetadata(original, format);
+      const diff = exportDiffSummary(
+        loaded.fields,
+        keptPredicate(loaded.fields, new Set(), "strip-only"),
+      );
+      const result = buildExport(original, format, loaded, new Set(), {});
+      const verification = await verifyExport(
+        original,
+        result.bytes,
+        format,
+        loaded,
+        result,
+      );
+      expect(diff.removed, format).toBe(verification.removedVerified.length);
+      expect(diff.kept, format).toBe(verification.keptPresent.length);
+      expect(diff.kept, format).toBe(0);
+      expect(diff.removed + diff.kept, format).toBe(
+        metadataFields(loaded.fields).length,
+      );
+    }
   });
 });
 

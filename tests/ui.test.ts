@@ -323,3 +323,36 @@ describe("group risk-reason dedupe (v0.3.4)", () => {
     expect(plan.fieldReasonIds.size).toBe(0);
   });
 });
+
+describe("link target sizes (2026-12-29 audit)", () => {
+  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const rule = (selector: string) => {
+    const match = css.match(
+      new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{([^}]*)\\}"),
+    );
+    return match?.[1] ?? "";
+  };
+
+  it("brand and source-list links are 44px targets", () => {
+    expect(rule(".brand-link")).toContain("min-height: 44px");
+    expect(rule(".source-list a")).toContain("min-height: 44px");
+  });
+
+  it("inline links get padding past the 24px floor, layout-cancelled", () => {
+    expect(rule("a")).toContain("padding-block: 0.22rem");
+    expect(rule("a")).toContain("margin-block: -0.22rem");
+  });
+
+  it("component links reset the inline margin so chrome heights hold", () => {
+    for (const selector of [
+      ".brand-link",
+      ".nav-link",
+      ".footer a",
+      ".skip-link",
+      ".history-cta",
+      ".source-list a",
+    ]) {
+      expect(rule(selector), selector).toContain("margin-block: 0");
+    }
+  });
+});
