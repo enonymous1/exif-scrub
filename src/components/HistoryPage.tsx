@@ -943,12 +943,15 @@ function LayersStrata() {
       <div className="strata-file">
         <p className="strata-file-label">One photo file, several layers at once</p>
         {/* The dashed rail runs down the left of the EXIF to XMP
-            bands with a tick into each GPS band, so the duplication
-            note directly under XMP reads as tied to those two rows,
-            not as a caption under the whole stack. */}
+            bands with a tick into each GPS band, then continues
+            to an elbow tick at the duplication note directly under
+            XMP, so the note reads as tied to those two rows, not
+            as a caption under the whole stack. */}
         <div className="strata-stack">
           <div className="strata-rail-group">
-            <span className="strata-rail" aria-hidden="true" />
+            <span className="strata-rail" aria-hidden="true">
+              <span className="strata-rail-tick" />
+            </span>
             <ul className="strata-bands">
               {fileBands.slice(0, 3).map((band) => (
                 <StrataBandRow key={band.name} band={band} />

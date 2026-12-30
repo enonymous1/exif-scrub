@@ -1276,15 +1276,21 @@ a {
 .strata-rail-group {
   position: relative;
 }
+/* The rail runs from the EXIF tick past the XMP tick down to
+   the duplication note's first line, where its bottom tick is
+   the elbow into the note: one continuous bracket, no floating
+   stub. Bottom offset crosses the stack gap (0.45rem) plus half
+   the note's line-height (1.55 / 2 = 0.775em). */
 .strata-rail {
   position: absolute;
   left: -0.85rem;
   top: 1.3rem;
-  bottom: 1.3rem;
+  bottom: calc(-0.45rem - 0.775em);
   border-left: 3px dashed var(--muted);
 }
 .strata-rail::before,
-.strata-rail::after {
+.strata-rail::after,
+.strata-rail-tick {
   content: "";
   position: absolute;
   left: 0;
@@ -1297,18 +1303,14 @@ a {
 .strata-rail::after {
   bottom: -3px;
 }
+/* XMP tick: 1.3rem above the rail group's bottom edge, which
+   sits the gap plus half a note line above the rail's end. */
+.strata-rail-tick {
+  bottom: calc(1.3rem + 0.45rem + 0.775em - 3px);
+}
 .strata-duplication {
-  position: relative;
   margin: 0;
   font-weight: 600;
-}
-.strata-duplication::before {
-  content: "";
-  position: absolute;
-  left: -0.85rem;
-  top: 0.65em;
-  width: 0.65rem;
-  border-top: 3px dashed var(--muted);
 }
 /* ICC is the fourth file band but first in its list after the
    duplication note, so it keeps the even-row surface. */

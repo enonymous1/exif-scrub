@@ -240,6 +240,11 @@ describe("strata stack (v0.5.8)", () => {
     // The GPS duplication rail is dashed slate structure.
     expect(strataCss).toContain(".strata-rail");
     expect(strataCss).toContain("border-left: 3px dashed var(--muted)");
+    // The rail itself reaches the duplication note (bottom tick
+    // is the elbow); the note carries no stub of its own, which
+    // read as stray dashes disconnected from the rail.
+    expect(strataCss).toContain(".strata-rail-tick");
+    expect(strataCss).not.toContain(".strata-duplication::before");
     // Full-width text: no width cap on the figure or its caption.
     expect(strataCss).not.toMatch(/max-width/);
   });

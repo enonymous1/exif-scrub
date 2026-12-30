@@ -18,6 +18,9 @@
   Entries with no tool tie invent no feature claim.
 - Screenshot set grows to 24 with good-uses desktop/mobile
   pairs, dark and light, README rows paired like with like.
+- Strata GPS rail now runs continuously from the EXIF tick
+  past the XMP tick to an elbow at the "GPS written here and
+  here" note; the note's disconnected stub dashes are gone.
 
 ## v0.5.9 - 2026-12-30
 
