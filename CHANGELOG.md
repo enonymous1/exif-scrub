@@ -2,6 +2,14 @@
 
 ## v0.5.4 - 2026-12-30
 
+- Bar and diagram colors fixed after review: fills now use
+  saturated tone tokens shared with the legend (kept green,
+  rebuilt amber, dropped red, structural slate) in both themes,
+  instead of the pale/near-black risk text tints, and removed
+  bytes hatch in their tone color instead of gray. Slice color
+  follows the selected preset, so Edit only shows XMP kept green
+  rather than dropped red.
+
 - Anatomy definitions expanded in place: SOI/EOI, JFIF, EXIF,
   XMP, IPTC, ICC, and SOS are spelled out where they first appear,
   0th vs 1st IFD naming is explained, and the intro says why APP1
@@ -14,8 +22,8 @@
   thin metadata slices. The SOS scan is 80% of the file; EXIF is
   15% and rebuilds to 274 B under Share-safe (result 22,262 B),
   Strip everything leaves 21,988 B, Edit only keeps all 26,711 B.
-  Dropped bytes stay as hatched gray so toggling never resizes
-  the bar. The sample has no IPTC or ICC segment and the bar
+  Removed bytes stay in place hatched in their tone color so
+  toggling never resizes the bar. The sample has no IPTC or ICC segment and the bar
   says so instead of inventing slices. Sizes are guard-tested
   against the sample fixture and real preset exports.
 

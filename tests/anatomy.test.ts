@@ -132,9 +132,72 @@ describe("anatomy switcher markup guards", () => {
     expect(css).not.toMatch(/max-width:\s*[0-9]+ch/);
   });
 
-  it("kept blocks have their own tone distinct from structural", () => {
-    expect(css).toContain(".anatomy-box.tone-keep rect");
-    expect(css).toContain(".anatomy-swatch.tone-keep");
+  it("bar, legend, swatches, and diagram share saturated tone tokens", () => {
+    // Regression guard (v0.5.4 color fix): bar fills used the
+    // risk text tints, so kept green read near-black in dark
+    // theme and dropped slices showed only gray hatching. Every
+    // anatomy surface now draws from --tone, set per state.
+    for (const tone of ["keep", "rebuild", "drop", "structural"]) {
+      expect(css).toContain(`--tone-${tone}:`);
+      expect(css).toContain(`--tone: var(--tone-${tone});`);
+    }
+    expect(css).toContain(".sample-slice-kept {\n  background: var(--tone);");
+    expect(css).toContain("background: var(--tone, var(--surface-muted));");
+    expect(css).toContain("stroke: var(--tone, var(--tone-structural));");
+    // Removed bytes hatch in the tone color, never gray.
+    expect(css).toContain(
+      "color-mix(in srgb, var(--tone) 80%, var(--surface))",
+    );
+    const barCss = css.slice(css.indexOf(".sample-bar {"));
+    expect(barCss).not.toContain("var(--risk-");
+    expect(css).not.toContain("hatched gray");
+  });
+
+  it("tone fills stay visibly colored against the surface in both themes", () => {
+    const token = (block: string, name: string) => {
+      const match = block.match(new RegExp(`${name}:[ ]*(#[0-9a-f]{6})`));
+      if (!match) throw new Error(`missing ${name}`);
+      return match[1] as string;
+    };
+    const luminance = (hex: string) => {
+      const channel = (i: number) => {
+        const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+    };
+    const contrast = (a: string, b: string) => {
+      const sorted = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      const hi = sorted[0] as number;
+      const lo = sorted[1] as number;
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const saturation = (hex: string) => {
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return (Math.max(...rgb) - Math.min(...rgb)) / Math.max(...rgb);
+    };
+    const light = css.slice(0, css.indexOf('[data-theme="dark"]'));
+    const dark = css.slice(css.indexOf('[data-theme="dark"]'));
+    for (const block of [light, dark]) {
+      const surface = token(block, "--surface");
+      const fills = ["keep", "rebuild", "drop", "structural"].map((tone) =>
+        token(block, `--tone-${tone}`),
+      );
+      expect(new Set(fills).size).toBe(4);
+      for (const fill of fills) {
+        expect(contrast(fill, surface)).toBeGreaterThanOrEqual(2.5);
+      }
+      // Green/amber/red must be saturated hues, not gray washes.
+      for (const fill of fills.slice(0, 3)) {
+        expect(saturation(fill)).toBeGreaterThanOrEqual(0.6);
+      }
+    }
+  });
+
+  it("slice color follows preset state, not the fixed data tone", () => {
+    expect(page).toContain("function sliceTone(");
+    expect(page).toContain("tone-${sliceTone(slice, preset)}");
+    expect(page).not.toContain("tone-${slice.tone}");
   });
 });
 

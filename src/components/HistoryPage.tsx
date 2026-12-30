@@ -194,12 +194,27 @@ function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
 }
 
 /* Proportional segment bar: the fictional sample file cut into its
-   real segments, widths by byte size, in file order. Dropped bytes
-   stay in place as hatched gray so the toggle shows what vanishes
+   real segments, widths by byte size, in file order. Removed bytes
+   stay in place hatched in their tone color so the toggle shows
+   what vanishes
    without the bar resizing; the EXIF slice shows its rebuilt size
    as the solid part. A header zoom repeats everything before the
    SOS scan at a readable scale. Sizes come from lib/anatomy.ts and
    are guard-tested against the sample fixture and real exports. */
+/* Bar color follows the slice state under the selected preset,
+   matching the legend: structural slices stay slate, fully kept
+   slices are green (even XMP under Edit only), a rebuilt slice
+   is amber, and a dropped slice is red. The fixed slice.tone in
+   lib/anatomy.ts names the Share-safe outcome for the data
+   guards; it is not the display color. */
+function sliceTone(slice: SampleSlice, preset: AnatomyPreset): string {
+  if (slice.tone === "structural") return "structural";
+  const kept = slice.keptBytes[preset];
+  if (kept === 0) return "drop";
+  if (kept < slice.bytes) return "rebuild";
+  return "keep";
+}
+
 function sliceState(slice: SampleSlice, preset: AnatomyPreset): string {
   const kept = slice.keptBytes[preset];
   if (kept === 0) return "dropped";
@@ -218,7 +233,7 @@ function SampleBar({ preset }: { preset: AnatomyPreset }) {
     return (
       <div
         key={slice.label}
-        className={`sample-slice tone-${slice.tone}`}
+        className={`sample-slice tone-${sliceTone(slice, preset)}`}
         style={{ flexGrow: slice.bytes }}
         title={`${slice.label}: ${slice.bytes.toLocaleString()} B, ${sliceState(slice, preset)}`}
       >
@@ -259,7 +274,7 @@ function SampleBar({ preset }: { preset: AnatomyPreset }) {
           return (
             <li key={slice.label}>
               <span
-                className={`anatomy-swatch tone-${slice.tone}`}
+                className={`anatomy-swatch tone-${sliceTone(slice, preset)}`}
                 aria-hidden="true"
               />
               <span>

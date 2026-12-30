@@ -24,6 +24,14 @@
   --risk-medium-fg: #92400e;
   --risk-low-bg: #dcfce7;
   --risk-low-fg: #166534;
+  /* Anatomy tone fills: saturated solids for the legend, segment
+     bar, and diagram strokes. The risk tints above are text
+     backgrounds and read near-black/pale as bar fills (v0.5.4
+     color fix), so tones get their own tokens. */
+  --tone-keep: #16a34a;
+  --tone-rebuild: #d97706;
+  --tone-drop: #dc2626;
+  --tone-structural: #94a3b8;
   --warning-bg: #fffbeb;
   --warning-border: #f59e0b;
   --warning-fg: #78350f;
@@ -52,6 +60,10 @@
   --risk-medium-fg: #fcd34d;
   --risk-low-bg: #052e16;
   --risk-low-fg: #86efac;
+  --tone-keep: #22c55e;
+  --tone-rebuild: #f59e0b;
+  --tone-drop: #ef4444;
+  --tone-structural: #64748b;
   --warning-bg: #2a1e05;
   --warning-border: #b45309;
   --warning-fg: #fde68a;
@@ -852,33 +864,35 @@ a {
   align-items: center;
   gap: 0.45rem;
 }
+/* One tone token per state, shared by legend swatches, bar
+   slices, slice-list swatches, and diagram boxes so every
+   surface shows the same green/amber/red/slate. */
+.tone-keep,
+.tone-pixels {
+  --tone: var(--tone-keep);
+}
+.tone-rebuild,
+.tone-mixed {
+  --tone: var(--tone-rebuild);
+}
+.tone-drop {
+  --tone: var(--tone-drop);
+}
+.tone-structural {
+  --tone: var(--tone-structural);
+}
 .anatomy-swatch {
   width: 16px;
   height: 16px;
   border-radius: 4px;
-  border: 1.5px solid var(--border);
-  background: var(--surface-muted);
+  border: 1.5px solid var(--tone, var(--border));
+  background: var(--tone, var(--surface-muted));
   flex: none;
 }
-.anatomy-swatch.tone-keep {
-  background: var(--risk-low-bg);
-  border-color: var(--risk-low-fg);
-}
-.anatomy-swatch.tone-rebuild {
-  background: var(--risk-medium-bg);
-  border-color: var(--risk-medium-fg);
-}
-.anatomy-swatch.tone-drop {
-  background: var(--risk-high-bg);
-  border-color: var(--risk-high-fg);
-}
-.anatomy-swatch.tone-pixels {
-  background: var(--risk-low-bg);
-  border-color: var(--risk-low-fg);
-}
 /* Proportional sample segment bar (v0.5.4): slice widths are byte
-   proportions via flex-grow; dropped bytes stay as hatched gray so
-   toggling presets never resizes the bar. */
+   proportions via flex-grow; removed bytes stay in place hatched
+   in their tone color so toggling presets never resizes the bar
+   and dropped red never washes to gray. */
 .sample-bar {
   margin: 1rem 0 0;
 }
@@ -903,8 +917,8 @@ a {
   min-width: 2px;
   background: repeating-linear-gradient(
     45deg,
-    var(--surface-muted) 0 6px,
-    var(--border) 6px 7px
+    color-mix(in srgb, var(--tone) 80%, var(--surface)) 0 6px,
+    color-mix(in srgb, var(--tone) 45%, var(--surface)) 6px 12px
   );
 }
 .sample-slice + .sample-slice {
@@ -919,18 +933,8 @@ a {
     transition: none;
   }
 }
-.sample-slice.tone-keep .sample-slice-kept,
-.sample-slice.tone-pixels .sample-slice-kept {
-  background: var(--risk-low-bg);
-}
-.sample-slice.tone-rebuild .sample-slice-kept {
-  background: var(--risk-medium-bg);
-}
-.sample-slice.tone-drop .sample-slice-kept {
-  background: var(--risk-high-bg);
-}
-.sample-slice.tone-structural .sample-slice-kept {
-  background: var(--surface-muted);
+.sample-slice-kept {
+  background: var(--tone);
 }
 .sample-bar-zoom-label {
   color: var(--muted);
@@ -1038,8 +1042,15 @@ a {
   display: block;
 }
 .anatomy-box rect {
-  fill: var(--surface-muted);
-  stroke: var(--border);
+  /* Tint of the tone fill, strong enough to read as its color,
+     light/dark enough that label and sub text keep contrast
+     (muted sub measured 4.8:1 or better in both themes). */
+  fill: color-mix(
+    in srgb,
+    var(--tone, var(--tone-structural)) 28%,
+    var(--surface)
+  );
+  stroke: var(--tone, var(--tone-structural));
   stroke-width: 1.5;
   transition: fill 0.25s ease, stroke 0.25s ease;
 }
@@ -1047,23 +1058,6 @@ a {
   .anatomy-box rect {
     transition: none;
   }
-}
-.anatomy-box.tone-keep rect {
-  fill: var(--risk-low-bg);
-  stroke: var(--risk-low-fg);
-}
-.anatomy-box.tone-drop rect {
-  fill: var(--risk-high-bg);
-  stroke: var(--risk-high-fg);
-}
-.anatomy-box.tone-rebuild rect,
-.anatomy-box.tone-mixed rect {
-  fill: var(--risk-medium-bg);
-  stroke: var(--risk-medium-fg);
-}
-.anatomy-box.tone-pixels rect {
-  fill: var(--risk-low-bg);
-  stroke: var(--risk-low-fg);
 }
 .anatomy-label {
   fill: var(--fg);
