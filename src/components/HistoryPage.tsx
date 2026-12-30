@@ -24,10 +24,12 @@ import {
   CONCERNS,
   GOOD_USES,
   SOURCES,
-  TIMELINE,
+  TIMELINE_CATEGORIES,
+  timelineByEra,
   WARTS,
   sourceById,
   type NoteItem,
+  type TimelineCategory,
 } from "../lib/history";
 
 /* Background & history view. All content is static data from
@@ -395,6 +397,111 @@ function AnatomySection({
   );
 }
 
+/* Category glyphs: hand-drawn inline SVG, no icon library.
+   Shape differs per category so color is never the only signal;
+   the entry heading also names the category for screen readers. */
+function CategoryGlyph({ category }: { category: TimelineCategory }) {
+  const common = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    focusable: false,
+  };
+  if (category === "exif") {
+    // Document: a published specification.
+    return (
+      <svg {...common}>
+        <path d="M7 3h7l4 4v14H7z" />
+        <path d="M14 3v4h4" />
+        <path d="M10 12h5M10 16h5" />
+      </svg>
+    );
+  }
+  if (category === "layer") {
+    // Stacked layers: another metadata system beside Exif.
+    return (
+      <svg {...common}>
+        <path d="M12 3l9 5-9 5-9-5z" />
+        <path d="M3 13l9 5 9-5" />
+      </svg>
+    );
+  }
+  // Phone: practice changed around the standard.
+  return (
+    <svg {...common}>
+      <rect x="7" y="2.5" width="10" height="19" rx="2" />
+      <path d="M11 18.5h2" />
+    </svg>
+  );
+}
+
+function TimelineSection() {
+  return (
+    <section className="card history-section" aria-labelledby="history-timeline">
+      <h2 id="history-timeline" tabIndex={-1}>Timeline</h2>
+      <ul className="timeline-legend" aria-label="Timeline entry categories">
+        {TIMELINE_CATEGORIES.map((category) => (
+          <li key={category.id}>
+            <span className={`timeline-node timeline-node-${category.id}`}>
+              <CategoryGlyph category={category.id} />
+            </span>
+            {category.label}
+          </li>
+        ))}
+      </ul>
+      <div className="timeline">
+        {timelineByEra().map(({ era, entries }) => (
+          <div key={era.id} className="timeline-era">
+            <h3 className="timeline-era-label">{era.label}</h3>
+            <ol className="timeline-entries">
+              {entries.map((entry) => (
+                <li
+                  key={`${entry.year}-${entry.title}`}
+                  className="timeline-entry"
+                >
+                  <span
+                    className={`timeline-node timeline-node-${entry.category}`}
+                    aria-hidden="true"
+                  >
+                    <CategoryGlyph category={entry.category} />
+                  </span>
+                  <p className="timeline-date">{entry.dateLabel}</p>
+                  <div>
+                    <h4>
+                      <span className="visually-hidden">
+                        {TIMELINE_CATEGORIES.find(
+                          (category) => category.id === entry.category,
+                        )?.label}
+                        :{" "}
+                      </span>
+                      {entry.title}
+                    </h4>
+                    <p>
+                      {entry.body} <SourceRefs ids={entry.sourceIds} />
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+        <span className="timeline-end" aria-hidden="true" />
+      </div>
+      <p className="history-note">
+        The pattern to notice: capability arrived first, consequences
+        later. GPS (1997) preceded phone-location privacy thinking by a
+        decade; timezones took until 2016; non-ASCII text until 2023.
+        The format was never designed for publication. It was designed
+        for a camera and its owner&apos;s computer, and the web inherited it.
+      </p>
+    </section>
+  );
+}
+
 /* Contents list: buttons, not anchors. The hash is the router, so
    an in-page href would rewrite it and risk bouncing views (the
    v0.2.1 lesson); buttons scroll the section heading into view
@@ -460,29 +567,7 @@ export function HistoryPage({
         <HistoryContents />
       </header>
 
-      <section className="card history-section" aria-labelledby="history-timeline">
-        <h2 id="history-timeline" tabIndex={-1}>Timeline</h2>
-        <ol className="timeline">
-          {TIMELINE.map((entry) => (
-            <li key={`${entry.year}-${entry.title}`} className="timeline-entry">
-              <p className="timeline-date">{entry.dateLabel}</p>
-              <div>
-                <h3>{entry.title}</h3>
-                <p>
-                  {entry.body} <SourceRefs ids={entry.sourceIds} />
-                </p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p className="history-note">
-          The pattern to notice: capability arrived first, consequences
-          later. GPS (1997) preceded phone-location privacy thinking by a
-          decade; timezones took until 2016; non-ASCII text until 2023.
-          The format was never designed for publication. It was designed
-          for a camera and its owner's computer, and the web inherited it.
-        </p>
-      </section>
+      <TimelineSection />
 
       <AnatomySection toolPreset={toolPreset} active={active} />
 

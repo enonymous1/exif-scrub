@@ -59,9 +59,18 @@ export function sourceById(id: string): Source {
   return source;
 }
 
+export type TimelineCategory = "exif" | "layer" | "practice";
+
+export const TIMELINE_CATEGORIES: { id: TimelineCategory; label: string }[] = [
+  { id: "exif", label: "Exif release" },
+  { id: "layer", label: "Other metadata layer" },
+  { id: "practice", label: "Era and practice" },
+];
+
 export interface TimelineEntry {
   /** Sortable year (era entries use their start year). */
   year: number;
+  category: TimelineCategory;
   dateLabel: string;
   title: string;
   body: string;
@@ -71,6 +80,7 @@ export interface TimelineEntry {
 export const TIMELINE: TimelineEntry[] = [
   {
     year: 1995,
+    category: "exif",
     dateLabel: "October 1995",
     title: "Exif 1.0: a camera convenience",
     body: "JEIDA (the Japan Electronic Industries Development Association, later part of JEITA) publishes the first Exchangeable Image File Format. It borrows TIFF's tag-directory structure and defines basic tags (make, model, orientation, capture time) so early digital cameras and the software reading their cards could agree on what a photo was. No GPS, no privacy model: the imagined reader was your own computer.",
@@ -78,6 +88,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 1997,
+    category: "exif",
     dateLabel: "November 1997",
     title: "Exif 2.0: GPS and thumbnails arrive",
     body: "Version 2.0 adds the GPS Info IFD (a whole sub-directory for latitude, longitude, altitude, and fix time), sRGB color space, and compressed embedded thumbnails. GPS in 1997 meant a professional camera paired with an external receiver. Location was a specialist feature, designed decades before every phone would fill it in by default. Note: some secondary sources credit the GPS IFD to 2.1 (June 1998), which documented the structure further; CIPA's own version overview places its introduction in 2.0.",
@@ -85,6 +96,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2001,
+    category: "layer",
     dateLabel: "2001",
     title: "Adobe XMP: metadata as XML",
     body: "Adobe introduces the Extensible Metadata Platform: metadata as an RDF/XML packet that can carry almost any schema (descriptions, rights, edit history, ratings) inside JPEG, TIFF, PNG, and more, or in a sidecar file. Where Exif is a fixed tag dictionary written by the camera, XMP is an extensible container written by software. It later becomes ISO 16684-1 (2012).",
@@ -92,6 +104,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2002,
+    category: "exif",
     dateLabel: "April 2002",
     title: "Exif 2.2: Exif Print",
     body: "JEITA's 2.2 ('Exif Print') adds print-output rendering tags so printers could reproduce a scene as the camera intended. It is a good specimen of the era's priorities: the standard optimized for getting photos off the camera and onto paper, not for what happens when a photo is published to the world.",
@@ -99,6 +112,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2004,
+    category: "layer",
     dateLabel: "2004",
     title: "IPTC Core: the editorial layer",
     body: "The IPTC Photo Metadata Standard's Core schema (first released October 2004, on the legacy of the older IPTC-IIM binary block) standardizes the fields a person adds: creator, credit line, copyright notice, caption, keywords, location shown. News agencies and stock libraries adopt it because rights and attribution need to travel with the file. Modern IPTC is implemented as XMP properties, so the same information can exist in two blocks at once.",
@@ -106,6 +120,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2007,
+    category: "practice",
     dateLabel: "2007 onward",
     title: "The smartphone era: GPS by default",
     body: "Phones put a GPS receiver, a camera, and an internet connection in one device, and camera apps begin writing precise coordinates into every photo unless location permission is turned off. A tag designed for surveying gear becomes a home address attached to family snapshots. Nothing in the format changed; everything about who writes it, and who can read it, did.",
@@ -113,6 +128,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2010,
+    category: "exif",
     dateLabel: "26 April 2010",
     title: "Exif 2.3: lens and ISO detail",
     body: "CIPA and JEITA jointly publish 2.3 (CIPA DC-008-2010), merging Exif Print into the main specification and adding revised ISO speed tags and lens information, including lens serial numbers. The standard keeps getting better at identifying exactly which hardware took a photo.",
@@ -120,6 +136,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2010,
+    category: "practice",
     dateLabel: "2010s",
     title: "Platforms start stripping: unevenly",
     body: "As geotagging risks become public knowledge, major social and messaging platforms begin removing most metadata from uploaded photos. That protects users by default, but it is inconsistent (some services keep more than others, and direct file sharing and personal blogs usually keep everything), and it also destroys the copyright and credit fields photographers rely on. 'The platform probably stripped it' is not a privacy strategy.",
@@ -127,6 +144,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2016,
+    category: "exif",
     dateLabel: "July 2016",
     title: "Exif 2.31: timezones, at last",
     body: "Version 2.31 (CIPA DC-008-2016 / JEITA CP-3451D) adds OffsetTime, OffsetTimeOriginal, and OffsetTimeDigitized. For the first two decades, a capture time had no timezone at all, so software guessed, and travel photos sorted wrong. Date note: some sources say 'revised to 2.31 in July 2013'; that conflates the 2013 corrigendum of the 2.3 document (DC-008-2012) with 2.31 itself, whose document number is DC-008-2016.",
@@ -134,6 +152,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2019,
+    category: "exif",
     dateLabel: "May 2019",
     title: "Exif 2.32: composite images",
     body: "Version 2.32 adds tags for composite and multi-frame images, acknowledging that phone 'photos' are increasingly computational merges rather than single exposures, a theme the provenance standards would soon take up.",
@@ -141,6 +160,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2021,
+    category: "layer",
     dateLabel: "2021 onward",
     title: "C2PA Content Credentials: signed provenance",
     body: "The Coalition for Content Provenance and Authenticity publishes a specification for cryptographically signed manifests: assertions about origin and edits, bound to the file's bytes, so tampering is detectable. It answers a different question from Exif: not 'what settings did the camera claim?' but 'who signed this history, and has it changed since?' A C2PA camera still writes Exif; the layers coexist.",
@@ -148,6 +168,7 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2023,
+    category: "exif",
     dateLabel: "29 May 2023",
     title: "Exif 3.0: UTF-8 text",
     body: "Version 3.0 (CIPA DC-008-2023) adds a UTF-8 data type for text fields. It took 28 years for the standard to properly support names and descriptions outside ASCII, a reminder that metadata formats age in public, one compatibility constraint at a time.",
@@ -155,12 +176,38 @@ export const TIMELINE: TimelineEntry[] = [
   },
   {
     year: 2026,
+    category: "exif",
     dateLabel: "30 January 2026",
     title: "Exif 3.1: still evolving",
     body: "The current edition, CIPA DC-008-Translation-2026, is Exif 3.1. The format that predates the consumer web is still maintained, and every phone still writes it.",
     sourceIds: ["cipa-standards"],
   },
 ];
+
+export interface TimelineEra {
+  id: string;
+  label: string;
+  fromYear: number;
+  toYear: number;
+}
+
+/* Era separators adapted from the AdminLTE timeline date pills
+   (audit 2026-12-30): four movements instead of feed days. */
+export const TIMELINE_ERAS: TimelineEra[] = [
+  { id: "1990s", label: "1990s: cameras", fromYear: 1990, toYear: 1999 },
+  { id: "2000s", label: "2000s: layers and phones", fromYear: 2000, toYear: 2009 },
+  { id: "2010s", label: "2010s: consequences", fromYear: 2010, toYear: 2019 },
+  { id: "2020s", label: "2020s: provenance", fromYear: 2020, toYear: 2029 },
+];
+
+export function timelineByEra(): { era: TimelineEra; entries: TimelineEntry[] }[] {
+  return TIMELINE_ERAS.map((era) => ({
+    era,
+    entries: TIMELINE.filter(
+      (entry) => entry.year >= era.fromYear && entry.year <= era.toYear,
+    ),
+  }));
+}
 
 export interface ComparisonRow {
   name: string;

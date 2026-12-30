@@ -9,7 +9,8 @@
  * sample photo, and writes:
  *   screenshots/desktop-{dark,light}.png      (tool, sample loaded)
  *   screenshots/mobile-{dark,light}.png       (tool, sample loaded)
- *   screenshots/history-{desktop,mobile}-{dark,light}.png
+ *   screenshots/history-{desktop,mobile}-{dark,light}.png (anatomy)
+ *   screenshots/timeline-{desktop,mobile}-{dark,light}.png
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -162,6 +163,10 @@ async function main() {
     { name: "history-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "history" },
     { name: "history-mobile-dark", device: "Pixel 7", scheme: "dark", view: "history" },
     { name: "history-mobile-light", device: "Pixel 7", scheme: "light", view: "history" },
+    { name: "timeline-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "timeline" },
+    { name: "timeline-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "timeline" },
+    { name: "timeline-mobile-dark", device: "Pixel 7", scheme: "dark", view: "timeline" },
+    { name: "timeline-mobile-light", device: "Pixel 7", scheme: "light", view: "timeline" },
   ];
 
   try {
@@ -180,10 +185,10 @@ async function main() {
           manifest.externalRequests.push(url);
         }
       });
-      await page.goto(spec.view === "history" ? `${base}#/history` : base, {
+      await page.goto(spec.view === "tool" ? base : `${base}#/history`, {
         waitUntil: "networkidle",
       });
-      if (spec.view === "history") {
+      if (spec.view !== "tool") {
         // Deep link must land on the history view directly.
         await page.waitForFunction(
           () => document.body.textContent?.includes("how photos learned to talk"),
@@ -194,10 +199,14 @@ async function main() {
         // diagram (Share-safe default) in both form factors. Mobile
         // aligns the preset row so the segment bar is in frame; the
         // definitions intro alone would fill the shot.
-        await page.evaluate((isMobile) => {
+        await page.evaluate(({ isMobile, view }) => {
           const main = document.querySelector(".main");
           const target = document.querySelector(
-            isMobile ? ".anatomy-presets" : "#history-anatomy",
+            view === "timeline"
+              ? "#history-timeline"
+              : isMobile
+                ? ".anatomy-presets"
+                : "#history-anatomy",
           );
           if (!main || !target) return;
           const top =
@@ -206,7 +215,7 @@ async function main() {
             main.scrollTop -
             16;
           main.scrollTo({ top });
-        }, spec.device === "Pixel 7");
+        }, { isMobile: spec.device === "Pixel 7", view: spec.view });
       } else {
         await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
         // Wait for the rendered workspace, not the sample note text

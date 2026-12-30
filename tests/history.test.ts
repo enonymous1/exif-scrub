@@ -8,6 +8,9 @@ import {
   GOOD_USES,
   SOURCES,
   TIMELINE,
+  TIMELINE_CATEGORIES,
+  TIMELINE_ERAS,
+  timelineByEra,
   WARTS,
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
@@ -35,6 +38,53 @@ describe("history content guards", () => {
     const years = TIMELINE.map((entry) => entry.year);
     expect(years).toEqual([...years].sort((a, b) => a - b));
     expect(TIMELINE.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("era grouping covers all 13 entries exactly once, in range", () => {
+    const grouped = timelineByEra();
+    expect(grouped.map((group) => group.era.label)).toEqual([
+      "1990s: cameras",
+      "2000s: layers and phones",
+      "2010s: consequences",
+      "2020s: provenance",
+    ]);
+    const flat = grouped.flatMap((group) => group.entries);
+    expect(flat).toHaveLength(13);
+    expect(flat).toEqual(TIMELINE);
+    for (const { era, entries } of grouped) {
+      expect(entries.length).toBeGreaterThan(0);
+      for (const entry of entries) {
+        expect(entry.year).toBeGreaterThanOrEqual(era.fromYear);
+        expect(entry.year).toBeLessThanOrEqual(era.toYear);
+      }
+    }
+    expect(TIMELINE_ERAS).toHaveLength(4);
+  });
+
+  it("every entry has a known category; all three are used", () => {
+    const known = new Set(TIMELINE_CATEGORIES.map((category) => category.id));
+    const counts = new Map<string, number>();
+    for (const entry of TIMELINE) {
+      expect(known.has(entry.category), entry.title).toBe(true);
+      counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1);
+    }
+    expect(counts.get("exif")).toBe(8);
+    expect(counts.get("layer")).toBe(3);
+    expect(counts.get("practice")).toBe(2);
+  });
+
+  it("legend, era headings, and SR category names render", () => {
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain('aria-label="Timeline entry categories"');
+    expect(page).toContain("TIMELINE_CATEGORIES.map");
+    expect(page).toContain('<h3 className="timeline-era-label">');
+    expect(page).toContain("visually-hidden");
+    const css = readText(join(ROOT, "src/styles.css"));
+    // Category hues must not reuse the anatomy tone tokens.
+    for (const token of ["--cat-exif", "--cat-layer", "--cat-practice"]) {
+      expect(css).toContain(token);
+    }
+    expect(css).not.toMatch(/\.timeline-node-(exif|layer|practice) \{[^}]*--tone-/);
   });
 
   it("every entry cites known sources; every source is https and cited", () => {

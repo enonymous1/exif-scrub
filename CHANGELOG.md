@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.5.5 - 2026-12-30
+
+- Timeline era separators and category nodes, adapted from the
+  AdminLTE timeline pattern: the 13 entries group under era pills
+  (1990s cameras, 2000s layers and phones, 2010s consequences,
+  2020s provenance), and each entry node carries a hand-drawn
+  glyph for its category (Exif release, other metadata layer, era
+  and practice) with a legend above the list. Category colors are
+  blue, violet, and pink so they cannot be read as the anatomy
+  tones (green kept, amber rebuilt, red dropped) on the same page;
+  glyph shape and a screen-reader category name carry the meaning
+  without color. No card entries, footer actions, or alternating
+  sides: those are activity-feed furniture. Timeline screenshots
+  added to the set (12 shots).
+
 ## v0.5.4 - 2026-12-30
 
 - Slice-list swatches now center on their label line. Rows reserve

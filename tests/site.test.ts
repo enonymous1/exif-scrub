@@ -63,7 +63,7 @@ describe("screenshot manifest guard", () => {
       axe: { label: string; violations: unknown[] }[];
       externalRequests: string[];
     };
-    expect(manifest.shots).toHaveLength(8);
+    expect(manifest.shots).toHaveLength(12);
     for (const shot of manifest.shots) {
       expect(existsSync(join(ROOT, shot.file))).toBe(true);
       expect(shot.userAgent.length).toBeGreaterThan(10);
@@ -76,7 +76,7 @@ describe("screenshot manifest guard", () => {
         expect(shot.device).toBe("Desktop Chrome");
       }
     }
-    expect(manifest.axe).toHaveLength(8);
+    expect(manifest.axe).toHaveLength(12);
     for (const result of manifest.axe) {
       expect(result.violations).toEqual([]);
     }
@@ -89,6 +89,10 @@ describe("screenshot manifest guard", () => {
       "screenshots/history-desktop-light.png",
       "screenshots/history-mobile-dark.png",
       "screenshots/history-mobile-light.png",
+      "screenshots/timeline-desktop-dark.png",
+      "screenshots/timeline-desktop-light.png",
+      "screenshots/timeline-mobile-dark.png",
+      "screenshots/timeline-mobile-light.png",
     ]) {
       expect(files).toContain(expected);
     }
@@ -104,12 +108,14 @@ describe("README gallery guard", () => {
         [...line.matchAll(/screenshots\/([a-z-]+)\.png/g)].map((m) => m[1]),
       );
 
-  it("embeds all 8 screenshots, paired dark/light per form factor", () => {
+  it("embeds all 12 screenshots, paired dark/light per form factor", () => {
     expect(galleryRows()).toEqual([
       ["desktop-dark", "desktop-light"],
       ["mobile-dark", "mobile-light"],
       ["history-desktop-dark", "history-desktop-light"],
       ["history-mobile-dark", "history-mobile-light"],
+      ["timeline-desktop-dark", "timeline-desktop-light"],
+      ["timeline-mobile-dark", "timeline-mobile-light"],
     ]);
   });
 
@@ -121,6 +127,8 @@ describe("README gallery guard", () => {
       "mobile-light",
       "history-mobile-dark",
       "history-mobile-light",
+      "timeline-mobile-dark",
+      "timeline-mobile-light",
     ]) {
       const img = readme.match(
         new RegExp(`<img src="screenshots/${file}\\.png"[^>]*>`),

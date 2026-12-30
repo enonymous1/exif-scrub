@@ -32,10 +32,18 @@ external font or script.
 | --- | --- |
 | <img src="screenshots/history-mobile-dark.png" alt="History mobile dark" width="260"> | <img src="screenshots/history-mobile-light.png" alt="History mobile light" width="260"> |
 
+| Timeline, desktop (dark) | Timeline, desktop (light) |
+| --- | --- |
+| ![Timeline desktop dark](screenshots/timeline-desktop-dark.png) | ![Timeline desktop light](screenshots/timeline-desktop-light.png) |
+
+| Timeline, mobile (dark) | Timeline, mobile (light) |
+| --- | --- |
+| <img src="screenshots/timeline-mobile-dark.png" alt="Timeline mobile dark" width="260"> | <img src="screenshots/timeline-mobile-light.png" alt="Timeline mobile light" width="260"> |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 8 shots). See
+history views, dark and light, 12 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history

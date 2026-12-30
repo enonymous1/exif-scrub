@@ -32,6 +32,11 @@
   --tone-rebuild: #d97706;
   --tone-drop: #dc2626;
   --tone-structural: #94a3b8;
+  /* Timeline category nodes: blue/violet/pink so they cannot be
+     read as the anatomy tones (green/amber/red/slate) above. */
+  --cat-exif: #0369a1;
+  --cat-layer: #7c3aed;
+  --cat-practice: #be185d;
   --warning-bg: #fffbeb;
   --warning-border: #f59e0b;
   --warning-fg: #78350f;
@@ -64,6 +69,9 @@
   --tone-rebuild: #f59e0b;
   --tone-drop: #ef4444;
   --tone-structural: #64748b;
+  --cat-exif: #0284c7;
+  --cat-layer: #8b5cf6;
+  --cat-practice: #ec4899;
   --warning-bg: #2a1e05;
   --warning-border: #b45309;
   --warning-fg: #fde68a;
@@ -984,11 +992,72 @@ a {
 .history-note {
   color: var(--muted);
 }
+.timeline-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0 0 1.2rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.timeline-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.timeline-node {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #ffffff;
+  border: 2px solid var(--surface);
+}
+.timeline-node svg {
+  width: 14px;
+  height: 14px;
+}
+.timeline-node-exif {
+  background: var(--cat-exif);
+}
+.timeline-node-layer {
+  background: var(--cat-layer);
+}
+.timeline-node-practice {
+  background: var(--cat-practice);
+}
+/* Era separators and category nodes adapted from the AdminLTE
+   timeline pattern (audit 2026-12-30): rail with glyph nodes,
+   era pills instead of feed date pills, no card entries. */
 .timeline {
+  position: relative;
+  margin-left: 13px;
+  border-left: 2px solid var(--border);
+  display: grid;
+  gap: 1.8rem;
+  padding-bottom: 0.4rem;
+}
+.history-section h3.timeline-era-label {
+  display: inline-block;
+  margin: 0 0 1.2rem -14px;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.95rem;
+}
+:root[data-theme="dark"] .history-section h3.timeline-era-label {
+  color: #082f49;
+}
+.timeline-entries {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 1.4rem;
-  border-left: 2px solid var(--border);
+  padding: 0;
   display: grid;
   gap: 1.4rem;
 }
@@ -997,16 +1066,26 @@ a {
   display: grid;
   grid-template-columns: 150px 1fr;
   gap: 1rem;
+  padding-left: 2.1rem;
 }
-.timeline-entry::before {
-  content: "";
+.timeline-entry .timeline-node {
   position: absolute;
-  left: calc(-1.4rem - 7px);
-  top: 0.45rem;
+  left: -14px;
+  top: 0;
+}
+.timeline-entry h4 {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+  color: var(--fg);
+}
+.timeline-end {
+  position: absolute;
+  left: -7px;
+  bottom: -0.4rem;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--border);
   border: 2px solid var(--surface);
 }
 .timeline-date {
@@ -1018,9 +1097,6 @@ a {
 .timeline-entry p {
   margin: 0;
   color: var(--muted);
-}
-.timeline-entry h3 {
-  color: var(--fg);
 }
 .source-refs {
   white-space: nowrap;
