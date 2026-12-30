@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.4 - 2026-12-30
+
+- Anatomy definitions expanded in place: SOI/EOI, JFIF, EXIF,
+  XMP, IPTC, ICC, and SOS are spelled out where they first appear,
+  0th vs 1st IFD naming is explained, and the intro says why APP1
+  appears twice (EXIF and XMP both claimed the marker). Copy only,
+  no new column or glossary layer; table geometry re-measured at
+  zero shift across presets.
+- Proportional segment bar above the anatomy diagram: the
+  fictional sample file (26,711 B) cut into its real segments in
+  file order, widths by byte size, with a header zoom for the
+  thin metadata slices. The SOS scan is 80% of the file; EXIF is
+  15% and rebuilds to 274 B under Share-safe (result 22,262 B),
+  Strip everything leaves 21,988 B, Edit only keeps all 26,711 B.
+  Dropped bytes stay as hatched gray so toggling never resizes
+  the bar. The sample has no IPTC or ICC segment and the bar
+  says so instead of inventing slices. Sizes are guard-tested
+  against the sample fixture and real preset exports.
+
 ## v0.5.3 - 2026-12-30
 
 - The anatomy table no longer resizes when toggling presets.

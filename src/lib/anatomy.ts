@@ -49,8 +49,8 @@ const same = (sub: string, tone: AnatomyTone): Record<AnatomyPreset, AnatomyStat
 });
 
 export const ANATOMY_SEGMENTS: AnatomyBlock[] = [
-  { label: "SOI", states: same("start", "structural") },
-  { label: "APP0 JFIF", states: same("kept", "keep") },
+  { label: "SOI", states: same("Start of Image", "structural") },
+  { label: "APP0 JFIF", states: same("basic header, kept", "keep") },
   {
     label: "APP1 EXIF",
     states: {
@@ -84,7 +84,7 @@ export const ANATOMY_SEGMENTS: AnatomyBlock[] = [
     },
   },
   { label: "SOS scan", states: same("pixels, byte-identical", "pixels") },
-  { label: "EOI", states: same("end", "structural") },
+  { label: "EOI", states: same("End of Image", "structural") },
 ];
 
 export const ANATOMY_IFDS: AnatomyBlock[] = [
@@ -164,7 +164,8 @@ export interface AnatomyTableRow {
 export const ANATOMY_TABLE: AnatomyTableRow[] = [
   {
     block: "APP1 EXIF: 0th/Exif IFD",
-    contains: "Make, model, orientation, exposure, timestamps, serials",
+    contains:
+      "EXIF (Exchangeable Image File Format) camera tags; 0th IFD is the main directory, Exif IFD the settings sub-directory: make, model, orientation, exposure, timestamps, serials",
     states: {
       "share-safe": "Rebuilt: settings kept, identity/time removed",
       "strip-all": "Removed with the whole EXIF segment",
@@ -173,7 +174,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP1 EXIF: GPS IFD",
-    contains: "Latitude, longitude, altitude, direction, fix time",
+    contains:
+      "GPS (Global Positioning System) sub-directory: latitude, longitude, altitude, direction, fix time",
     states: {
       "share-safe": "Removed",
       "strip-all": "Removed",
@@ -182,7 +184,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP1 EXIF: MakerNote",
-    contains: "Proprietary vendor blob, often a second serial copy",
+    contains:
+      "MakerNote: a proprietary vendor blob inside EXIF, often a second serial copy",
     states: {
       "share-safe": "Removed",
       "strip-all": "Removed",
@@ -191,7 +194,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP1 EXIF: 1st IFD",
-    contains: "Embedded thumbnail preview",
+    contains:
+      "1st IFD, the second directory: embedded thumbnail preview copy",
     states: {
       "share-safe": "Removed",
       "strip-all": "Removed",
@@ -200,7 +204,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP1 XMP",
-    contains: "Descriptions, rights, edit history, mirrored GPS",
+    contains:
+      "XMP (Extensible Metadata Platform): descriptions, rights, edit history, mirrored GPS",
     states: {
       "share-safe": "Dropped",
       "strip-all": "Dropped",
@@ -209,7 +214,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP13 IPTC",
-    contains: "Creator, credit, copyright, caption",
+    contains:
+      "IPTC (International Press Telecommunications Council) newsroom fields in APP13: creator, credit, copyright, caption",
     states: {
       "share-safe": "Dropped (keep via Custom for credit)",
       "strip-all": "Dropped, credit and copyright included",
@@ -218,7 +224,8 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "APP2 ICC",
-    contains: "Color profile",
+    contains:
+      "ICC (International Color Consortium) color profile: how pixel values map to real colors",
     states: {
       "share-safe": "Kept, so colors stay correct",
       "strip-all": "Dropped; colors may shift",
@@ -227,7 +234,7 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
   },
   {
     block: "SOS scan",
-    contains: "Compressed pixels",
+    contains: "SOS (Start of Scan): the compressed pixels themselves",
     states: {
       "share-safe": "Copied byte-identical, verified",
       "strip-all": "Copied byte-identical, verified",
@@ -235,3 +242,83 @@ export const ANATOMY_TABLE: AnatomyTableRow[] = [
     },
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/* Proportional segment bar (v0.5.4)                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The fictional sample file (tests/fixtures/sample.jpg, the same
+ * metadata the in-browser sample carries) cut into its real
+ * segments, in file order. Sizes are guard-tested against the
+ * fixture and against real preset exports of it, so the bar cannot
+ * drift from the truth: Share-safe rebuilds the 4,126 B EXIF
+ * segment down to 274 B (thumbnail and identity tags gone) and
+ * drops XMP and the comment; Strip everything removes all three;
+ * Edit only keeps the file whole. The sample carries no IPTC or
+ * ICC segment, so the bar shows none; the diagram above shows
+ * where they would sit. Segment order here is the sample's real
+ * order (XMP and comment before EXIF), not the diagram's tidy one.
+ */
+export interface SampleSlice {
+  label: string;
+  bytes: number;
+  /** Bytes remaining under each preset; 0 means dropped. */
+  keptBytes: Record<AnatomyPreset, number>;
+  tone: AnatomyTone;
+}
+
+export const SAMPLE_TOTAL_BYTES = 26711;
+
+export const SAMPLE_SLICES: SampleSlice[] = [
+  {
+    label: "SOI",
+    bytes: 2,
+    keptBytes: { "share-safe": 2, "strip-all": 2, "edit-only": 2 },
+    tone: "structural",
+  },
+  {
+    label: "APP0 JFIF",
+    bytes: 18,
+    keptBytes: { "share-safe": 18, "strip-all": 18, "edit-only": 18 },
+    tone: "keep",
+  },
+  {
+    label: "APP1 XMP",
+    bytes: 569,
+    keptBytes: { "share-safe": 0, "strip-all": 0, "edit-only": 569 },
+    tone: "drop",
+  },
+  {
+    label: "Comment",
+    bytes: 28,
+    keptBytes: { "share-safe": 0, "strip-all": 0, "edit-only": 28 },
+    tone: "drop",
+  },
+  {
+    label: "APP1 EXIF",
+    bytes: 4126,
+    keptBytes: { "share-safe": 274, "strip-all": 0, "edit-only": 4126 },
+    tone: "rebuild",
+  },
+  {
+    label: "Coding tables",
+    bytes: 589,
+    keptBytes: { "share-safe": 589, "strip-all": 589, "edit-only": 589 },
+    tone: "structural",
+  },
+  {
+    label: "SOS scan",
+    bytes: 21379,
+    keptBytes: { "share-safe": 21379, "strip-all": 21379, "edit-only": 21379 },
+    tone: "pixels",
+  },
+];
+
+/** Resulting file size under a preset, from the slice data. */
+export function sampleResultBytes(preset: AnatomyPreset): number {
+  return SAMPLE_SLICES.reduce(
+    (sum, slice) => sum + slice.keptBytes[preset],
+    0,
+  );
+}

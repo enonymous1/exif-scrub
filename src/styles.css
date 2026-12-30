@@ -872,6 +872,101 @@ a {
   background: var(--risk-high-bg);
   border-color: var(--risk-high-fg);
 }
+.anatomy-swatch.tone-pixels {
+  background: var(--risk-low-bg);
+  border-color: var(--risk-low-fg);
+}
+/* Proportional sample segment bar (v0.5.4): slice widths are byte
+   proportions via flex-grow; dropped bytes stay as hatched gray so
+   toggling presets never resizes the bar. */
+.sample-bar {
+  margin: 1rem 0 0;
+}
+.sample-bar figcaption {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin-bottom: 0.5rem;
+}
+.sample-bar-track {
+  display: flex;
+  height: 34px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+.sample-bar-track.zoom {
+  height: 26px;
+}
+.sample-slice {
+  flex-basis: 0;
+  min-width: 2px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface-muted) 0 6px,
+    var(--border) 6px 7px
+  );
+}
+.sample-slice + .sample-slice {
+  border-left: 1.5px solid var(--surface);
+}
+.sample-slice-kept {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sample-slice-kept {
+    transition: none;
+  }
+}
+.sample-slice.tone-keep .sample-slice-kept,
+.sample-slice.tone-pixels .sample-slice-kept {
+  background: var(--risk-low-bg);
+}
+.sample-slice.tone-rebuild .sample-slice-kept {
+  background: var(--risk-medium-bg);
+}
+.sample-slice.tone-drop .sample-slice-kept {
+  background: var(--risk-high-bg);
+}
+.sample-slice.tone-structural .sample-slice-kept {
+  background: var(--surface-muted);
+}
+.sample-bar-zoom-label {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0.6rem 0 0.3rem;
+}
+.sample-bar-list {
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0.35rem 1.2rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.sample-bar-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  /* Reserve two lines: the per-preset state text changes length
+     ("kept" vs "rebuilt to 274 B") and must not shift the list. */
+  min-height: calc(2lh);
+}
+.sample-bar-list .anatomy-swatch {
+  align-self: center;
+}
+.sample-bar-name {
+  color: var(--fg);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.sample-bar-result {
+  margin: 0.6rem 0 0;
+  font-weight: 600;
+}
 .history-section h2 {
   font-size: 1.35rem;
 }

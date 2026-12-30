@@ -447,7 +447,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.5.3",
+      version: "0.5.4",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1279,7 +1279,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.5.3
+          exif-scrub v0.5.4
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

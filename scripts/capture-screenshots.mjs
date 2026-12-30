@@ -191,10 +191,14 @@ async function main() {
           { timeout: 15000 },
         );
         // Frame the anatomy section: preset switcher, legend, and
-        // diagram (Share-safe default) in both form factors.
-        await page.evaluate(() => {
+        // diagram (Share-safe default) in both form factors. Mobile
+        // aligns the preset row so the segment bar is in frame; the
+        // definitions intro alone would fill the shot.
+        await page.evaluate((isMobile) => {
           const main = document.querySelector(".main");
-          const target = document.querySelector("#history-anatomy");
+          const target = document.querySelector(
+            isMobile ? ".anatomy-presets" : "#history-anatomy",
+          );
           if (!main || !target) return;
           const top =
             target.getBoundingClientRect().top -
@@ -202,7 +206,7 @@ async function main() {
             main.scrollTop -
             16;
           main.scrollTo({ top });
-        });
+        }, spec.device === "Pixel 7");
       } else {
         await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
         // Wait for the rendered workspace, not the sample note text

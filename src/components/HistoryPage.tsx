@@ -7,6 +7,10 @@ import {
   ANATOMY_LEGEND,
   ANATOMY_SEGMENTS,
   ANATOMY_TABLE,
+  SAMPLE_SLICES,
+  SAMPLE_TOTAL_BYTES,
+  sampleResultBytes,
+  type SampleSlice,
   type AnatomyBlock,
   type AnatomyPreset,
 } from "../lib/anatomy";
@@ -189,6 +193,95 @@ function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
   );
 }
 
+/* Proportional segment bar: the fictional sample file cut into its
+   real segments, widths by byte size, in file order. Dropped bytes
+   stay in place as hatched gray so the toggle shows what vanishes
+   without the bar resizing; the EXIF slice shows its rebuilt size
+   as the solid part. A header zoom repeats everything before the
+   SOS scan at a readable scale. Sizes come from lib/anatomy.ts and
+   are guard-tested against the sample fixture and real exports. */
+function sliceState(slice: SampleSlice, preset: AnatomyPreset): string {
+  const kept = slice.keptBytes[preset];
+  if (kept === 0) return "dropped";
+  if (kept < slice.bytes) {
+    return `rebuilt to ${kept.toLocaleString()} B`;
+  }
+  return "kept";
+}
+
+function SampleBar({ preset }: { preset: AnatomyPreset }) {
+  const header = SAMPLE_SLICES.filter((slice) => slice.label !== "SOS scan");
+  const result = sampleResultBytes(preset);
+  const removed = SAMPLE_TOTAL_BYTES - result;
+  const renderSlice = (slice: SampleSlice) => {
+    const keptPct = (slice.keptBytes[preset] / slice.bytes) * 100;
+    return (
+      <div
+        key={slice.label}
+        className={`sample-slice tone-${slice.tone}`}
+        style={{ flexGrow: slice.bytes }}
+        title={`${slice.label}: ${slice.bytes.toLocaleString()} B, ${sliceState(slice, preset)}`}
+      >
+        <div
+          className="sample-slice-kept"
+          style={{ width: `${keptPct}%` }}
+        />
+      </div>
+    );
+  };
+  return (
+    <figure className="sample-bar">
+      <figcaption>
+        The fictional sample file, cut by segment size (
+        {SAMPLE_TOTAL_BYTES.toLocaleString()} B total, real file order).
+        Metadata is the thin slices at the front; the pixels are the
+        rest. This sample has no IPTC or ICC segment, so none is shown.
+      </figcaption>
+      <div
+        className="sample-bar-track"
+        role="img"
+        aria-label={`Segment sizes in the ${SAMPLE_TOTAL_BYTES.toLocaleString()} byte sample: ${SAMPLE_SLICES.map(
+          (slice) =>
+            `${slice.label} ${slice.bytes.toLocaleString()} bytes, ${sliceState(slice, preset)}`,
+        ).join("; ")}. Resulting file ${result.toLocaleString()} bytes.`}
+      >
+        {SAMPLE_SLICES.map(renderSlice)}
+      </div>
+      <p className="sample-bar-zoom-label">
+        Header zoom: everything before the SOS scan, same proportions
+      </p>
+      <div className="sample-bar-track zoom" aria-hidden="true">
+        {header.map(renderSlice)}
+      </div>
+      <ul className="sample-bar-list">
+        {SAMPLE_SLICES.map((slice) => {
+          const pct = (slice.bytes / SAMPLE_TOTAL_BYTES) * 100;
+          return (
+            <li key={slice.label}>
+              <span
+                className={`anatomy-swatch tone-${slice.tone}`}
+                aria-hidden="true"
+              />
+              <span>
+                <span className="sample-bar-name">{slice.label}</span>{" "}
+                {slice.bytes.toLocaleString()} B (
+                {pct < 0.1 ? "under 0.1" : pct.toFixed(1)}%):{" "}
+                {sliceState(slice, preset)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="sample-bar-result" aria-live="polite">
+        {PRESET_LABELS[preset]} result: {result.toLocaleString()} B
+        {removed > 0
+          ? `, ${removed.toLocaleString()} B removed, pixels untouched.`
+          : ", nothing removed."}
+      </p>
+    </figure>
+  );
+}
+
 function AnatomySection({
   toolPreset,
   active,
@@ -217,8 +310,13 @@ function AnatomySection({
         APPn segments before the compressed pixel data (the SOS scan),
         which is why metadata can be removed or rebuilt without touching
         image quality: exif-scrub splices segments and copies the scan
-        byte for byte, then re-parses the result to prove it. Pick a
-        preset to see what it does to each block.
+        byte for byte, then re-parses the result to prove it. SOI (Start
+        of Image) and EOI (End of Image) bookend the file, APP0 carries
+        JFIF (JPEG File Interchange Format), the basic header, and APP1
+        appears twice because EXIF and XMP are separate standards that
+        both claimed the same marker number, told apart by the name at
+        the start of each segment. Pick a preset to see what it does to
+        each block.
       </p>
       <div className="preset-row anatomy-presets" role="group" aria-label="Anatomy preset">
         {(Object.keys(PRESET_LABELS) as AnatomyPreset[]).map((key) => (
@@ -244,6 +342,7 @@ function AnatomySection({
           </li>
         ))}
       </ul>
+      <SampleBar preset={preset} />
       <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
         <AnatomyDiagram preset={preset} />
         <AnatomyDiagramStacked preset={preset} />

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readText } from "./helpers";
@@ -8,7 +9,10 @@ import {
   ANATOMY_LEGEND,
   ANATOMY_SEGMENTS,
   ANATOMY_TABLE,
+  SAMPLE_SLICES,
+  SAMPLE_TOTAL_BYTES,
   anatomyPresetForToolPreset,
+  sampleResultBytes,
   type AnatomyPreset,
 } from "../src/lib/anatomy";
 
@@ -175,5 +179,98 @@ describe("anatomy table geometry is reserved (v0.5.3)", () => {
     // constant when state text wraps differently per preset.
     expect(css).toContain("height: calc(2lh + 1.1rem + 2px);");
     expect(css).toContain("min-height: calc(3lh + 1px);");
+  });
+});
+
+describe("definitions expanded in place (v0.5.4)", () => {
+  it("table defines every acronym a first-time reader hits", () => {
+    const text = ANATOMY_TABLE.map(
+      (row) => `${row.block} ${row.contains}`,
+    ).join(" ");
+    for (const term of [
+      "Exchangeable Image File Format",
+      "Global Positioning System",
+      "Extensible Metadata Platform",
+      "International Press Telecommunications Council",
+      "International Color Consortium",
+      "Start of Scan",
+      "0th IFD is the main directory",
+      "1st IFD is the second directory",
+    ]) {
+      expect(text).toContain(term);
+    }
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("Start");
+    expect(page).toContain("JPEG File Interchange Format");
+    expect(page).toContain("both claimed the same marker number");
+    expect(segment("SOI").states["share-safe"].sub).toBe("Start of Image");
+    expect(segment("EOI").states["share-safe"].sub).toBe("End of Image");
+  });
+});
+
+describe("proportional sample bar matches real bytes (v0.5.4)", () => {
+  it("slice sizes sum to the sample and match its segment stream", async () => {
+    const { parseJpeg } = await import("../src/lib/jpeg");
+    const bytes = new Uint8Array(
+      readFileSync(join(ROOT, "tests/fixtures/sample.jpg")),
+    );
+    expect(bytes.length).toBe(SAMPLE_TOTAL_BYTES);
+    expect(
+      SAMPLE_SLICES.reduce((sum, slice) => sum + slice.bytes, 0),
+    ).toBe(SAMPLE_TOTAL_BYTES);
+    const byKind = new Map<string, number>();
+    for (const seg of parseJpeg(bytes)) {
+      byKind.set(seg.kind, (byKind.get(seg.kind) ?? 0) + (seg.end - seg.start));
+    }
+    const slice = (label: string) =>
+      SAMPLE_SLICES.find((entry) => entry.label === label);
+    expect(slice("SOI")?.bytes).toBe(byKind.get("soi"));
+    expect(slice("APP0 JFIF")?.bytes).toBe(byKind.get("jfif"));
+    expect(slice("APP1 XMP")?.bytes).toBe(byKind.get("xmp"));
+    expect(slice("Comment")?.bytes).toBe(byKind.get("comment"));
+    expect(slice("APP1 EXIF")?.bytes).toBe(byKind.get("exif"));
+    expect(slice("Coding tables")?.bytes).toBe(byKind.get("other"));
+    expect(slice("SOS scan")?.bytes).toBe(byKind.get("scan"));
+    // No IPTC/ICC slice: the sample carries neither segment.
+    expect(byKind.has("iptc")).toBe(false);
+    expect(byKind.has("icc")).toBe(false);
+  });
+
+  it("per-preset kept bytes match real exports of the sample", async () => {
+    const { keepSetForPreset } = await import("../src/lib/fields");
+    const { buildExport, readMetadata } = await import(
+      "../src/lib/metadata"
+    );
+    const bytes = new Uint8Array(
+      readFileSync(join(ROOT, "tests/fixtures/sample.jpg")),
+    );
+    const loaded = await readMetadata(bytes, "jpeg");
+    for (const preset of PRESETS) {
+      const result = buildExport(
+        bytes,
+        "jpeg",
+        loaded,
+        keepSetForPreset(loaded.fields, preset),
+        {},
+      );
+      expect(result.bytes.length).toBe(sampleResultBytes(preset));
+    }
+    const exif = SAMPLE_SLICES.find((entry) => entry.label === "APP1 EXIF");
+    expect(exif?.keptBytes["share-safe"]).toBe(274);
+    expect(exif?.keptBytes["strip-all"]).toBe(0);
+    expect(sampleResultBytes("share-safe")).toBe(22262);
+    expect(sampleResultBytes("strip-all")).toBe(21988);
+    expect(sampleResultBytes("edit-only")).toBe(SAMPLE_TOTAL_BYTES);
+  });
+
+  it("bar markup: proportional flex, header zoom, text alternative", () => {
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    const css = readText(join(ROOT, "src/styles.css"));
+    expect(page).toContain("flexGrow: slice.bytes");
+    expect(page).toContain("Header zoom");
+    expect(page).toContain("no IPTC or ICC segment");
+    expect(page).toContain("aria-label={`Segment sizes");
+    expect(css).toContain(".sample-bar-track {");
+    expect(css).toContain("prefers-reduced-motion");
   });
 });
