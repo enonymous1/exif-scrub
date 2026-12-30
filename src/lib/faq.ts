@@ -5,14 +5,16 @@
  * claim-like answer is tied to shipped behavior in tests/faq.test.ts.
  * Group labels are presentation only (AdminLTE FAQ audit item 2,
  * adapted): the open list stays open, trust answers first, no
- * accordion and no search at twelve questions.
+ * accordion and no search at fourteen questions.
  */
 export type FaqGroup =
+  | "The basics"
   | "Privacy and proof"
   | "Formats and editing"
   | "Presets and quality";
 
 export const FAQ_GROUPS: FaqGroup[] = [
+  "The basics",
   "Privacy and proof",
   "Formats and editing",
   "Presets and quality",
@@ -25,6 +27,18 @@ export interface FaqEntry {
 }
 
 export const FAQ: FaqEntry[] = [
+  {
+    group: "The basics",
+    question: "What is EXIF data?",
+    answer:
+      "EXIF (Exchangeable Image File Format) is information a camera or phone writes inside the photo file itself, next to the picture. It can include where and when the photo was taken, which camera and lens made it, exposure settings, serial numbers, captions and copyright, and a small embedded preview image. Related layers such as XMP and IPTC can repeat some of the same facts, including a second copy of the GPS location. The Background and history page starts with a plain-language tour of each category.",
+  },
+  {
+    group: "The basics",
+    question: "How do I see the metadata in my photo?",
+    answer:
+      "Your device has a summary view: on Windows, right-click the photo in File Explorer and open Properties, then the Details tab; on a Mac, open it in Preview and choose Tools, then Show Inspector, then More info; on iPhone, open it in Photos and swipe up or tap the info button; on Android, open it in Google Photos and tap More, then About (Samsung Gallery: More options, then Details). Built-in viewers show a selection, so a field missing there can still be in the file. Dropping the photo into exif-scrub lists every field it finds, grouped by privacy risk, with nothing uploaded.",
+  },
   {
     group: "Privacy and proof",
     question: "Is my photo uploaded anywhere?",

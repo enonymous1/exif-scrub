@@ -22,7 +22,9 @@ import {
   type Preset,
 } from "../lib/fields";
 import {
+  BASICS_CATEGORIES,
   COMPARISON,
+  DEVICE_VIEW_STEPS,
   CONCERNS,
   GOOD_USES,
   SOURCES,
@@ -862,6 +864,105 @@ function CategoryGlyph({ category }: { category: TimelineCategory }) {
   );
 }
 
+/* The basics (v0.6.1): beginner front door. Category rows come
+   from BASICS_CATEGORIES, guard-tied to the tool's display groups
+   and representative risks. Down-page jumps are buttons for the
+   same hash-router reason as the contents chips. */
+function jumpToSection(id: string) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "start" });
+}
+
+function BasicsSection() {
+  return (
+    <section className="card history-section" aria-labelledby="history-basics">
+      <h2 id="history-basics" tabIndex={-1}>The basics</h2>
+      <p>
+        EXIF stands for <strong>Exchangeable Image File Format</strong>.
+        It is information a camera or phone writes inside the photo
+        file itself, next to the picture: where and when the photo
+        was taken, which camera made it, how the shot was set up,
+        and sometimes who owns it. You cannot see it by looking at
+        the picture, but anyone who receives the original file can
+        read it. Related layers called XMP and IPTC can repeat some
+        of the same facts, including a second copy of the location.
+      </p>
+      <h3>What a photo can carry</h3>
+      <p className="scroll-hint" aria-hidden="true">Table scrolls sideways on narrow screens.</p>
+      <div className="table-scroll" tabIndex={0}>
+        <table className="history-table basics-table">
+          <caption>Metadata categories in plain words, with typical privacy risk</caption>
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col">In plain words</th>
+              <th scope="col">Examples</th>
+              <th scope="col">Typical risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BASICS_CATEGORIES.map((row) => (
+              <tr key={row.group}>
+                <th scope="row">{row.group}</th>
+                <td>{row.plain}</td>
+                <td>{row.examples}</td>
+                <td>{row.risk}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="history-note">
+        These are the same groups the tool shows when you load a
+        photo. Risk is typical, not a promise about any one field:
+        a caption can name a place, and a timestamp can place you
+        somewhere. Share-safe removes the high and medium rows and
+        keeps the low ones.
+      </p>
+      <h3>Why it matters, both ways</h3>
+      <p>
+        Kept on purpose, metadata is useful: it sorts your archive,
+        proves credit and copyright, records how a shot was made,
+        and can help recover a lost camera. Shared by accident, the
+        same fields can reveal a home address, a school run, a
+        device serial number, or the part of a photo you cropped
+        out. The{" "}
+        <button type="button" className="basics-jump" onClick={() => jumpToSection("history-privacy")}>
+          Privacy concerns
+        </button>{" "}
+        and{" "}
+        <button type="button" className="basics-jump" onClick={() => jumpToSection("history-good")}>
+          Good uses
+        </button>{" "}
+        sections below cover both directions in full. The short
+        version: keep the original private, and share a cleaned
+        copy.
+      </p>
+      <h3>How to see it on your device</h3>
+      <ul className="basics-devices">
+        {DEVICE_VIEW_STEPS.map((device) => (
+          <li key={device.platform}>
+            <h4>{device.platform}</h4>
+            <p>
+              {device.steps} <SourceRefs ids={device.sourceIds} />
+            </p>
+            <p className="basics-device-shows">{device.shows}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="history-note">
+        Device steps checked against vendor documentation
+        2026-12-30; menus vary by version, most of all on Android.
+        Every built-in viewer shows a summary, so a field missing
+        there can still be in the file. For the full list, drop the
+        photo into the <a href="#/">tool view</a>: it reads the
+        file in your browser and uploads nothing.
+      </p>
+    </section>
+  );
+}
+
 function TimelineSection() {
   return (
     <section className="card history-section" aria-labelledby="history-timeline">
@@ -930,6 +1031,7 @@ function TimelineSection() {
    v0.2.1 lesson); buttons scroll the section heading into view
    inside the app-shell scroller and move focus to it. */
 const HISTORY_CONTENTS: { id: string; label: string }[] = [
+  { id: "history-basics", label: "The basics" },
   { id: "history-timeline", label: "Timeline" },
   { id: "history-anatomy", label: "Anatomy" },
   { id: "history-alternatives", label: "Layers" },
@@ -1165,6 +1267,8 @@ export function HistoryPage({
           element cannot travel outside its parent box, and the bar
           must stick for the whole page (v0.5.12). */}
       <HistoryContents active={active} />
+
+      <BasicsSection />
 
       <TimelineSection />
 

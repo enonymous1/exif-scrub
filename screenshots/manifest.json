@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-30T20:31:00.966Z",
-  "commit": "7be83abe43e871b0822b6a0b374d468cd88ddf57",
+  "generated": "2026-12-30T20:46:37.695Z",
+  "commit": "314ddc691a516fc734abbcab369400b60e1db802",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -449,6 +449,62 @@
       "isMobile": true,
       "hasTouch": true,
       "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
+    },
+    {
+      "file": "screenshots/basics-desktop-dark.png",
+      "view": "basics",
+      "device": "Desktop Chrome",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
+    },
+    {
+      "file": "screenshots/basics-desktop-light.png",
+      "view": "basics",
+      "device": "Desktop Chrome",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "deviceScaleFactor": 1,
+      "isMobile": false,
+      "hasTouch": false,
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Safari/537.36"
+    },
+    {
+      "file": "screenshots/basics-mobile-dark.png",
+      "view": "basics",
+      "device": "Pixel 7",
+      "theme": "dark",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
+    },
+    {
+      "file": "screenshots/basics-mobile-light.png",
+      "view": "basics",
+      "device": "Pixel 7",
+      "theme": "light",
+      "viewport": {
+        "width": 412,
+        "height": 839
+      },
+      "deviceScaleFactor": 2.625,
+      "isMobile": true,
+      "hasTouch": true,
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36"
     }
   ],
   "axe": [
@@ -578,6 +634,22 @@
     },
     {
       "label": "batch-mobile-light",
+      "violations": []
+    },
+    {
+      "label": "basics-desktop-dark",
+      "violations": []
+    },
+    {
+      "label": "basics-desktop-light",
+      "violations": []
+    },
+    {
+      "label": "basics-mobile-dark",
+      "violations": []
+    },
+    {
+      "label": "basics-mobile-light",
       "violations": []
     }
   ],

@@ -3,7 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readText } from "./helpers";
 import {
+  BASICS_CATEGORIES,
   COMPARISON,
+  DEVICE_VIEW_STEPS,
   CONCERN_TAGS,
   CONCERNS,
   FAILURE_CONSEQUENCES,
@@ -19,7 +21,7 @@ import {
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
 import { ANATOMY_IFDS, SAMPLE_SLICES } from "../src/lib/anatomy";
-import { classifyField, keepSetForPreset, type MetaField } from "../src/lib/fields";
+import { classifyField, GROUP_ORDER, keepSetForPreset, type MetaField } from "../src/lib/fields";
 
 const ROOT = join(__dirname, "..");
 
@@ -96,7 +98,7 @@ describe("history content guards", () => {
   it("every entry cites known sources; every source is https and cited", () => {
     const known = new Set(SOURCES.map((source) => source.id));
     const cited = new Set<string>();
-    const groups = [TIMELINE, COMPARISON, WARTS, GOOD_USES, CONCERNS];
+    const groups = [TIMELINE, COMPARISON, WARTS, GOOD_USES, CONCERNS, DEVICE_VIEW_STEPS];
     for (const group of groups) {
       for (const entry of group) {
         expect(entry.sourceIds.length).toBeGreaterThan(0);
@@ -505,5 +507,73 @@ describe("privacy concerns card grid (v0.5.11)", () => {
     expect(page).toContain("catalog-card-wide");
     expect(page).not.toContain("note-list");
     expect(css).not.toContain(".note-list");
+  });
+});
+
+describe("the basics (v0.6.1)", () => {
+  it("category rows are the real display groups, risks backed by classifier", () => {
+    expect(BASICS_CATEGORIES.map((row) => row.group)).toEqual(
+      GROUP_ORDER.filter((group) => group !== "File"),
+    );
+    for (const row of BASICS_CATEGORIES) {
+      expect(row.plain.length, row.group).toBeGreaterThan(10);
+      expect(row.examples.length, row.group).toBeGreaterThan(10);
+      expect(row.representatives.length, row.group).toBeGreaterThan(0);
+      for (const rep of row.representatives) {
+        expect(classifyField(rep.name, row.group).risk, `${row.group} ${rep.name}`).toBe(rep.risk);
+      }
+      // Mixed wording only where representatives actually mix.
+      const risks = new Set(row.representatives.map((rep) => rep.risk));
+      if (risks.size > 1) expect(row.risk, row.group).toMatch(/to high|higher/);
+    }
+    // The honest extras a thin primer omits stay named.
+    const all = BASICS_CATEGORIES.map((row) => `${row.group} ${row.examples}`).join("\n");
+    for (const term of ["MakerNote", "serial", "second copy of GPS", "Byline", "before any crop"]) {
+      expect(all).toContain(term);
+    }
+  });
+
+  it("device steps cover four platforms with vendor sources and caveats", () => {
+    expect(DEVICE_VIEW_STEPS.map((device) => device.platform)).toEqual([
+      "Windows",
+      "macOS",
+      "iPhone",
+      "Android",
+    ]);
+    const byPlatform = new Map(DEVICE_VIEW_STEPS.map((d) => [d.platform, d]));
+    expect(byPlatform.get("Windows")?.steps).toContain("Details tab");
+    expect(byPlatform.get("macOS")?.steps).toContain("Show Inspector");
+    expect(byPlatform.get("macOS")?.steps).toContain("More info");
+    expect(byPlatform.get("macOS")?.shows).toContain("fraction");
+    expect(byPlatform.get("iPhone")?.steps).toContain("swipe up");
+    expect(byPlatform.get("Android")?.steps).toContain("More");
+    expect(byPlatform.get("Android")?.steps).toContain("Details");
+    expect(byPlatform.get("Android")?.shows).toContain("vary by maker");
+    for (const device of DEVICE_VIEW_STEPS) {
+      expect(device.sourceIds.length, device.platform).toBeGreaterThan(0);
+      expect(device.shows.length, device.platform).toBeGreaterThan(30);
+    }
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("Exchangeable Image File Format");
+    expect(page).toContain("checked against vendor documentation");
+    expect(page).toContain("2026-12-30");
+    expect(page).toContain("menus vary by version");
+    expect(page).toContain('jumpToSection("history-privacy")');
+    expect(page).toContain('jumpToSection("history-good")');
+    // Ninth chip, first in the bar, section before the timeline.
+    expect(page).toContain('{ id: "history-basics", label: "The basics" }');
+    expect(page.indexOf("history-basics")).toBeLessThan(page.indexOf("history-timeline"));
+    expect(page.indexOf("<BasicsSection />")).toBeLessThan(page.indexOf("<TimelineSection />"));
+  });
+
+  it("basics CSS: no borrowed tokens, no width cap, device grid stacks", () => {
+    const css = readText(join(ROOT, "src/styles.css"));
+    const basicsCss = [...css.matchAll(/\.basics[^{]*\{[^}]*\}/g)]
+      .map((match) => match[0])
+      .join("\n");
+    expect(basicsCss.length).toBeGreaterThan(300);
+    expect(basicsCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    expect(basicsCss).not.toMatch(/max-width/);
+    expect(basicsCss).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   });
 });

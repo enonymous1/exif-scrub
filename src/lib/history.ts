@@ -51,6 +51,26 @@ export const SOURCES: Source[] = [
     label: "W3C Portable Network Graphics (PNG) Specification: tEXt/zTXt/iTXt text chunks, eXIf, iCCP",
     url: "https://www.w3.org/TR/2023/WD-png-3-20230720/",
   },
+  {
+    id: "microsoft-image-properties",
+    label: "Microsoft Learn: ImageProperties (camera, date taken, latitude and longitude properties Windows exposes)",
+    url: "https://learn.microsoft.com/en-us/uwp/api/windows.storage.fileproperties.imageproperties?view=winrt-26100",
+  },
+  {
+    id: "apple-preview-inspector",
+    label: "Apple Support: View information about PDFs and images in Preview on Mac (Tools, Show Inspector, More info)",
+    url: "https://support.apple.com/en-il/guide/preview/prvw9c94f0a4/mac",
+  },
+  {
+    id: "apple-iphone-photo-info",
+    label: "Apple Support: See photo and video information on iPhone (swipe up or tap the info button)",
+    url: "https://support.apple.com/en-bw/guide/iphone/iph0edb9c18f/ios",
+  },
+  {
+    id: "google-photos-about",
+    label: "Google Photos Help: photo information on Android (open the photo, tap More, then About)",
+    url: "https://support.google.com/photos/answer/15532903?co=GENIE.Platform%3DAndroid",
+  },
 ];
 
 export function sourceById(id: string): Source {
@@ -58,6 +78,152 @@ export function sourceById(id: string): Source {
   if (!source) throw new Error(`unknown source id: ${id}`);
   return source;
 }
+
+/* The basics (v0.6.1): a beginner front door at the top of the
+   history page. Category rows are the tool's real display groups
+   (GROUP_ORDER in lib/fields.ts, minus File facts) in plain words,
+   guard-tied to the groups and to representative field risks so
+   the beginner table cannot drift from what the tool shows. */
+export interface BasicsCategory {
+  /** Exact display group name from GROUP_ORDER. */
+  group: string;
+  plain: string;
+  examples: string;
+  /** Typical risk wording; mixed groups say so. */
+  risk: string;
+  /** Representative fields whose classifier risk backs the wording. */
+  representatives: { name: string; risk: "high" | "medium" | "low" }[];
+}
+
+export const BASICS_CATEGORIES: BasicsCategory[] = [
+  {
+    group: "Location (GPS)",
+    plain: "Where the photo was taken",
+    examples: "Latitude, longitude, altitude, direction, fix time",
+    risk: "High",
+    representatives: [{ name: "GPSLatitude", risk: "high" }],
+  },
+  {
+    group: "Camera & identity",
+    plain: "Which camera, and whose",
+    examples: "Make, model, lens, serial numbers, owner name, MakerNote",
+    risk: "Medium to high",
+    representatives: [
+      { name: "Model", risk: "medium" },
+      { name: "BodySerialNumber", risk: "high" },
+    ],
+  },
+  {
+    group: "Dates & software",
+    plain: "When, and what touched it since",
+    examples: "Date taken, date edited, timezone offset, editing software",
+    risk: "Medium",
+    representatives: [{ name: "DateTimeOriginal", risk: "medium" }],
+  },
+  {
+    group: "Exposure & image",
+    plain: "How the shot was taken",
+    examples: "Aperture, shutter speed, ISO, focal length, orientation, dimensions",
+    risk: "Low",
+    representatives: [{ name: "FNumber", risk: "low" }],
+  },
+  {
+    group: "Description & rights",
+    plain: "Words people added",
+    examples: "Caption, title, keywords, copyright, artist credit",
+    risk: "Medium, higher with names or contact details",
+    representatives: [
+      { name: "ImageDescription", risk: "medium" },
+      { name: "CopyrightNotice", risk: "high" },
+    ],
+  },
+  {
+    group: "XMP",
+    plain: "A second, software-written packet",
+    examples: "Creator, edit history, document IDs, a second copy of GPS",
+    risk: "Medium to high",
+    representatives: [
+      { name: "History", risk: "medium" },
+      { name: "DocumentID", risk: "high" },
+    ],
+  },
+  {
+    group: "IPTC",
+    plain: "The editorial layer",
+    examples: "Byline, credit, caption, keywords, location shown",
+    risk: "Medium to high",
+    representatives: [
+      { name: "Caption", risk: "medium" },
+      { name: "Byline", risk: "high" },
+    ],
+  },
+  {
+    group: "Color profile",
+    plain: "How colors should be shown",
+    examples: "ICC profile name and rendering data",
+    risk: "Low",
+    representatives: [{ name: "ICCProfile", risk: "low" }],
+  },
+  {
+    group: "Thumbnail",
+    plain: "A small preview inside the file",
+    examples: "Embedded JPEG preview, often made before any crop",
+    risk: "High",
+    representatives: [{ name: "Thumbnail", risk: "high" }],
+  },
+  {
+    group: "Other metadata",
+    plain: "Anything the tool cannot name",
+    examples: "Unknown tags and extra segments, listed rather than hidden",
+    risk: "Medium",
+    representatives: [{ name: "MysteryTag", risk: "medium" }],
+  },
+];
+
+export interface DeviceViewStep {
+  platform: string;
+  steps: string;
+  shows: string;
+  sourceIds: string[];
+}
+
+/* How to view steps, checked against vendor documentation
+   2026-12-30. Built-in viewers show a summary, never the whole
+   file, so each row says what it leaves out. */
+export const DEVICE_VIEW_STEPS: DeviceViewStep[] = [
+  {
+    platform: "Windows",
+    steps:
+      "In File Explorer, right-click the photo, choose Properties, then open the Details tab and scroll to the Camera and GPS sections.",
+    shows:
+      "A summary: date taken, camera maker and model, exposure settings, and GPS when Windows reads it. Fields Windows does not list can still be in the file, and typing into a value here edits the file, so look without clicking into values.",
+    sourceIds: ["microsoft-image-properties"],
+  },
+  {
+    platform: "macOS",
+    steps:
+      "Open the photo in Preview, choose Tools, then Show Inspector, and open the More info pane. Its tabs split the data into EXIF, GPS, IPTC, and TIFF views.",
+    shows:
+      "The fuller built-in route. Finder Get Info shows only a fraction by comparison. A GPS tab appears when the photo carries location data.",
+    sourceIds: ["apple-preview-inspector"],
+  },
+  {
+    platform: "iPhone",
+    steps:
+      "Open the photo in Photos, then swipe up on it or tap the info button.",
+    shows:
+      "The device, date and time, lens and camera details, file size, and a map when a location was saved. It is a summary, not the full field list.",
+    sourceIds: ["apple-iphone-photo-info"],
+  },
+  {
+    platform: "Android",
+    steps:
+      "In Google Photos, open the photo, tap More (the three dots), then About. On Samsung phones, Gallery uses More options, then Details. Swiping up on the photo often opens the same panel.",
+    shows:
+      "Date, location when saved, and some file and camera details. Menus and fields vary by maker and app version more than on the other platforms.",
+    sourceIds: ["google-photos-about"],
+  },
+];
 
 export type TimelineCategory = "exif" | "layer" | "practice";
 

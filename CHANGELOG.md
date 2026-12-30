@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.6.1 - 2026-12-30
+
+- The basics section at the top of Background and history
+  (what-is-exif audit item 1), with a ninth contents chip in the
+  sticky bar: plain definition with the EXIF expansion, a
+  category table in everyday words whose rows are the tool's
+  real display groups with typical risk guard-tied to the
+  classifier (owner and artist, descriptions, XMP and IPTC
+  duplication, MakerNote, and thumbnail included, not flattened
+  to a thinner list), why it matters in both directions linking
+  down to Privacy concerns and Good uses, and how to view
+  metadata on Windows (Properties, Details tab), macOS
+  (Preview Inspector, More info, the fuller route over Finder
+  Get Info), iPhone (Photos swipe up or info button), and
+  Android (Google Photos More, About; Samsung Gallery More
+  options, Details), checked against vendor documentation
+  2026-12-30 with a dated snapshot and varies-by-version caveat.
+  Built-in viewers are labeled summaries: a field missing there
+  can still be in the file.
+- FAQ gains two beginner questions under a new The basics
+  group (What is EXIF data? How do I see the metadata in my
+  photo?), fourteen total, trust answer still leading Privacy
+  and proof. FAQPage structured data updated to match exactly,
+  guard-tested. No Article or HowTo schema added for the
+  hash-routed section. Screenshot set 32 to 36 with basics
+  pairs, README gallery paired.
+
 ## v0.6.0 - 2026-12-30
 
 - Batch queue with ZIP download (competitor audit item 1,

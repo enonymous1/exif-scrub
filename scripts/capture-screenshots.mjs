@@ -16,6 +16,7 @@
  *   screenshots/good-uses-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/privacy-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/batch-{desktop,mobile}-{dark,light}.png (queue)
+ *   screenshots/basics-{desktop,mobile}-{dark,light}.png (front door)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -192,6 +193,10 @@ async function main() {
     { name: "batch-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "batch" },
     { name: "batch-mobile-dark", device: "Pixel 7", scheme: "dark", view: "batch" },
     { name: "batch-mobile-light", device: "Pixel 7", scheme: "light", view: "batch" },
+    { name: "basics-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "basics" },
+    { name: "basics-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "basics" },
+    { name: "basics-mobile-dark", device: "Pixel 7", scheme: "dark", view: "basics" },
+    { name: "basics-mobile-light", device: "Pixel 7", scheme: "light", view: "basics" },
   ];
 
   try {
@@ -235,7 +240,9 @@ async function main() {
         await page.evaluate(({ isMobile, view }) => {
           const main = document.querySelector(".main");
           const target = document.querySelector(
-            view === "timeline"
+            view === "basics"
+              ? "#history-basics"
+              : view === "timeline"
               ? "#history-timeline"
               : view === "layers"
                 ? isMobile

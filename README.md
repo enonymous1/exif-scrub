@@ -20,8 +20,8 @@ ZIP lists field labels only, with no values.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
-external font or script. A twelve-question FAQ under the tool, grouped as Privacy and proof,
-Formats and editing, and Presets and quality, answers the upload,
+external font or script. A fourteen-question FAQ under the tool, grouped as The basics,
+Privacy and proof, Formats and editing, and Presets and quality, answers what EXIF is, how to see it on your device, the upload,
 quality, format, preset, GPS-duplication, batch, and offline
 questions, and
 the page carries FAQPage, WebApplication, and HowTo structured data
@@ -34,6 +34,14 @@ guard-tested to match the visible answers.
 | Tool, mobile (dark) | Tool, mobile (light) |
 | --- | --- |
 | <img src="screenshots/mobile-dark.png" alt="Tool mobile dark" width="260"> | <img src="screenshots/mobile-light.png" alt="Tool mobile light" width="260"> |
+
+| Basics, desktop (dark) | Basics, desktop (light) |
+| --- | --- |
+| ![Basics desktop dark](screenshots/basics-desktop-dark.png) | ![Basics desktop light](screenshots/basics-desktop-light.png) |
+
+| Basics, mobile (dark) | Basics, mobile (light) |
+| --- | --- |
+| <img src="screenshots/basics-mobile-dark.png" alt="Basics mobile dark" width="260"> | <img src="screenshots/basics-mobile-light.png" alt="Basics mobile light" width="260"> |
 
 | History, desktop (dark) | History, desktop (light) |
 | --- | --- |
@@ -94,12 +102,17 @@ guard-tested to match the visible answers.
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 32 shots). See
+history views, dark and light, 36 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history
 
-The second view (`#/history`) is a sourced reference page: a timeline
+The second view (`#/history`) is a sourced reference page: it opens
+with The basics, a plain-language front door (what EXIF stands for,
+the field categories in everyday words guard-tied to the tool's
+groups and risk tiers, why it matters both ways, and how to view
+metadata on Windows, macOS, iPhone, and Android, checked against
+vendor documentation 2026-12-30), then a timeline
 from Exif 1.0 (1995) through Exif 3.1 (2026), including the GPS,
 timezone, and UTF-8 gaps; a JPEG anatomy diagram tied to what the
 Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
@@ -215,7 +228,7 @@ npm test             # 115 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
-npm run screenshots  # 28 device-descriptor shots + axe + export/view-switch checks
+npm run screenshots  # 36 device-descriptor shots + axe + export/view-switch checks
 npm run fixtures     # regenerate synthetic test fixtures (needs Python + Pillow)
 ```
 

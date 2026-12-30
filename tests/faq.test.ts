@@ -28,15 +28,20 @@ describe("FAQ section (v0.5.13)", () => {
     const app = read("src/App.tsx");
     expect(app).toContain("Frequently asked questions");
     expect(app).toContain("FAQ_GROUPS.map");
-    expect(FAQ).toHaveLength(12);
+    expect(FAQ).toHaveLength(14);
     expect(FAQ_GROUPS).toEqual([
+      "The basics",
       "Privacy and proof",
       "Formats and editing",
       "Presets and quality",
     ]);
-    // Trust answer first, groups in order, no accordion or search.
-    expect(FAQ[0]?.question).toBe("Is my photo uploaded anywhere?");
+    // Beginner questions first, trust answer leads its group,
+    // groups in order, no accordion or search.
+    expect(FAQ[0]?.question).toBe("What is EXIF data?");
+    expect(FAQ[1]?.question).toBe("How do I see the metadata in my photo?");
+    expect(FAQ[2]?.question).toBe("Is my photo uploaded anywhere?");
     expect(FAQ.map((entry) => entry.group)).toEqual([
+      ...Array(2).fill("The basics"),
       ...Array(5).fill("Privacy and proof"),
       ...Array(5).fill("Formats and editing"),
       ...Array(2).fill("Presets and quality"),
@@ -106,6 +111,29 @@ describe("FAQ section (v0.5.13)", () => {
     expect(all).toContain("no offline cache");
     // GPS answer keeps the no-map stance.
     expect(all).toContain("never shows your coordinates on a map");
+  });
+
+  it("basics answers define EXIF and name every device route", () => {
+    const what = FAQ.find((entry) => entry.question === "What is EXIF data?")!.answer;
+    expect(what).toContain("Exchangeable Image File Format");
+    expect(what).toContain("second copy of the GPS location");
+    const how = FAQ.find((entry) =>
+      entry.question.startsWith("How do I see"),
+    )!.answer;
+    for (const term of [
+      "Properties",
+      "Details tab",
+      "Show Inspector",
+      "More info",
+      "swipe up",
+      "More, then About",
+      "More options, then Details",
+      "nothing uploaded",
+    ]) {
+      expect(how).toContain(term);
+    }
+    // Summary-view honesty: missing there is not proof of absence.
+    expect(how).toContain("can still be in the file");
   });
 });
 
