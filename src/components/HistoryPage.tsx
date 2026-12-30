@@ -31,6 +31,7 @@ import {
   timelineByEra,
   WARTS,
   sourceById,
+  type FailureItem,
   type NoteItem,
   type StrataBand,
   type TimelineCategory,
@@ -64,6 +65,99 @@ function NoteList({ items }: { items: NoteItem[] }) {
           <p>
             {item.body} <SourceRefs ids={item.sourceIds} />
           </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* What failed cards (v0.5.9): hand-drawn stroke glyphs, same
+   approach as the timeline category nodes, no icon library.
+   Glyphs are decoration; consequence, date chip, and response
+   are real text in reading order. */
+const FAILURE_GLYPHS: Record<string, React.ReactNode> = {
+  blob: (
+    <>
+      <path d="M12 3c4 0 8 3.4 8 8.2 0 5-3.6 9.8-8.4 9.8C7.2 21 4 17.4 4 12.6 4 7.6 7.6 3 12 3Z" />
+      <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
+      <circle cx="14.5" cy="13.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="10.5" cy="16" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  thumbnail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <rect x="7" y="8.5" width="10" height="7" rx="1" />
+      <circle cx="10" cy="11" r="1" fill="currentColor" stroke="none" />
+      <path d="m7 15.5 3.5-3 2.5 2 2-1.5 2 2.5" />
+    </>
+  ),
+  rotate: (
+    <>
+      <rect x="4" y="8" width="13" height="10" rx="2" transform="rotate(-18 10.5 13)" />
+      <path d="M15.5 3.5a8.5 8.5 0 0 1 5 6" />
+      <path d="M21 5v4.5h-4.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3.5 2" />
+      <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2" />
+    </>
+  ),
+  text: (
+    <>
+      <path d="M5 19 10 5l5 14M6.8 14.5h6.4" />
+      <path d="m15.5 9.5 4 4M19.5 9.5l-4 4" />
+    </>
+  ),
+  forge: (
+    <>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2" />
+      <circle cx="12" cy="15.5" r="1.4" />
+    </>
+  ),
+  copies: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+      <path d="M11 13h6M11 16.5h4" />
+    </>
+  ),
+  rights: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M15.5 9.2a4.2 4.2 0 1 0 0 5.6" />
+      <path d="m5.5 18.5 13-13" />
+    </>
+  ),
+};
+
+function FailureCards({ items }: { items: FailureItem[] }) {
+  return (
+    <ul className="failure-grid">
+      {items.map((item) => (
+        <li key={item.title} className="failure-card">
+          <div className="failure-card-head">
+            <span className="failure-glyph" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                {FAILURE_GLYPHS[item.glyph]}
+              </svg>
+            </span>
+            <h3>{item.title}</h3>
+          </div>
+          <p className="failure-tags">
+            <span className="failure-tag">{item.consequence}</span>
+            {item.dateChip ? (
+              <span className="failure-tag failure-tag-date">{item.dateChip}</span>
+            ) : null}
+          </p>
+          <p className="failure-body">
+            {item.body} <SourceRefs ids={item.sourceIds} />
+          </p>
+          <p className="mitigation failure-response">{item.response}</p>
         </li>
       ))}
     </ul>
@@ -934,7 +1028,7 @@ export function HistoryPage({
 
       <section className="card history-section" aria-labelledby="history-warts">
         <h2 id="history-warts" tabIndex={-1}>What failed</h2>
-        <NoteList items={WARTS} />
+        <FailureCards items={WARTS} />
       </section>
 
       <section className="card history-section" aria-labelledby="history-good">

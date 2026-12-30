@@ -329,45 +329,101 @@ export interface NoteItem {
   sourceIds: string[];
 }
 
-export const WARTS: NoteItem[] = [
+/* What failed (v0.5.9): failure catalog cards. Consequence is a
+   closed set carried by text, never color; the response line is
+   extracted from the body where one existed, not repeated, and
+   guard-tested against shipped preset behavior. Only the two
+   entries with a real fix date carry a date chip; the other six
+   are ongoing failure modes, so no timeline treatment. */
+export const FAILURE_CONSEQUENCES = [
+  "Leak",
+  "Wrong display",
+  "Forgeable",
+  "Lost credit",
+  "Stale copy",
+] as const;
+export type FailureConsequence = (typeof FAILURE_CONSEQUENCES)[number];
+
+export interface FailureItem extends NoteItem {
+  consequence: FailureConsequence;
+  glyph: string;
+  /** How this tool answers the failure; names a preset or behavior. */
+  response: string;
+  dateChip?: string;
+}
+
+export const WARTS: FailureItem[] = [
   {
     title: "MakerNote: a proprietary blob inside the standard",
-    body: "Exif reserves one tag for manufacturers to fill with undocumented binary data: shutter counts, focus data, and often a second copy of the body serial number. Because it is offset-based binary, rewriting surrounding EXIF can leave its internal pointers dangling. This tool is a case study: tags its writer does not understand (MakerNote contents included) survive only when EXIF is left completely unchanged, which is why Share-safe removes the whole block and Edit-only preserves it byte-for-byte.",
+    body: "Exif reserves one tag for manufacturers to fill with undocumented binary data: shutter counts, focus data, and often a second copy of the body serial number. Because it is offset-based binary, rewriting surrounding EXIF can leave its internal pointers dangling.",
+    consequence: "Leak",
+    glyph: "blob",
+    response:
+      "Tags the writer does not understand survive only when EXIF is left completely unchanged, so Share-safe removes the whole MakerNote block and Edit-only preserves it byte-for-byte.",
     sourceIds: ["exiftool-gps"],
   },
   {
     title: "The thumbnail that remembers the crop",
     body: "Cameras embed a small preview JPEG (the 1st IFD) for fast browsing. Editors that crop the main image without regenerating that preview leave the uncropped original sitting inside the file, license plates, bystanders, and whiteboards included. It is the single most surprising leak in the format.",
+    consequence: "Leak",
+    glyph: "thumbnail",
+    response: "Share-safe drops the 1st IFD thumbnail entirely.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "Orientation: the sideways-photo era",
-    body: "Cameras store pixels in sensor order plus an Orientation flag saying how to rotate them for display. For years, browsers and websites ignored the flag while phones honored it, so the same photo was upright in one place and sideways in another. Stripping the flag without rotating pixels recreates the bug, so this tool warns before you remove it.",
+    body: "Cameras store pixels in sensor order plus an Orientation flag saying how to rotate them for display. For years, browsers and websites ignored the flag while phones honored it, so the same photo was upright in one place and sideways in another. Stripping the flag without rotating pixels recreates the bug.",
+    consequence: "Wrong display",
+    glyph: "rotate",
+    response:
+      "Share-safe keeps Orientation, and the tool warns before you remove it.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "No timezone for two decades",
     body: "Until 2.31 (2016), capture times were naked local times. Software guessed the zone, travel photos interleaved wrongly, and 'when was this taken?' had no reliable answer from the file alone. The GPS timestamp was UTC all along: two clocks, two conventions, one file.",
+    consequence: "Wrong display",
+    glyph: "clock",
+    response:
+      "Timestamps are medium risk here: Share-safe removes them rather than guessing a zone, and Edit-only keeps them as written.",
+    dateChip: "Fixed in Exif 2.31, 2016",
     sourceIds: ["cipa-standards", "exiftool-gps"],
   },
   {
     title: "ASCII-only text until 2023",
     body: "Artist names, descriptions, and copyright notices were effectively ASCII until Exif 3.0 added UTF-8 in 2023. Photographers whose names contain diacritics or non-Latin scripts spent decades with mangled or transliterated credit in their own files.",
+    consequence: "Lost credit",
+    glyph: "text",
+    response:
+      "Artist and copyright are editable here, and Custom or Edit-only keeps credit fields while location is removed.",
+    dateChip: "Fixed in Exif 3.0, 2023",
     sourceIds: ["cipa-history"],
   },
   {
     title: "Unsigned means forgeable",
     body: "EXIF, IPTC, and XMP are claims, not evidence. Anyone can write any GPS coordinate, timestamp, or artist name into a file in seconds. This very tool edits fields. Metadata can support a story; it cannot prove one. That gap is what C2PA's signed manifests exist to close.",
+    consequence: "Forgeable",
+    glyph: "forge",
+    response:
+      "The verification panel proves what the export contains by re-parsing it; no preset can make an unsigned claim into evidence.",
     sourceIds: ["c2pa-spec"],
   },
   {
     title: "Copies that disagree",
     body: "The same fact often lives in three places (EXIF Artist, IPTC Creator in the legacy IIM block, and XMP dc:creator), written by different programs at different times. Update one and the others go stale, so two viewers can show two different authors for one photo. Removing only the copy you saw is a classic half-scrub.",
+    consequence: "Stale copy",
+    glyph: "copies",
+    response:
+      "Share-safe deselects the EXIF, IPTC, and XMP copies together, so no stale author copy survives the scrub.",
     sourceIds: ["iptc-standard", "adobe-xmp"],
   },
   {
     title: "Stripping destroys rights info too",
-    body: "Platform metadata removal does not distinguish GPS from copyright notice. Photographers lose credit and licensing fields that IPTC exists to carry, which is why 'strip everything' is a preset here, not the only option. Edit-only and Custom keep attribution while removing location.",
+    body: "Platform metadata removal does not distinguish GPS from copyright notice. Photographers lose credit and licensing fields that IPTC exists to carry.",
+    consequence: "Lost credit",
+    glyph: "rights",
+    response:
+      "Strip everything is a preset here, not the only option: Edit-only and Custom keep attribution while removing location.",
     sourceIds: ["iptc-standard"],
   },
 ];

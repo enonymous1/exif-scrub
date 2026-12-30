@@ -48,10 +48,18 @@ external font or script.
 | --- | --- |
 | <img src="screenshots/layers-mobile-dark.png" alt="Layers mobile dark" width="260"> | <img src="screenshots/layers-mobile-light.png" alt="Layers mobile light" width="260"> |
 
+| Failures, desktop (dark) | Failures, desktop (light) |
+| --- | --- |
+| ![Failures desktop dark](screenshots/failures-desktop-dark.png) | ![Failures desktop light](screenshots/failures-desktop-light.png) |
+
+| Failures, mobile (dark) | Failures, mobile (light) |
+| --- | --- |
+| <img src="screenshots/failures-mobile-dark.png" alt="Failures mobile dark" width="260"> | <img src="screenshots/failures-mobile-light.png" alt="Failures mobile light" width="260"> |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 16 shots). See
+history views, dark and light, 20 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history

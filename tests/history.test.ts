@@ -5,6 +5,7 @@ import { readText } from "./helpers";
 import {
   COMPARISON,
   CONCERNS,
+  FAILURE_CONSEQUENCES,
   GOOD_USES,
   SOURCES,
   STRATA_BANDS,
@@ -15,7 +16,8 @@ import {
   WARTS,
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
-import { SAMPLE_SLICES } from "../src/lib/anatomy";
+import { ANATOMY_IFDS, SAMPLE_SLICES } from "../src/lib/anatomy";
+import { classifyField, keepSetForPreset, type MetaField } from "../src/lib/fields";
 
 const ROOT = join(__dirname, "..");
 
@@ -239,5 +241,101 @@ describe("strata stack (v0.5.8)", () => {
     expect(strataCss).toContain("border-left: 3px dashed var(--muted)");
     // Full-width text: no width cap on the figure or its caption.
     expect(strataCss).not.toMatch(/max-width/);
+  });
+});
+
+describe("what failed card grid (v0.5.9)", () => {
+  it("eight cards, closed consequence set, one response each", () => {
+    expect(WARTS).toHaveLength(8);
+    const known = new Set<string>(FAILURE_CONSEQUENCES);
+    const glyphs = new Set<string>();
+    for (const wart of WARTS) {
+      expect(known.has(wart.consequence), wart.title).toBe(true);
+      expect(wart.response.length, wart.title).toBeGreaterThan(20);
+      expect(wart.response, wart.title).toMatch(
+        /Share-safe|Strip everything|Custom|Edit-only|verification panel|tool warns/,
+      );
+      // Response extracted, not repeated in the body.
+      expect(wart.body, wart.title).not.toContain(wart.response);
+      glyphs.add(wart.glyph);
+    }
+    expect(glyphs.size).toBe(8);
+    const counts = new Map<string, number>();
+    for (const wart of WARTS) counts.set(wart.consequence, (counts.get(wart.consequence) ?? 0) + 1);
+    expect(counts.get("Leak")).toBe(2);
+    expect(counts.get("Wrong display")).toBe(2);
+    expect(counts.get("Lost credit")).toBe(2);
+    expect(counts.get("Forgeable")).toBe(1);
+    expect(counts.get("Stale copy")).toBe(1);
+  });
+
+  it("date chips only on the two dated entries", () => {
+    const chipped = WARTS.filter((wart) => wart.dateChip);
+    expect(chipped.map((wart) => wart.dateChip)).toEqual([
+      "Fixed in Exif 2.31, 2016",
+      "Fixed in Exif 3.0, 2023",
+    ]);
+  });
+
+  it("response lines match shipped preset behavior", () => {
+    const byGlyph = new Map(WARTS.map((wart) => [wart.glyph, wart]));
+    const ifd = (label: string) => ANATOMY_IFDS.find((block) => block.label === label);
+    // MakerNote and thumbnail: Share-safe drops, Edit-only keeps.
+    expect(ifd("MakerNote")?.states["share-safe"].tone).toBe("drop");
+    expect(ifd("MakerNote")?.states["edit-only"].tone).toBe("keep");
+    expect(byGlyph.get("blob")?.response).toContain("Share-safe removes the whole MakerNote");
+    expect(ifd("1st IFD")?.states["share-safe"].sub).toContain("thumbnail removed");
+    expect(byGlyph.get("thumbnail")?.response).toContain("drops the 1st IFD thumbnail");
+    // Orientation is low risk, so Share-safe keeps it; the tool
+    // warns on removal (copy present in App).
+    expect(classifyField("Orientation", "Exposure & image").risk).toBe("low");
+    const app = readText(join(ROOT, "src/App.tsx"));
+    expect(app).toContain("Orientation is marked for removal");
+    expect(byGlyph.get("rotate")?.response).toContain("warns before you remove it");
+    // Timestamps medium: Share-safe removes, Edit-only keeps.
+    expect(classifyField("DateTimeOriginal", "Dates & software").risk).toBe("medium");
+    // Attribution vs location under presets, via the real keep set:
+    // Share-safe drops both, Edit-only keeps both, and a Custom
+    // keep set can keep Artist while dropping GPS.
+    const field = (id: string, name: string, group: string): MetaField => ({
+      id,
+      group,
+      name,
+      label: name,
+      value: "x",
+      risk: classifyField(name, group).risk,
+      riskReason: "",
+      removal: { kind: "exif-tag", ifd: "0th", tag: 0 },
+    });
+    const fields = [
+      field("artist", "Artist", "Description & rights"),
+      field("gps", "GPSLatitude", "Location (GPS)"),
+      field("orientation", "Orientation", "Exposure & image"),
+    ];
+    const shareSafe = keepSetForPreset(fields, "share-safe");
+    expect(shareSafe.has("artist")).toBe(false);
+    expect(shareSafe.has("gps")).toBe(false);
+    expect(shareSafe.has("orientation")).toBe(true);
+    const editOnly = keepSetForPreset(fields, "edit-only");
+    expect(editOnly.has("artist")).toBe(true);
+    expect(byGlyph.get("rights")?.response).toContain("Edit-only and Custom keep attribution");
+    expect(byGlyph.get("text")?.response).toContain("Custom or Edit-only keeps credit");
+  });
+
+  it("card CSS: grid, anchored response, no borrowed color tokens", () => {
+    const css = readText(join(ROOT, "src/styles.css"));
+    const cardCss = [...css.matchAll(/\.failure[^{]*\{[^}]*\}/g)]
+      .map((match) => match[0])
+      .join("\n");
+    expect(cardCss.length).toBeGreaterThan(500);
+    expect(cardCss).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(cardCss).toContain("margin-top: auto !important");
+    expect(cardCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    expect(cardCss).not.toMatch(/max-width/);
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("<FailureCards items={WARTS} />");
+    // Good uses unchanged: still the plain note list.
+    expect(page).toContain("<NoteList items={GOOD_USES} />");
+    expect(page).toContain('aria-hidden="true"');
   });
 });

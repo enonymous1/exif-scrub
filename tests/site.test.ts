@@ -63,7 +63,7 @@ describe("screenshot manifest guard", () => {
       axe: { label: string; violations: unknown[] }[];
       externalRequests: string[];
     };
-    expect(manifest.shots).toHaveLength(16);
+    expect(manifest.shots).toHaveLength(20);
     for (const shot of manifest.shots) {
       expect(existsSync(join(ROOT, shot.file))).toBe(true);
       expect(shot.userAgent.length).toBeGreaterThan(10);
@@ -76,7 +76,7 @@ describe("screenshot manifest guard", () => {
         expect(shot.device).toBe("Desktop Chrome");
       }
     }
-    expect(manifest.axe).toHaveLength(16);
+    expect(manifest.axe).toHaveLength(20);
     for (const result of manifest.axe) {
       expect(result.violations).toEqual([]);
     }
@@ -97,6 +97,10 @@ describe("screenshot manifest guard", () => {
       "screenshots/layers-desktop-light.png",
       "screenshots/layers-mobile-dark.png",
       "screenshots/layers-mobile-light.png",
+      "screenshots/failures-desktop-dark.png",
+      "screenshots/failures-desktop-light.png",
+      "screenshots/failures-mobile-dark.png",
+      "screenshots/failures-mobile-light.png",
     ]) {
       expect(files).toContain(expected);
     }
@@ -112,7 +116,7 @@ describe("README gallery guard", () => {
         [...line.matchAll(/screenshots\/([a-z-]+)\.png/g)].map((m) => m[1]),
       );
 
-  it("embeds all 16 screenshots, paired dark/light per form factor", () => {
+  it("embeds all 20 screenshots, paired dark/light per form factor", () => {
     expect(galleryRows()).toEqual([
       ["desktop-dark", "desktop-light"],
       ["mobile-dark", "mobile-light"],
@@ -122,6 +126,8 @@ describe("README gallery guard", () => {
       ["timeline-mobile-dark", "timeline-mobile-light"],
       ["layers-desktop-dark", "layers-desktop-light"],
       ["layers-mobile-dark", "layers-mobile-light"],
+      ["failures-desktop-dark", "failures-desktop-light"],
+      ["failures-mobile-dark", "failures-mobile-light"],
     ]);
   });
 
@@ -137,6 +143,8 @@ describe("README gallery guard", () => {
       "timeline-mobile-light",
       "layers-mobile-dark",
       "layers-mobile-light",
+      "failures-mobile-dark",
+      "failures-mobile-light",
     ]) {
       const img = readme.match(
         new RegExp(`<img src="screenshots/${file}\\.png"[^>]*>`),

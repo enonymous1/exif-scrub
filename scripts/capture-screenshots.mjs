@@ -12,6 +12,7 @@
  *   screenshots/history-{desktop,mobile}-{dark,light}.png (anatomy)
  *   screenshots/timeline-{desktop,mobile}-{dark,light}.png
  *   screenshots/layers-{desktop,mobile}-{dark,light}.png (strata)
+ *   screenshots/failures-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -172,6 +173,10 @@ async function main() {
     { name: "layers-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "layers" },
     { name: "layers-mobile-dark", device: "Pixel 7", scheme: "dark", view: "layers" },
     { name: "layers-mobile-light", device: "Pixel 7", scheme: "light", view: "layers" },
+    { name: "failures-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "failures" },
+    { name: "failures-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "failures" },
+    { name: "failures-mobile-dark", device: "Pixel 7", scheme: "dark", view: "failures" },
+    { name: "failures-mobile-light", device: "Pixel 7", scheme: "light", view: "failures" },
   ];
 
   try {
@@ -221,6 +226,8 @@ async function main() {
                 ? isMobile
                   ? ".strata"
                   : "#history-alternatives"
+                : view === "failures"
+                  ? "#history-warts"
                 : isMobile
                   ? "#anatomy-detail"
                   : ".anatomy-scroll",

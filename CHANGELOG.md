@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.5.9 - 2026-12-30
+
+- What failed becomes a card catalog: eight failure cards, two
+  columns on desktop and one on mobile, each with a hand-drawn
+  glyph, a consequence tag (Leak, Wrong display, Forgeable,
+  Lost credit, Stale copy), the sourced body, and a response
+  line naming what this tool does about it. Response sentences
+  were extracted from the bodies where they already existed,
+  not repeated, and are guard-tested against shipped preset
+  behavior (Share-safe removing MakerNote and the thumbnail,
+  the Orientation removal warning, Edit-only and Custom
+  keeping attribution while location is removed). Date chips
+  appear only on the two entries with a real fix date
+  (timezone, Exif 2.31 in 2016; UTF-8 text, Exif 3.0 in
+  2023); the other six are ongoing failure modes, so the
+  section gets no timeline treatment. Neutral slate outline
+  tags, so anatomy, risk, and timeline colors keep their
+  meanings. Good uses is unchanged.
+- Screenshot set grows to 20 with failures desktop/mobile
+  pairs, dark and light, README rows paired like with like.
+
 ## v0.5.8 - 2026-12-30
 
 - The layers section gets its figure: a strata stack above the
