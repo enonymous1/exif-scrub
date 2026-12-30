@@ -1,3 +1,15 @@
+import { useState } from "react";
+import {
+  ANATOMY_DESCRIPTIONS,
+  ANATOMY_FOOTNOTES,
+  ANATOMY_IFDS,
+  ANATOMY_LEGEND,
+  ANATOMY_SEGMENTS,
+  ANATOMY_TABLE,
+  type AnatomyBlock,
+  type AnatomyPreset,
+} from "../lib/anatomy";
+import { PRESET_DESCRIPTIONS, PRESET_LABELS } from "../lib/fields";
 import {
   COMPARISON,
   CONCERNS,
@@ -44,27 +56,10 @@ function NoteList({ items }: { items: NoteItem[] }) {
 }
 
 /* JPEG anatomy diagram. Theme-aware via currentColor/CSS variables;
-   the table below it carries the same information as text. */
-const ANATOMY_BLOCKS = [
-  { label: "SOI", sub: "start", tone: "keep" },
-  { label: "APP0 JFIF", sub: "kept", tone: "keep" },
-  { label: "APP1 EXIF", sub: "rebuilt", tone: "rebuild" },
-  { label: "APP1 XMP", sub: "dropped*", tone: "drop" },
-  { label: "APP13 IPTC", sub: "dropped*", tone: "drop" },
-  { label: "APP2 ICC", sub: "kept*", tone: "keep" },
-  { label: "SOS scan", sub: "pixels, byte-identical", tone: "pixels" },
-  { label: "EOI", sub: "end", tone: "keep" },
-] as const;
-const ANATOMY_IFDS = [
-  { label: "0th IFD", sub: "make, model, orientation", tone: "mixed" },
-  { label: "Exif IFD", sub: "exposure kept · serials removed", tone: "mixed" },
-  { label: "GPS IFD", sub: "removed", tone: "drop" },
-  { label: "MakerNote", sub: "removed", tone: "drop" },
-  { label: "1st IFD", sub: "thumbnail removed", tone: "drop" },
-] as const;
-
-function AnatomyDiagram() {
-  const blocks = ANATOMY_BLOCKS;
+   the table below it carries the same information as text. Block
+   states come from lib/anatomy.ts, derived from export behavior. */
+function AnatomyDiagram({ preset }: { preset: AnatomyPreset }) {
+  const blocks = ANATOMY_SEGMENTS;
   const ifds = ANATOMY_IFDS;
   const boxW = 118;
   const gap = 8;
@@ -77,20 +72,15 @@ function AnatomyDiagram() {
       aria-labelledby="anatomy-title anatomy-desc"
     >
       <title id="anatomy-title">Anatomy of a JPEG file and its EXIF block</title>
-      <desc id="anatomy-desc">
-        A JPEG is a sequence of segments. Share-safe rebuilds the APP1 EXIF
-        segment keeping camera settings and removing GPS, MakerNote, and the
-        embedded thumbnail; drops XMP and IPTC segments; and copies the
-        compressed SOS pixel data byte for byte.
-      </desc>
+      <desc id="anatomy-desc">{ANATOMY_DESCRIPTIONS[preset]}</desc>
       {blocks.map((block, i) => (
-        <g key={block.label} className={`anatomy-box tone-${block.tone}`}>
+        <g key={block.label} className={`anatomy-box tone-${block.states[preset].tone}`}>
           <rect x={i * (boxW + gap)} y={8} width={boxW} height={58} rx={9} />
           <text x={i * (boxW + gap) + boxW / 2} y={34} textAnchor="middle" className="anatomy-label">
             {block.label}
           </text>
           <text x={i * (boxW + gap) + boxW / 2} y={53} textAnchor="middle" className="anatomy-sub">
-            {block.sub}
+            {block.states[preset].sub}
           </text>
         </g>
       ))}
@@ -108,19 +98,19 @@ function AnatomyDiagram() {
         const total = ifds.length * w + (ifds.length - 1) * gap;
         const x = (width - total) / 2 + i * (w + gap);
         return (
-          <g key={ifd.label} className={`anatomy-box tone-${ifd.tone}`}>
+          <g key={ifd.label} className={`anatomy-box tone-${ifd.states[preset].tone}`}>
             <rect x={x} y={122} width={w} height={58} rx={9} />
             <text x={x + w / 2} y={148} textAnchor="middle" className="anatomy-label">
               {ifd.label}
             </text>
             <text x={x + w / 2} y={167} textAnchor="middle" className="anatomy-sub">
-              {ifd.sub}
+              {ifd.states[preset].sub}
             </text>
           </g>
         );
       })}
       <text x={width / 2} y={202} textAnchor="middle" className="anatomy-caption">
-        * XMP/IPTC/ICC follow your field selections; Share-safe drops XMP/IPTC and keeps ICC color.
+        {ANATOMY_FOOTNOTES[preset]}
       </text>
     </svg>
   );
@@ -128,21 +118,27 @@ function AnatomyDiagram() {
 
 /* Stacked anatomy for narrow screens: same blocks, vertical stack,
    no sideways scrolling. CSS shows exactly one of the two diagrams. */
-function AnatomyDiagramStacked() {
+function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
   const width = 360;
   const rowH = 46;
   const gap = 6;
   const captionH = 34;
-  const blocksH = ANATOMY_BLOCKS.length * (rowH + gap);
+  const blocksH = ANATOMY_SEGMENTS.length * (rowH + gap);
   const ifdsY = blocksH + captionH;
   const ifdsH = ANATOMY_IFDS.length * (rowH + gap);
-  const height = ifdsY + ifdsH + 44;
-  const row = (
-    block: { label: string; sub: string; tone: string },
-    y: number,
-    indent: number,
-  ) => (
-    <g key={`${block.label}-${y}`} className={`anatomy-box tone-${block.tone}`}>
+  const height = ifdsY + ifdsH + 26 + 18 * 3;
+  const footnote = ANATOMY_FOOTNOTES[preset];
+  const footnoteLines: string[] = [];
+  for (const word of footnote.split(" ")) {
+    const last = footnoteLines[footnoteLines.length - 1];
+    if (last && last.length + word.length + 1 <= 48) {
+      footnoteLines[footnoteLines.length - 1] = `${last} ${word}`;
+    } else {
+      footnoteLines.push(word);
+    }
+  }
+  const row = (block: AnatomyBlock, y: number, indent: number) => (
+    <g key={`${block.label}-${y}`} className={`anatomy-box tone-${block.states[preset].tone}`}>
       <rect x={indent} y={y} width={width - indent} height={rowH} rx={9} />
       <text x={indent + 14} y={y + rowH / 2 + 5} className="anatomy-label">
         {block.label}
@@ -153,7 +149,7 @@ function AnatomyDiagramStacked() {
         textAnchor="end"
         className="anatomy-sub"
       >
-        {block.sub}
+        {block.states[preset].sub}
       </text>
     </g>
   );
@@ -167,24 +163,90 @@ function AnatomyDiagramStacked() {
       <title id="anatomy-title-stacked">
         Anatomy of a JPEG file and its EXIF block
       </title>
-      <desc id="anatomy-desc-stacked">
-        A JPEG is a sequence of segments. Share-safe rebuilds the APP1 EXIF
-        segment keeping camera settings and removing GPS, MakerNote, and
-        the embedded thumbnail; drops XMP and IPTC segments; and copies
-        the compressed SOS pixel data byte for byte.
-      </desc>
-      {ANATOMY_BLOCKS.map((block, i) => row(block, i * (rowH + gap), 0))}
+      <desc id="anatomy-desc-stacked">{ANATOMY_DESCRIPTIONS[preset]}</desc>
+      {ANATOMY_SEGMENTS.map((block, i) => row(block, i * (rowH + gap), 0))}
       <text x={width / 2} y={blocksH + 22} textAnchor="middle" className="anatomy-caption">
         Inside APP1 EXIF: TIFF tag directories (IFDs)
       </text>
       {ANATOMY_IFDS.map((ifd, i) => row(ifd, ifdsY + i * (rowH + gap), 28))}
-      <text x={width / 2} y={height - 22} textAnchor="middle" className="anatomy-caption">
-        * XMP/IPTC/ICC follow your field selections;
-      </text>
-      <text x={width / 2} y={height - 4} textAnchor="middle" className="anatomy-caption">
-        Share-safe drops XMP/IPTC, keeps ICC color.
-      </text>
+      {footnoteLines.map((line, i) => (
+        <text
+          key={line}
+          x={width / 2}
+          y={ifdsY + ifdsH + 24 + i * 18}
+          textAnchor="middle"
+          className="anatomy-caption"
+        >
+          {line}
+        </text>
+      ))}
     </svg>
+  );
+}
+
+function AnatomySection() {
+  const [preset, setPreset] = useState<AnatomyPreset>("share-safe");
+  return (
+    <section className="card history-section" aria-labelledby="history-anatomy">
+      <h2 id="history-anatomy">Anatomy of a JPEG</h2>
+      <p className="anatomy-intro">
+        A JPEG is a sequence of marker segments. Metadata lives in the
+        APPn segments before the compressed pixel data (the SOS scan),
+        which is why metadata can be removed or rebuilt without touching
+        image quality: exif-scrub splices segments and copies the scan
+        byte for byte, then re-parses the result to prove it. Pick a
+        preset to see what it does to each block.
+      </p>
+      <div className="preset-row anatomy-presets" role="group" aria-label="Anatomy preset">
+        {(Object.keys(PRESET_LABELS) as AnatomyPreset[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={preset === key ? "button preset active" : "button preset"}
+            aria-pressed={preset === key}
+            onClick={() => setPreset(key)}
+          >
+            {PRESET_LABELS[key]}
+          </button>
+        ))}
+      </div>
+      <p className="preset-description" aria-live="polite">
+        {PRESET_DESCRIPTIONS[preset]}
+      </p>
+      <ul className="anatomy-legend" aria-label="Diagram color legend">
+        {ANATOMY_LEGEND.map((item) => (
+          <li key={item.tone}>
+            <span className={`anatomy-swatch tone-${item.tone}`} aria-hidden="true" />
+            {item.label}
+          </li>
+        ))}
+      </ul>
+      <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
+        <AnatomyDiagram preset={preset} />
+        <AnatomyDiagramStacked preset={preset} />
+      </div>
+      <div className="table-scroll" tabIndex={0}>
+        <table className="history-table">
+          <caption>What {PRESET_LABELS[preset]} does to each block</caption>
+          <thead>
+            <tr>
+              <th scope="col">Block</th>
+              <th scope="col">Contains</th>
+              <th scope="col">{PRESET_LABELS[preset]}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ANATOMY_TABLE.map((row) => (
+              <tr key={row.block}>
+                <td>{row.block}</td>
+                <td>{row.contains}</td>
+                <td>{row.states[preset]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -230,42 +292,7 @@ export function HistoryPage({ headingRef }: { headingRef: React.RefObject<HTMLHe
         </p>
       </section>
 
-      <section className="card history-section" aria-labelledby="history-anatomy">
-        <h2 id="history-anatomy">Anatomy of a JPEG</h2>
-        <p>
-          A JPEG is a sequence of marker segments. Metadata lives in the
-          APPn segments before the compressed pixel data (the SOS scan),
-          which is why metadata can be removed or rebuilt without touching
-          image quality: exif-scrub splices segments and copies the scan
-          byte for byte, then re-parses the result to prove it.
-        </p>
-        <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
-          <AnatomyDiagram />
-          <AnatomyDiagramStacked />
-        </div>
-        <div className="table-scroll" tabIndex={0}>
-          <table className="history-table">
-            <caption>What Share-safe does to each block</caption>
-            <thead>
-              <tr>
-                <th scope="col">Block</th>
-                <th scope="col">Contains</th>
-                <th scope="col">Share-safe</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>APP1 EXIF: 0th/Exif IFD</td><td>Make, model, orientation, exposure, timestamps, serials</td><td>Rebuilt: settings kept, identity/time removed</td></tr>
-              <tr><td>APP1 EXIF: GPS IFD</td><td>Latitude, longitude, altitude, direction, fix time</td><td>Removed</td></tr>
-              <tr><td>APP1 EXIF: MakerNote</td><td>Proprietary vendor blob, often a second serial copy</td><td>Removed</td></tr>
-              <tr><td>APP1 EXIF: 1st IFD</td><td>Embedded thumbnail preview</td><td>Removed</td></tr>
-              <tr><td>APP1 XMP</td><td>Descriptions, rights, edit history, mirrored GPS</td><td>Dropped</td></tr>
-              <tr><td>APP13 IPTC</td><td>Creator, credit, copyright, caption</td><td>Dropped (keep via Custom for credit)</td></tr>
-              <tr><td>APP2 ICC</td><td>Color profile</td><td>Kept, so colors stay correct</td></tr>
-              <tr><td>SOS scan</td><td>Compressed pixels</td><td>Copied byte-identical, verified</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <AnatomySection />
 
       <section className="card history-section" aria-labelledby="history-alternatives">
         <h2 id="history-alternatives">Alternatives, really layers</h2>

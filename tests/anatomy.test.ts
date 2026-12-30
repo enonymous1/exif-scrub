@@ -1,0 +1,134 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  ANATOMY_DESCRIPTIONS,
+  ANATOMY_FOOTNOTES,
+  ANATOMY_IFDS,
+  ANATOMY_LEGEND,
+  ANATOMY_SEGMENTS,
+  ANATOMY_TABLE,
+  type AnatomyPreset,
+} from "../src/lib/anatomy";
+
+const ROOT = join(__dirname, "..");
+const PRESETS: AnatomyPreset[] = ["share-safe", "strip-all", "edit-only"];
+
+function segment(label: string) {
+  const block = ANATOMY_SEGMENTS.find((entry) => entry.label === label);
+  if (!block) throw new Error(`missing segment ${label}`);
+  return block;
+}
+function ifd(label: string) {
+  const block = ANATOMY_IFDS.find((entry) => entry.label === label);
+  if (!block) throw new Error(`missing IFD ${label}`);
+  return block;
+}
+
+describe("anatomy per-preset block states", () => {
+  it("matches export behavior for the EXIF segment", () => {
+    expect(segment("APP1 EXIF").states["share-safe"].tone).toBe("rebuild");
+    expect(segment("APP1 EXIF").states["strip-all"]).toEqual({
+      sub: "dropped",
+      tone: "drop",
+    });
+    expect(segment("APP1 EXIF").states["edit-only"].tone).toBe("keep");
+  });
+
+  it("ICC is kept by Share-safe and Edit only, dropped by Strip everything", () => {
+    expect(segment("APP2 ICC").states["share-safe"].tone).toBe("keep");
+    expect(segment("APP2 ICC").states["strip-all"].tone).toBe("drop");
+    expect(segment("APP2 ICC").states["edit-only"].tone).toBe("keep");
+  });
+
+  it("XMP and IPTC drop under Share-safe and Strip, keep under Edit only", () => {
+    for (const label of ["APP1 XMP", "APP13 IPTC"]) {
+      expect(segment(label).states["share-safe"].tone).toBe("drop");
+      expect(segment(label).states["strip-all"].tone).toBe("drop");
+      expect(segment(label).states["edit-only"].tone).toBe("keep");
+    }
+  });
+
+  it("structural blocks and pixels never change", () => {
+    for (const label of ["SOI", "EOI"]) {
+      for (const preset of PRESETS) {
+        expect(segment(label).states[preset].tone).toBe("structural");
+      }
+    }
+    for (const preset of PRESETS) {
+      expect(segment("APP0 JFIF").states[preset].tone).toBe("keep");
+      expect(segment("SOS scan").states[preset].tone).toBe("pixels");
+    }
+  });
+
+  it("IFDs: mixed/removed under Share-safe, all removed under Strip, all kept under Edit only", () => {
+    expect(ifd("0th IFD").states["share-safe"].tone).toBe("mixed");
+    expect(ifd("Exif IFD").states["share-safe"].tone).toBe("mixed");
+    for (const label of ["GPS IFD", "MakerNote", "1st IFD"]) {
+      expect(ifd(label).states["share-safe"].tone).toBe("drop");
+    }
+    for (const block of ANATOMY_IFDS) {
+      expect(block.states["strip-all"].tone).toBe("drop");
+      expect(block.states["edit-only"].tone).toBe("keep");
+    }
+  });
+
+  it("every block, footnote, description, and table row covers all presets", () => {
+    for (const block of [...ANATOMY_SEGMENTS, ...ANATOMY_IFDS]) {
+      for (const preset of PRESETS) {
+        expect(block.states[preset].sub.length).toBeGreaterThan(0);
+      }
+    }
+    for (const preset of PRESETS) {
+      expect(ANATOMY_FOOTNOTES[preset].length).toBeGreaterThan(20);
+      expect(ANATOMY_DESCRIPTIONS[preset].length).toBeGreaterThan(50);
+    }
+    for (const row of ANATOMY_TABLE) {
+      for (const preset of PRESETS) {
+        expect(row.states[preset].length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("legend names kept, rebuilt, dropped, and structural", () => {
+    expect(ANATOMY_LEGEND.map((item) => item.tone)).toEqual([
+      "keep",
+      "rebuild",
+      "drop",
+      "structural",
+    ]);
+    const labels = ANATOMY_LEGEND.map((item) => item.label).join(" ");
+    expect(labels).toContain("Kept");
+    expect(labels).toContain("Rebuilt");
+    expect(labels).toContain("Dropped");
+    expect(labels).toContain("Structural");
+  });
+});
+
+describe("anatomy switcher markup guards", () => {
+  const page = readFileSync(join(ROOT, "src/components/HistoryPage.tsx"), "utf8");
+  const css = readFileSync(join(ROOT, "src/styles.css"), "utf8");
+
+  it("switcher is real buttons with aria-pressed and a live description", () => {
+    expect(page).toContain('aria-label="Anatomy preset"');
+    expect(page).toContain("aria-pressed={preset === key}");
+    expect(page).toContain('aria-live="polite"');
+    expect(page).toContain("ANATOMY_LEGEND.map");
+    expect(page).toContain("anatomy-swatch");
+  });
+
+  it("table third column follows the selected preset", () => {
+    expect(page).toContain("What {PRESET_LABELS[preset]} does to each block");
+    expect(page).toContain("row.states[preset]");
+  });
+
+  it("anatomy intro runs full container width (no ch cap anywhere)", () => {
+    expect(page).toContain('className="anatomy-intro"');
+    expect(css).not.toMatch(/max-width:\s*[0-9]+ch/);
+  });
+
+  it("kept blocks have their own tone distinct from structural", () => {
+    expect(css).toContain(".anatomy-box.tone-keep rect");
+    expect(css).toContain(".anatomy-swatch.tone-keep");
+  });
+});

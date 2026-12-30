@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.5.1 - 2026-12-29
+
+Interactive anatomy preset switcher on the Background & history
+page, plus a full text-width parity sweep.
+
+- The JPEG anatomy diagram now has Share-safe / Strip everything /
+  Edit only buttons (same preset row language as the tool).
+  Switching recolors every segment and IFD block, updates captions,
+  the footnote, the table's third column, and the diagram's
+  accessible description. Per-preset states are derived from actual
+  export behavior and guard-tested: Strip everything drops the
+  whole EXIF segment and the ICC profile; Edit only keeps every
+  block; Share-safe rebuilds EXIF, drops XMP/IPTC, keeps ICC.
+- One-line color legend added: Kept, Rebuilt (part kept, part
+  removed), Dropped, Structural (always copied). Kept blocks get
+  their own green tone, distinct from structural gray; caption text
+  still carries the state for colorblind readers.
+- Text-width parity: every ch-based max-width cap removed (dropzone
+  subtext 58ch, history section text 72ch, advice list 72ch, source
+  list 85ch). Body, intro, and section text now runs the full
+  container width on both tabs. A guard test fails if a ch cap
+  returns; px caps remain only for the 1180px container and the
+  420px/480px edit-field components, allowlisted with reasons.
+
 ## v0.5.0 - 2026-12-29
 
 ExifReader reader swap, second of the two library replacements

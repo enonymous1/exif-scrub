@@ -190,6 +190,19 @@ async function main() {
           null,
           { timeout: 15000 },
         );
+        // Frame the anatomy section: preset switcher, legend, and
+        // diagram (Share-safe default) in both form factors.
+        await page.evaluate(() => {
+          const main = document.querySelector(".main");
+          const target = document.querySelector("#history-anatomy");
+          if (!main || !target) return;
+          const top =
+            target.getBoundingClientRect().top -
+            main.getBoundingClientRect().top +
+            main.scrollTop -
+            16;
+          main.scrollTo({ top });
+        });
       } else {
         await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
         await page.waitForFunction(

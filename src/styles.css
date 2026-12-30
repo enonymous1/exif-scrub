@@ -318,7 +318,6 @@ code {
 }
 .dropzone-sub {
   margin: 0 auto;
-  max-width: 58ch;
   color: var(--muted);
 }
 .sample-row {
@@ -818,9 +817,46 @@ a {
   flex-direction: column;
   gap: 1.25rem;
 }
-.history-section > p,
-.history-section li p {
-  max-width: 72ch;
+/* No ch-based text caps anywhere: body/intro/section text runs the
+   full container width (standing preference, guard-tested). Only
+   component constraints (inputs, preview, container) cap width. */
+.anatomy-presets {
+  margin-top: 1rem;
+}
+.anatomy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.anatomy-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.anatomy-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-muted);
+  flex: none;
+}
+.anatomy-swatch.tone-keep {
+  background: var(--risk-low-bg);
+  border-color: var(--risk-low-fg);
+}
+.anatomy-swatch.tone-rebuild {
+  background: var(--risk-medium-bg);
+  border-color: var(--risk-medium-fg);
+}
+.anatomy-swatch.tone-drop {
+  background: var(--risk-high-bg);
+  border-color: var(--risk-high-fg);
 }
 .history-section h2 {
   font-size: 1.35rem;
@@ -896,6 +932,16 @@ a {
   fill: var(--surface-muted);
   stroke: var(--border);
   stroke-width: 1.5;
+  transition: fill 0.25s ease, stroke 0.25s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anatomy-box rect {
+    transition: none;
+  }
+}
+.anatomy-box.tone-keep rect {
+  fill: var(--risk-low-bg);
+  stroke: var(--risk-low-fg);
 }
 .anatomy-box.tone-drop rect {
   fill: var(--risk-high-bg);
@@ -978,7 +1024,6 @@ a {
   display: grid;
   gap: 0.7rem;
   color: var(--muted);
-  max-width: 72ch;
 }
 .advice-list strong {
   color: var(--fg);
@@ -993,7 +1038,6 @@ a {
   padding-left: 1.4rem;
   display: grid;
   gap: 0.5rem;
-  max-width: 85ch;
 }
 .source-list li:target {
   background: var(--surface-muted);
