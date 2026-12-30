@@ -195,7 +195,7 @@ describe("definitions expanded in place (v0.5.4)", () => {
       "International Color Consortium",
       "Start of Scan",
       "0th IFD is the main directory",
-      "1st IFD is the second directory",
+      "1st IFD, the second directory",
     ]) {
       expect(text).toContain(term);
     }
