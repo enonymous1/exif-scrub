@@ -314,12 +314,12 @@ export const STRATA_BANDS: StrataBand[] = [
   {
     name: "C2PA Content Credentials",
     placement: "seal",
-    role: "Signed provenance manifest stored in the file (JUMBF box), signed over the content",
+    role: "Provenance manifest in a JUMBF box, signed over the content",
   },
   {
     name: "PNG text chunks",
     placement: "detached",
-    role: "Free-form text chunks, in PNG files instead of a JPEG",
+    role: "Free-form key/value text: tEXt, zTXt, iTXt, plus eXIf",
   },
 ];
 

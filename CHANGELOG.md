@@ -18,6 +18,14 @@
   order are guard-tested against the comparison data.
 - Screenshot set grows to 16 with layers desktop/mobile pairs,
   dark and light, README rows paired like with like.
+- Strata polish from screenshot review: the C2PA band copy is
+  shortened so Signed stays on the band's single desktop line
+  like every other band; a dashed rail down the left of the
+  EXIF to XMP rows ticks into both "GPS lives here" bands with
+  the duplication note directly under XMP, instead of a stub
+  under the whole stack; the PNG band names its chunk types
+  (tEXt, zTXt, iTXt, eXIf) instead of repeating the detached
+  container's "In PNG files instead" label.
 
 ## v0.5.7 - 2026-12-30
 

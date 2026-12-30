@@ -199,8 +199,19 @@ describe("strata stack (v0.5.8)", () => {
     const byName = new Map(STRATA_BANDS.map((band) => [band.name, band.role]));
     expect(byName.get("C2PA Content Credentials")).toContain("JUMBF box");
     expect(byName.get("C2PA Content Credentials")).toContain("signed over the content");
+    // Short enough that the seal band stays one line on desktop
+    // like every other band (it wrapped Signed to a second line
+    // at the original 84 characters).
+    expect(byName.get("C2PA Content Credentials")?.length).toBeLessThan(70);
     expect(byName.get("ICC profile")).toContain("not a claim about the scene");
-    expect(byName.get("PNG text chunks")).toContain("in PNG files instead");
+    // Band copy names the chunk types; the detached container
+    // label carries the "in PNG files instead" caveat, so the
+    // band must not repeat it.
+    expect(byName.get("PNG text chunks")).toContain("tEXt");
+    expect(byName.get("PNG text chunks")).toContain("zTXt");
+    expect(byName.get("PNG text chunks")).toContain("iTXt");
+    expect(byName.get("PNG text chunks")).toContain("eXIf");
+    expect(byName.get("PNG text chunks")).not.toContain("instead");
     const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
     expect(page).toContain("In PNG files instead");
     expect(page).toContain("GPS written here and here: scrubbing one leaves the other.");
@@ -223,6 +234,9 @@ describe("strata stack (v0.5.8)", () => {
       .join("\n");
     expect(strataCss.length).toBeGreaterThan(500);
     expect(strataCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    // The GPS duplication rail is dashed slate structure.
+    expect(strataCss).toContain(".strata-rail");
+    expect(strataCss).toContain("border-left: 3px dashed var(--muted)");
     // Full-width text: no width cap on the figure or its caption.
     expect(strataCss).not.toMatch(/max-width/);
   });

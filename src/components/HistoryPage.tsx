@@ -813,19 +813,33 @@ function LayersStrata() {
     >
       <div className="strata-file">
         <p className="strata-file-label">One photo file, several layers at once</p>
-        <ul className="strata-bands">
-          {fileBands.map((band) => (
-            <StrataBandRow key={band.name} band={band} />
-          ))}
-        </ul>
-        <p className="strata-duplication">
-          GPS written here and here: scrubbing one leaves the other.
-        </p>
-        {sealBand && (
-          <ul className="strata-bands strata-seal-bands">
-            <StrataBandRow band={sealBand} />
+        {/* The dashed rail runs down the left of the EXIF to XMP
+            bands with a tick into each GPS band, so the duplication
+            note directly under XMP reads as tied to those two rows,
+            not as a caption under the whole stack. */}
+        <div className="strata-stack">
+          <div className="strata-rail-group">
+            <span className="strata-rail" aria-hidden="true" />
+            <ul className="strata-bands">
+              {fileBands.slice(0, 3).map((band) => (
+                <StrataBandRow key={band.name} band={band} />
+              ))}
+            </ul>
+          </div>
+          <p className="strata-duplication">
+            GPS written here and here: scrubbing one leaves the other.
+          </p>
+          <ul className="strata-bands strata-bands-tail">
+            {fileBands.slice(3).map((band) => (
+              <StrataBandRow key={band.name} band={band} />
+            ))}
           </ul>
-        )}
+          {sealBand && (
+            <ul className="strata-bands strata-seal-bands">
+              <StrataBandRow band={sealBand} />
+            </ul>
+          )}
+        </div>
       </div>
       {detachedBand && (
         <div className="strata-detached">

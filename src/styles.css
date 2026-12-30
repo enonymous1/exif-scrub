@@ -1265,14 +1265,58 @@ a {
 .strata-risk {
   color: var(--muted);
 }
-.strata-duplication {
-  margin: 0.6rem 0 0;
-  padding-left: 0.8rem;
+/* Rail column: every band in the file outline indents by the
+   same amount so left edges stay aligned, and the dashed rail
+   spans the EXIF to XMP rows with a tick into each GPS band. */
+.strata-stack {
+  display: grid;
+  gap: 0.45rem;
+  padding-left: 1.15rem;
+}
+.strata-rail-group {
+  position: relative;
+}
+.strata-rail {
+  position: absolute;
+  left: -0.85rem;
+  top: 1.3rem;
+  bottom: 1.3rem;
   border-left: 3px dashed var(--muted);
+}
+.strata-rail::before,
+.strata-rail::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 0.65rem;
+  border-top: 3px dashed var(--muted);
+}
+.strata-rail::before {
+  top: -3px;
+}
+.strata-rail::after {
+  bottom: -3px;
+}
+.strata-duplication {
+  position: relative;
+  margin: 0;
   font-weight: 600;
 }
+.strata-duplication::before {
+  content: "";
+  position: absolute;
+  left: -0.85rem;
+  top: 0.65em;
+  width: 0.65rem;
+  border-top: 3px dashed var(--muted);
+}
+/* ICC is the fourth file band but first in its list after the
+   duplication note, so it keeps the even-row surface. */
+.strata-bands-tail .strata-band {
+  background: var(--surface);
+}
 .strata-seal-bands {
-  margin-top: 0.6rem;
+  margin-top: 0.15rem;
 }
 .strata-band-seal {
   border: 1.5px solid var(--fg);
