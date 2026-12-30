@@ -31,20 +31,43 @@ export interface JpegSegment {
   payloadEnd: number;
 }
 
-const MARKER_SOS = 0xda;
-const MARKER_EOI = 0xd9;
+/* Marker codes and payload identifiers the parser classifies by.
+   Exported so the history anatomy detail panel and its guard
+   tests read the same constants the parser uses, not copies. */
+export const JPEG_MARKERS = {
+  soi: 0xd8,
+  app0: 0xe0,
+  app1: 0xe1,
+  app2: 0xe2,
+  app13: 0xed,
+  sos: 0xda,
+  eoi: 0xd9,
+} as const;
+
+export const SEGMENT_IDENTIFIERS = {
+  jfif: "JFIF\0",
+  jfxx: "JFXX\0",
+  exif: "Exif\0\0",
+  xmp: "http://ns.adobe.com/xap/1.0/\0",
+  xmpExtension: "http://ns.adobe.com/xmp/extension/\0",
+  icc: "ICC_PROFILE\0",
+  iptc: "Photoshop 3.0\0",
+} as const;
+
+const MARKER_SOS = JPEG_MARKERS.sos;
+const MARKER_EOI = JPEG_MARKERS.eoi;
 
 function classifyAppSegment(marker: number, bytes: Uint8Array, payloadStart: number): JpegSegmentKind {
   const head = asciiAt(bytes, payloadStart, 32);
-  if (marker === 0xe1) {
-    if (head.startsWith("Exif\0\0")) return "exif";
-    if (head.startsWith("http://ns.adobe.com/xap/1.0/")) return "xmp";
-    if (head.startsWith("http://ns.adobe.com/xmp/extension/")) return "xmp";
+  if (marker === JPEG_MARKERS.app1) {
+    if (head.startsWith(SEGMENT_IDENTIFIERS.exif)) return "exif";
+    if (head.startsWith(SEGMENT_IDENTIFIERS.xmp.slice(0, -1))) return "xmp";
+    if (head.startsWith(SEGMENT_IDENTIFIERS.xmpExtension.slice(0, -1))) return "xmp";
     return "other-app";
   }
-  if (marker === 0xe2 && head.startsWith("ICC_PROFILE\0")) return "icc";
-  if (marker === 0xed && head.startsWith("Photoshop 3.0\0")) return "iptc";
-  if (marker === 0xe0 && (head.startsWith("JFIF\0") || head.startsWith("JFXX\0"))) return "jfif";
+  if (marker === JPEG_MARKERS.app2 && head.startsWith(SEGMENT_IDENTIFIERS.icc)) return "icc";
+  if (marker === JPEG_MARKERS.app13 && head.startsWith(SEGMENT_IDENTIFIERS.iptc)) return "iptc";
+  if (marker === JPEG_MARKERS.app0 && (head.startsWith(SEGMENT_IDENTIFIERS.jfif) || head.startsWith(SEGMENT_IDENTIFIERS.jfxx))) return "jfif";
   if (marker === 0xee && head.startsWith("Adobe")) return "adobe";
   if (marker >= 0xe0 && marker <= 0xef) return "other-app";
   return "other";
@@ -56,11 +79,11 @@ function classifyAppSegment(marker: number, bytes: Uint8Array, payloadStart: num
  * interpreted, only copied.
  */
 export function parseJpeg(bytes: Uint8Array): JpegSegment[] {
-  if (bytes.length < 2 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+  if (bytes.length < 2 || bytes[0] !== 0xff || bytes[1] !== JPEG_MARKERS.soi) {
     throw new Error("Not a JPEG file (missing SOI marker).");
   }
   const segments: JpegSegment[] = [
-    { marker: 0xd8, kind: "soi", start: 0, end: 2, payloadStart: 2, payloadEnd: 2 },
+    { marker: JPEG_MARKERS.soi, kind: "soi", start: 0, end: 2, payloadStart: 2, payloadEnd: 2 },
   ];
   let pos = 2;
   while (pos + 1 < bytes.length) {
@@ -185,7 +208,7 @@ export function spliceJpeg(bytes: Uint8Array, options: SpliceOptions): Uint8Arra
   let exifPlaced = false;
   const newExif =
     options.exifPayload instanceof Uint8Array
-      ? buildJpegSegment(0xe1, options.exifPayload)
+      ? buildJpegSegment(JPEG_MARKERS.app1, options.exifPayload)
       : null;
 
   for (const segment of segments) {

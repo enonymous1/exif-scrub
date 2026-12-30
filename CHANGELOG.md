@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.6 - 2026-12-30
+
+- Anatomy segment cards open a detail panel under the diagram:
+  full name, marker hex (SOI FF D8, APP1 FF E1, SOS FF DA, and
+  the rest), identifier bytes (JFIF, Exif, the XMP namespace,
+  Photoshop 3.0, ICC_PROFILE, NUL bytes shown), what each segment
+  always and commonly contains, whether the fictional sample
+  carries it (IPTC and ICC absent, said plainly), and what the
+  selected preset does to it. The outcome follows the preset
+  switcher live, so toggling presets while reading a card updates
+  panel, card color, bar, and table together with zero geometry
+  shift. Cards are keyboard-operable buttons in both diagram
+  variants with a selected ring; Esc or Close returns focus to
+  the card. Marker and identifier strings are guard-tested
+  against the parser constants so the panel cannot drift from
+  what the tool actually matches. IFD cards stay static for now.
+  History screenshots now frame the open APP1 EXIF panel.
+
 ## v0.5.5 - 2026-12-30
 
 - Timeline era separators and category nodes, adapted from the

@@ -195,25 +195,33 @@ async function main() {
           null,
           { timeout: 15000 },
         );
-        // Frame the anatomy section: preset switcher, legend, and
-        // diagram (Share-safe default) in both form factors. Mobile
-        // aligns the preset row so the segment bar is in frame; the
-        // definitions intro alone would fill the shot.
+        if (spec.view === "history") {
+          // Key state: APP1 EXIF detail panel open under the
+          // diagram (Share-safe default), so the shot shows the
+          // selected card, marker/identifier facts, and outcome.
+          await page
+            .locator('[data-anatomy-card="APP1 EXIF"]:visible')
+            .click();
+          await page.waitForSelector("#anatomy-detail");
+        }
+        // Frame the anatomy diagram plus open panel on desktop;
+        // mobile aligns the panel with the last diagram cards
+        // above it, since the stacked diagram alone fills a shot.
         await page.evaluate(({ isMobile, view }) => {
           const main = document.querySelector(".main");
           const target = document.querySelector(
             view === "timeline"
               ? "#history-timeline"
               : isMobile
-                ? ".anatomy-presets"
-                : "#history-anatomy",
+                ? "#anatomy-detail"
+                : ".anatomy-scroll",
           );
           if (!main || !target) return;
           const top =
             target.getBoundingClientRect().top -
             main.getBoundingClientRect().top +
             main.scrollTop -
-            16;
+            (view === "history" && isMobile ? 240 : 16);
           main.scrollTo({ top });
         }, { isMobile: spec.device === "Pixel 7", view: spec.view });
       } else {

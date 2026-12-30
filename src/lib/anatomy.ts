@@ -322,3 +322,192 @@ export function sampleResultBytes(preset: AnatomyPreset): number {
     0,
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Segment card detail panel (v0.5.6)                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One detail record per segment card in the diagram (IFD cards are
+ * not interactive yet). Marker codes and identifier strings are
+ * guard-tested against the parser constants in lib/jpeg.ts, sample
+ * presence against the sample slice data above, and each preset
+ * outcome against the block state tone, so the panel cannot drift
+ * from the diagram, bar, or table. Field lists were source-checked
+ * 2026-12-30: JFIF header order (version, density unit, X/Y
+ * density, thumbnail width/height), IPTC in Photoshop resource
+ * 0x0404, ICC chunk sequence/total bytes after the identifier and
+ * the 128-byte profile header with acsp signature, and the SOS
+ * scan header layout (component count, per-component selectors,
+ * spectral selection, successive approximation).
+ */
+export interface AnatomyDetail {
+  /** Diagram card label this record belongs to. */
+  label: string;
+  fullName: string;
+  definition: string;
+  /** Second marker byte; the marker is FF followed by this byte. */
+  marker: number;
+  /** Payload identifier shown with NUL bytes as \0, or null. */
+  identifier: string | null;
+  always: string;
+  commonly: string;
+  /** In the fictional sample file, per the slice data above. */
+  inSample: boolean;
+  sampleNote: string;
+  outcomes: Record<AnatomyPreset, string>;
+}
+
+const keptEveryPreset = (what: string): Record<AnatomyPreset, string> => ({
+  "share-safe": what,
+  "strip-all": what,
+  "edit-only": what,
+});
+
+export const ANATOMY_DETAILS: AnatomyDetail[] = [
+  {
+    label: "SOI",
+    fullName: "Start of Image",
+    definition:
+      "The two bytes that open every JPEG. File-type detection reads them as the JPEG magic number; a file without them is not a JPEG.",
+    marker: 0xd8,
+    identifier: null,
+    always: "Nothing. It is a flag, not a container: no length, no payload.",
+    commonly: "Followed by APP0 JFIF or APP1 EXIF as the first segment.",
+    inSample: true,
+    sampleNote: "Present, 2 B, the first slice in the bar above.",
+    outcomes: keptEveryPreset(
+      "Structural: copied unchanged under every preset.",
+    ),
+  },
+  {
+    label: "APP0 JFIF",
+    fullName: "JPEG File Interchange Format",
+    definition:
+      "The basic JPEG header. It says how to read pixel density and may carry a small uncompressed thumbnail. An extension variant starts JFXX instead and carries a thumbnail in another form.",
+    marker: 0xe0,
+    identifier: "JFIF\\0",
+    always:
+      "A 14-byte header after the identifier, in order: JFIF version (usually 1.1 or 1.2), density unit (none, dots per inch, or dots per centimeter), X density, Y density, thumbnail width, thumbnail height.",
+    commonly:
+      "Zero thumbnail dimensions and no thumbnail in camera and phone files; density often 72 by 72, or 1 by 1 for aspect ratio only. No identity or location data, but a JFIF thumbnail, when present, is a second image copy like the EXIF thumbnail.",
+    inSample: true,
+    sampleNote: "Present, 18 B, header only with no thumbnail.",
+    outcomes: keptEveryPreset(
+      "Kept byte-for-byte under every preset, Strip everything included.",
+    ),
+  },
+  {
+    label: "APP1 EXIF",
+    fullName: "Exchangeable Image File Format",
+    definition:
+      "The camera metadata block. After the identifier sits a TIFF structure: byte order (II little-endian or MM big-endian), the number 42, and an offset to the 0th IFD. The IFD row under the diagram shows its directories.",
+    marker: 0xe1,
+    identifier: "Exif\\0\\0",
+    always:
+      "The TIFF structure; in practice a 0th IFD (make, model, orientation, resolution, software, date and time, artist, copyright) and usually an Exif IFD (exposure, ISO, focal length, timestamps, serials, MakerNote pointer).",
+    commonly:
+      "A GPS IFD, an Interop IFD, a MakerNote vendor blob, and a 1st IFD with an embedded thumbnail. One segment holds at most about 64 KB, so thumbnail and MakerNote compete for that space.",
+    inSample: true,
+    sampleNote: "Present, 4,126 B, 15.4% of the sample file.",
+    outcomes: {
+      "share-safe":
+        "Rebuilt keeping low-risk camera settings only; in the sample, 4,126 B down to 274 B.",
+      "strip-all": "Dropped: no EXIF segment is emitted at all.",
+      "edit-only":
+        "Kept byte-for-byte unless you edit a field, then rebuilt with only that change.",
+    },
+  },
+  {
+    label: "APP1 XMP",
+    fullName: "Extensible Metadata Platform",
+    definition:
+      "Adobe's XML metadata packet. It shares the APP1 marker with EXIF and is told apart by its identifier, a namespace URI ending in a NUL byte. Oversized packets continue in extension segments.",
+    marker: 0xe1,
+    identifier: "http://ns.adobe.com/xap/1.0/\\0",
+    always:
+      "An RDF/XML packet, usually wrapped in xpacket processing instructions with padding so editors can rewrite it in place.",
+    commonly:
+      "Description, creator, rights, rating, label, edit history, and EXIF/GPS values mirrored by editors, which is why scrubbing EXIF alone can leave location behind.",
+    inSample: true,
+    sampleNote: "Present, 569 B, 2.1% of the sample file.",
+    outcomes: {
+      "share-safe": "Dropped, mirrored GPS and edit history included.",
+      "strip-all": "Dropped with every other metadata segment.",
+      "edit-only": "Kept. Its contents are displayed in the tool, not edited.",
+    },
+  },
+  {
+    label: "APP13 IPTC",
+    fullName: "International Press Telecommunications Council",
+    definition:
+      "Newsroom metadata, carried inside Photoshop image resource blocks. The IPTC data itself lives in resource 0x0404, as record and dataset tagged fields.",
+    marker: 0xed,
+    identifier: "Photoshop 3.0\\0",
+    always:
+      "Photoshop resource blocks; IPTC datasets when present, such as headline, caption, byline, credit, copyright, keywords, and location shown.",
+    commonly:
+      "Credit and caption fields from newsroom workflows. Removing the segment removes legitimate credit along with anything sensitive, which is the trade-off to weigh.",
+    inSample: false,
+    sampleNote:
+      "Absent: the fictional sample has no IPTC segment, so the bar above shows none.",
+    outcomes: {
+      "share-safe": "Dropped. Keep it via Custom when credit matters.",
+      "strip-all": "Dropped, credit and copyright included.",
+      "edit-only": "Kept as written.",
+    },
+  },
+  {
+    label: "APP2 ICC",
+    fullName: "International Color Consortium profile",
+    definition:
+      "The color profile: how pixel values map to real colors. After the identifier come two bytes, this chunk's sequence number and the total chunk count, because a profile can split across several APP2 segments.",
+    marker: 0xe2,
+    identifier: "ICC_PROFILE\\0",
+    always:
+      "A 128-byte profile header (size, preferred color management module, version, device class, color space, profile connection space, creation date, and the signature acsp) plus a tag table.",
+    commonly:
+      "An sRGB or Display P3 profile from phones and cameras, sometimes a small matrix profile, sometimes a large lookup-table profile. It describes color behavior, not the photographer; its creation date is the profile's, not the photo's.",
+    inSample: false,
+    sampleNote:
+      "Absent: the fictional sample has no ICC segment, so the bar above shows none.",
+    outcomes: {
+      "share-safe": "Kept, so colors stay correct after scrubbing.",
+      "strip-all": "Dropped; colors may shift on wide-gamut photos.",
+      "edit-only": "Kept as written.",
+    },
+  },
+  {
+    label: "SOS scan",
+    fullName: "Start of Scan",
+    definition:
+      "Where the compressed pixels begin. A short scan header (component count, per-component ID and Huffman table selectors, spectral selection, successive approximation) is followed by entropy-coded data until EOI.",
+    marker: 0xda,
+    identifier: null,
+    always:
+      "The pixels, compressed. No metadata fields. Inside the data, FF 00 byte stuffing stops compressed bytes faking a marker, and restart markers FF D0 to FF D7 may appear. The coding tables just before it (quantization, Huffman, frame header) are their own slice in the bar above.",
+    commonly:
+      "Most of the file: 80% of the small sample here, a smaller share of a large photo as metadata stays roughly fixed.",
+    inSample: true,
+    sampleNote: "Present, 21,379 B, 80.0% of the sample file.",
+    outcomes: keptEveryPreset(
+      "Kept byte-identical under every preset and verified by re-parsing the export; the tool never re-encodes.",
+    ),
+  },
+  {
+    label: "EOI",
+    fullName: "End of Image",
+    definition:
+      "The two bytes that close the JPEG. Anything after them is trailing data some tools append and most readers ignore.",
+    marker: 0xd9,
+    identifier: null,
+    always: "Nothing. It is a flag, not a container: no length, no payload.",
+    commonly:
+      "The last two bytes of the file. The parser treats SOS through end of file as the scan, so EOI and any trailing bytes ride inside that copied range.",
+    inSample: true,
+    sampleNote: "Present as the final bytes of the scan slice.",
+    outcomes: keptEveryPreset(
+      "Structural: copied unchanged under every preset.",
+    ),
+  },
+];

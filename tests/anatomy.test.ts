@@ -357,3 +357,119 @@ describe("proportional sample bar matches real bytes (v0.5.4)", () => {
     expect(css).toContain("prefers-reduced-motion");
   });
 });
+
+describe("segment card detail panel (v0.5.6)", () => {
+  it("one detail per segment card, none for IFD cards", async () => {
+    const { ANATOMY_DETAILS } = await import("../src/lib/anatomy");
+    expect(ANATOMY_DETAILS.map((d) => d.label)).toEqual(
+      ANATOMY_SEGMENTS.map((b) => b.label),
+    );
+    for (const detail of ANATOMY_DETAILS) {
+      expect(detail.fullName.length).toBeGreaterThan(3);
+      expect(detail.definition.length).toBeGreaterThan(40);
+      expect(detail.always.length).toBeGreaterThan(20);
+      expect(detail.commonly.length).toBeGreaterThan(20);
+      expect(detail.sampleNote.length).toBeGreaterThan(10);
+    }
+  });
+
+  it("marker hex and identifiers match the parser constants", async () => {
+    const { ANATOMY_DETAILS } = await import("../src/lib/anatomy");
+    const { JPEG_MARKERS, SEGMENT_IDENTIFIERS } = await import(
+      "../src/lib/jpeg"
+    );
+    const byLabel = new Map(ANATOMY_DETAILS.map((d) => [d.label, d]));
+    expect(byLabel.get("SOI")?.marker).toBe(JPEG_MARKERS.soi);
+    expect(byLabel.get("APP0 JFIF")?.marker).toBe(JPEG_MARKERS.app0);
+    expect(byLabel.get("APP1 EXIF")?.marker).toBe(JPEG_MARKERS.app1);
+    expect(byLabel.get("APP1 XMP")?.marker).toBe(JPEG_MARKERS.app1);
+    expect(byLabel.get("APP13 IPTC")?.marker).toBe(JPEG_MARKERS.app13);
+    expect(byLabel.get("APP2 ICC")?.marker).toBe(JPEG_MARKERS.app2);
+    expect(byLabel.get("SOS scan")?.marker).toBe(JPEG_MARKERS.sos);
+    expect(byLabel.get("EOI")?.marker).toBe(JPEG_MARKERS.eoi);
+    // Panel shows NUL bytes as the two characters \0; converting
+    // back must reproduce the exact identifier the parser matches.
+    const actual = (label: string) =>
+      byLabel.get(label)?.identifier?.replaceAll("\\0", "\0");
+    expect(actual("APP0 JFIF")).toBe(SEGMENT_IDENTIFIERS.jfif);
+    expect(actual("APP1 EXIF")).toBe(SEGMENT_IDENTIFIERS.exif);
+    expect(actual("APP1 XMP")).toBe(SEGMENT_IDENTIFIERS.xmp);
+    expect(actual("APP13 IPTC")).toBe(SEGMENT_IDENTIFIERS.iptc);
+    expect(actual("APP2 ICC")).toBe(SEGMENT_IDENTIFIERS.icc);
+    for (const label of ["SOI", "SOS scan", "EOI"]) {
+      expect(byLabel.get(label)?.identifier).toBeNull();
+    }
+  });
+
+  it("sample presence matches the slice data and fixture kinds", async () => {
+    const { ANATOMY_DETAILS } = await import("../src/lib/anatomy");
+    const { parseJpeg } = await import("../src/lib/jpeg");
+    const bytes = new Uint8Array(
+      readFileSync(join(ROOT, "tests/fixtures/sample.jpg")),
+    );
+    const kinds = new Set(parseJpeg(bytes).map((seg) => seg.kind));
+    const sliceLabels = new Set(SAMPLE_SLICES.map((s) => s.label));
+    for (const detail of ANATOMY_DETAILS) {
+      if (sliceLabels.has(detail.label)) {
+        expect(detail.inSample).toBe(true);
+      }
+    }
+    const byLabel = new Map(ANATOMY_DETAILS.map((d) => [d.label, d]));
+    // IPTC and ICC are absent from the sample and must say so.
+    expect(kinds.has("iptc")).toBe(false);
+    expect(kinds.has("icc")).toBe(false);
+    expect(byLabel.get("APP13 IPTC")?.inSample).toBe(false);
+    expect(byLabel.get("APP2 ICC")?.inSample).toBe(false);
+    expect(byLabel.get("APP13 IPTC")?.sampleNote).toContain("Absent");
+    expect(byLabel.get("APP2 ICC")?.sampleNote).toContain("Absent");
+    // EOI rides inside the scan slice as its final bytes.
+    expect(bytes[bytes.length - 2]).toBe(0xff);
+    expect(bytes[bytes.length - 1]).toBe(0xd9);
+    expect(byLabel.get("EOI")?.inSample).toBe(true);
+  });
+
+  it("preset outcomes agree with the diagram block tones", async () => {
+    const { ANATOMY_DETAILS } = await import("../src/lib/anatomy");
+    const keyword: Record<string, string[]> = {
+      keep: ["Kept"],
+      pixels: ["Kept"],
+      rebuild: ["Rebuilt"],
+      drop: ["Dropped"],
+      structural: ["Structural"],
+      mixed: ["Rebuilt", "Kept"],
+    };
+    for (const detail of ANATOMY_DETAILS) {
+      const block = segment(detail.label);
+      for (const preset of PRESETS) {
+        const outcome = detail.outcomes[preset];
+        expect(outcome.length).toBeGreaterThan(15);
+        const tone = block.states[preset].tone;
+        expect(
+          (keyword[tone] ?? []).some((word) => outcome.includes(word)),
+          `${detail.label} ${preset} tone ${tone}: ${outcome}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("cards are buttons in both variants; panel is a labelled region", () => {
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    const css = readText(join(ROOT, "src/styles.css"));
+    expect(page).toContain('role: "button" as const');
+    expect(page).toContain('"aria-expanded": selected === block.label');
+    expect(page).toContain('"aria-controls": "anatomy-detail"');
+    expect(page).toContain('id="anatomy-detail"');
+    expect(page).toContain('role="region"');
+    expect(page).toContain("Select a segment card");
+    expect(page).toContain("detail.outcomes[preset]");
+    // Both variants share cardProps; IFD rows are not interactive.
+    expect(page.match(/\.\.\.cardProps\(block/g)?.length).toBe(1);
+    expect(page).toContain(
+      "interactive ? cardProps(block, selected, onToggle, onEscape) : {}",
+    );
+    expect(page).toContain("row(block, i * (rowH + gap), 0, true)");
+    expect(css).toContain(".anatomy-card.selected rect {");
+    expect(css).toContain(".anatomy-card:focus-visible rect {");
+    expect(css).toContain(".anatomy-detail-outcome {\n  min-height: calc(2lh);");
+  });
+});

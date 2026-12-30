@@ -1615,3 +1615,91 @@ a {
 .gps-copy-status {
   color: var(--muted);
 }
+
+/* Segment card detail panel (v0.5.6): cards in both diagram
+   variants are buttons; selected card gets a heavier tone ring,
+   keyboard focus a visible outline on the card rect. */
+.anatomy-hint {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin: 1rem 0 0;
+}
+.anatomy-card {
+  cursor: pointer;
+}
+.anatomy-card:hover rect {
+  stroke-width: 2.5;
+}
+.anatomy-card.selected rect {
+  stroke-width: 3.5;
+}
+.anatomy-card:focus {
+  outline: none;
+}
+.anatomy-card:focus-visible rect {
+  stroke: var(--focus);
+  stroke-width: 3.5;
+}
+.anatomy-card-mark {
+  fill: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.anatomy-detail {
+  border: 1.5px solid var(--tone, var(--border));
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin: 0 0 1rem;
+  background: var(--surface-muted);
+}
+.anatomy-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.anatomy-detail h3 {
+  margin: 0;
+}
+.anatomy-detail-close {
+  flex: none;
+  min-height: 44px;
+}
+.anatomy-detail p {
+  margin: 0.7rem 0 0;
+}
+.anatomy-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.7rem 1.4rem;
+  margin: 0.9rem 0 0;
+}
+.anatomy-detail-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.anatomy-detail-facts dd {
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+.anatomy-detail code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+/* Reserve two lines: outcome text changes length per preset and
+   must not shift the panel or table below while toggling. */
+.anatomy-detail-outcome {
+  min-height: calc(2lh);
+  font-weight: 600;
+}
+@media (max-width: 860px) {
+  .anatomy-detail-outcome {
+    min-height: calc(3lh);
+  }
+  .anatomy-detail-facts {
+    grid-template-columns: 1fr;
+  }
+}

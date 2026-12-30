@@ -7,6 +7,7 @@ import {
   ANATOMY_LEGEND,
   ANATOMY_SEGMENTS,
   ANATOMY_TABLE,
+  ANATOMY_DETAILS,
   SAMPLE_SLICES,
   SAMPLE_TOTAL_BYTES,
   sampleResultBytes,
@@ -69,7 +70,46 @@ function NoteList({ items }: { items: NoteItem[] }) {
 /* JPEG anatomy diagram. Theme-aware via currentColor/CSS variables;
    the table below it carries the same information as text. Block
    states come from lib/anatomy.ts, derived from export behavior. */
-function AnatomyDiagram({ preset }: { preset: AnatomyPreset }) {
+interface AnatomyCardProps {
+  preset: AnatomyPreset;
+  selected: string | null;
+  onToggle: (label: string) => void;
+  onEscape: () => void;
+}
+
+/* Segment cards are buttons: click, tap, Enter, or Space toggles
+   the detail panel under the diagram. IFD cards stay static.
+   Both SVG variants render the same cards; CSS display:none keeps
+   the hidden variant out of the tab order. */
+function cardProps(
+  block: AnatomyBlock,
+  selected: string | null,
+  onToggle: (label: string) => void,
+  onEscape: () => void,
+) {
+  return {
+    role: "button" as const,
+    tabIndex: 0,
+    "aria-expanded": selected === block.label,
+    "aria-controls": "anatomy-detail",
+    // No aria-label: the accessible name is the visible card text
+    // (label plus state caption), so voice control targets what it
+    // sees and axe label-content-name-mismatch stays clean. The
+    // hint above the diagram names the interaction.
+    "data-anatomy-card": block.label,
+    onClick: () => onToggle(block.label),
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onToggle(block.label);
+      } else if (event.key === "Escape") {
+        onEscape();
+      }
+    },
+  };
+}
+
+function AnatomyDiagram({ preset, selected, onToggle, onEscape }: AnatomyCardProps) {
   const blocks = ANATOMY_SEGMENTS;
   const ifds = ANATOMY_IFDS;
   const boxW = 118;
@@ -79,14 +119,21 @@ function AnatomyDiagram({ preset }: { preset: AnatomyPreset }) {
     <svg
       className="anatomy-svg anatomy-wide"
       viewBox={`0 0 ${width} 210`}
-      role="img"
+      role="group"
       aria-labelledby="anatomy-title anatomy-desc"
     >
       <title id="anatomy-title">Anatomy of a JPEG file and its EXIF block</title>
       <desc id="anatomy-desc">{ANATOMY_DESCRIPTIONS[preset]}</desc>
       {blocks.map((block, i) => (
-        <g key={block.label} className={`anatomy-box tone-${block.states[preset].tone}`}>
+        <g
+          key={block.label}
+          className={`anatomy-box anatomy-card tone-${block.states[preset].tone}${selected === block.label ? " selected" : ""}`}
+          {...cardProps(block, selected, onToggle, onEscape)}
+        >
           <rect x={i * (boxW + gap)} y={8} width={boxW} height={58} rx={9} />
+          <text x={i * (boxW + gap) + boxW - 11} y={22} textAnchor="middle" className="anatomy-card-mark" aria-hidden="true">
+            {selected === block.label ? "\u2212" : "+"}
+          </text>
           <text x={i * (boxW + gap) + boxW / 2} y={34} textAnchor="middle" className="anatomy-label">
             {block.label}
           </text>
@@ -129,7 +176,7 @@ function AnatomyDiagram({ preset }: { preset: AnatomyPreset }) {
 
 /* Stacked anatomy for narrow screens: same blocks, vertical stack,
    no sideways scrolling. CSS shows exactly one of the two diagrams. */
-function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
+function AnatomyDiagramStacked({ preset, selected, onToggle, onEscape }: AnatomyCardProps) {
   const width = 360;
   const rowH = 46;
   const gap = 6;
@@ -148,8 +195,12 @@ function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
       footnoteLines.push(word);
     }
   }
-  const row = (block: AnatomyBlock, y: number, indent: number) => (
-    <g key={`${block.label}-${y}`} className={`anatomy-box tone-${block.states[preset].tone}`}>
+  const row = (block: AnatomyBlock, y: number, indent: number, interactive = false) => (
+    <g
+      key={`${block.label}-${y}`}
+      className={`anatomy-box tone-${block.states[preset].tone}${interactive ? " anatomy-card" : ""}${interactive && selected === block.label ? " selected" : ""}`}
+      {...(interactive ? cardProps(block, selected, onToggle, onEscape) : {})}
+    >
       <rect x={indent} y={y} width={width - indent} height={rowH} rx={9} />
       <text x={indent + 14} y={y + rowH / 2 + 5} className="anatomy-label">
         {block.label}
@@ -162,20 +213,25 @@ function AnatomyDiagramStacked({ preset }: { preset: AnatomyPreset }) {
       >
         {block.states[preset].sub}
       </text>
+      {interactive ? (
+        <text x={width - 11} y={y + 16} textAnchor="middle" className="anatomy-card-mark" aria-hidden="true">
+          {selected === block.label ? "\u2212" : "+"}
+        </text>
+      ) : null}
     </g>
   );
   return (
     <svg
       className="anatomy-svg anatomy-stacked"
       viewBox={`0 0 ${width} ${height}`}
-      role="img"
+      role="group"
       aria-labelledby="anatomy-title-stacked anatomy-desc-stacked"
     >
       <title id="anatomy-title-stacked">
         Anatomy of a JPEG file and its EXIF block
       </title>
       <desc id="anatomy-desc-stacked">{ANATOMY_DESCRIPTIONS[preset]}</desc>
-      {ANATOMY_SEGMENTS.map((block, i) => row(block, i * (rowH + gap), 0))}
+      {ANATOMY_SEGMENTS.map((block, i) => row(block, i * (rowH + gap), 0, true))}
       <text x={width / 2} y={blocksH + 22} textAnchor="middle" className="anatomy-caption">
         Inside APP1 EXIF: TIFF tag directories (IFDs)
       </text>
@@ -299,6 +355,83 @@ function SampleBar({ preset }: { preset: AnatomyPreset }) {
   );
 }
 
+/* Detail panel for the selected segment card, under the diagram.
+   Content from ANATOMY_DETAILS; the outcome line follows the
+   preset switcher live, so toggling presets while reading a card
+   updates panel, card color, bar, and table together. The outcome
+   reserves two lines so preset toggles cannot shift the panel. */
+function AnatomyDetailPanel({
+  label,
+  preset,
+  onClose,
+}: {
+  label: string;
+  preset: AnatomyPreset;
+  onClose: () => void;
+}) {
+  const detail = ANATOMY_DETAILS.find((entry) => entry.label === label);
+  const block = ANATOMY_SEGMENTS.find((entry) => entry.label === label);
+  if (!detail || !block) return null;
+  const markerHex = `FF ${detail.marker.toString(16).toUpperCase().padStart(2, "0")}`;
+  return (
+    <div
+      id="anatomy-detail"
+      className={`anatomy-detail tone-${block.states[preset].tone}`}
+      role="region"
+      aria-label={`${detail.label} segment details`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <div className="anatomy-detail-head">
+        <h3>
+          {detail.label}: {detail.fullName}
+        </h3>
+        <button
+          type="button"
+          className="button anatomy-detail-close"
+          onClick={onClose}
+          aria-label={`Close ${detail.label} details`}
+        >
+          Close
+        </button>
+      </div>
+      <p>{detail.definition}</p>
+      <dl className="anatomy-detail-facts">
+        <div>
+          <dt>Marker</dt>
+          <dd>
+            <code>{markerHex}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Identifier</dt>
+          <dd>
+            {detail.identifier ? (
+              <code>{detail.identifier}</code>
+            ) : (
+              "None: no payload follows the marker."
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>In the sample</dt>
+          <dd>{detail.sampleNote}</dd>
+        </div>
+      </dl>
+      <p>
+        <strong>Always contains:</strong> {detail.always}
+      </p>
+      <p>
+        <strong>Commonly contains:</strong> {detail.commonly}
+      </p>
+      <p className="anatomy-detail-outcome" aria-live="polite">
+        <strong>{PRESET_LABELS[preset]}:</strong> {detail.outcomes[preset]}
+      </p>
+    </div>
+  );
+}
+
 function AnatomySection({
   toolPreset,
   active,
@@ -314,6 +447,26 @@ function AnatomySection({
      anatomyPresetForToolPreset). Switching here is a teaching
      view only and never writes back to the tool preset or the
      loaded photo. */
+  const [selected, setSelected] = useState<string | null>(null);
+  const toggleCard = (label: string) =>
+    setSelected((current) => (current === label ? null : label));
+  const closeDetail = () => {
+    const label = selected;
+    setSelected(null);
+    if (label) {
+      // Return focus to the visible variant of the card that
+      // opened the panel (the hidden SVG variant is display:none).
+      const cards = document.querySelectorAll(
+        `[data-anatomy-card="${label}"]`,
+      );
+      for (const card of cards) {
+        if ((card as HTMLElement).getClientRects().length > 0) {
+          (card as HTMLElement).focus();
+          break;
+        }
+      }
+    }
+  };
   useEffect(() => {
     if (active) setPreset(anatomyPresetForToolPreset(toolPreset));
     // Sync on arrival only, not when the tool preset changes while
@@ -360,10 +513,31 @@ function AnatomySection({
         ))}
       </ul>
       <SampleBar preset={preset} />
+      <p className="anatomy-hint">
+        Select a segment card for its marker bytes, identifier, and
+        contents. The outcome follows the preset above.
+      </p>
       <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
-        <AnatomyDiagram preset={preset} />
-        <AnatomyDiagramStacked preset={preset} />
+        <AnatomyDiagram
+          preset={preset}
+          selected={selected}
+          onToggle={toggleCard}
+          onEscape={closeDetail}
+        />
+        <AnatomyDiagramStacked
+          preset={preset}
+          selected={selected}
+          onToggle={toggleCard}
+          onEscape={closeDetail}
+        />
       </div>
+      {selected ? (
+        <AnatomyDetailPanel
+          label={selected}
+          preset={preset}
+          onClose={closeDetail}
+        />
+      ) : null}
       <div className="table-scroll" tabIndex={0}>
         <table className="history-table anatomy-table">
           <caption>What {PRESET_LABELS[preset]} does to each block</caption>
