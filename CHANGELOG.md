@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.3 - 2026-12-30
+
+- The anatomy table no longer resizes when toggling presets.
+  Auto table layout redistributed columns by the longest state
+  text (column 3 measured 394px Share-safe to 305px Edit only on
+  desktop; table height 620px to 550px on mobile). Fixed layout
+  with declared column widths (20/44/36), a two-line row reserve
+  and a three-line preset-description reserve on narrow screens,
+  guard-tested. Measured zero geometry change across presets on
+  Desktop Chrome and Pixel 7, dark and light.
+
 ## v0.5.2 - 2026-12-29
 
 The build recommendations from the 2026-12-29 pre-push UI/UX

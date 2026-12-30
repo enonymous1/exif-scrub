@@ -1012,6 +1012,22 @@ a {
 .comparison-table {
   min-width: 980px;
 }
+/* Anatomy table geometry is reserved, not content-sized: fixed
+   layout plus declared column widths, so toggling presets cannot
+   redistribute columns (measured column 3 swinging 394px to 305px
+   desktop, table height 620px to 550px mobile, before this). */
+.anatomy-table {
+  table-layout: fixed;
+}
+.anatomy-col-block {
+  width: 20%;
+}
+.anatomy-col-contains {
+  width: 44%;
+}
+.anatomy-col-state {
+  width: 36%;
+}
 .note-list {
   list-style: none;
   margin: 0;
@@ -1088,6 +1104,21 @@ a {
   }
   .history-table {
     min-width: 560px;
+  }
+  /* Reserve for the anatomy preset description: Share-safe
+     wraps to 3 lines here, the other presets to 2. */
+  .history-section .preset-description {
+    min-height: calc(3lh + 1px);
+  }
+}
+
+@media (max-width: 1100px) {
+  /* Reserve two text lines per anatomy row below full desktop
+     width: state text wraps to 1 or 2 lines depending on preset
+     (measured at 900px and on Pixel 7), and without the reserve
+     rows and the table changed height on toggle. */
+  .anatomy-table td {
+    height: calc(2lh + 1.1rem + 2px);
   }
 }
 

@@ -249,8 +249,16 @@ function AnatomySection({
         <AnatomyDiagramStacked preset={preset} />
       </div>
       <div className="table-scroll" tabIndex={0}>
-        <table className="history-table">
+        <table className="history-table anatomy-table">
           <caption>What {PRESET_LABELS[preset]} does to each block</caption>
+          {/* Fixed layout with declared column widths: auto layout
+              redistributed columns by the longest state text, so
+              toggling presets visibly resized the table. */}
+          <colgroup>
+            <col className="anatomy-col-block" />
+            <col className="anatomy-col-contains" />
+            <col className="anatomy-col-state" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">Block</th>

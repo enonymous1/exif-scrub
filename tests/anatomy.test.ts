@@ -156,3 +156,24 @@ describe("anatomy switcher syncs with tool preset (v0.5.2)", () => {
     expect(history).not.toContain("setKeep");
   });
 });
+
+describe("anatomy table geometry is reserved (v0.5.3)", () => {
+  it("fixed layout with declared column widths, no content sizing", () => {
+    const css = readText(join(ROOT, "src", "styles.css"));
+    const history = readText(
+      join(ROOT, "src", "components", "HistoryPage.tsx"),
+    );
+    // Auto layout redistributed columns by longest state text on
+    // preset toggle; fixed layout plus colgroup widths pin them.
+    expect(css).toContain(".anatomy-table {\n  table-layout: fixed;\n}");
+    expect(css).toContain(".anatomy-col-block {\n  width: 20%;\n}");
+    expect(css).toContain(".anatomy-col-contains {\n  width: 44%;\n}");
+    expect(css).toContain(".anatomy-col-state {\n  width: 36%;\n}");
+    expect(history).toContain('className="history-table anatomy-table"');
+    expect(history).toContain('<col className="anatomy-col-state" />');
+    // Narrow-screen row and description reserves keep heights
+    // constant when state text wraps differently per preset.
+    expect(css).toContain("height: calc(2lh + 1.1rem + 2px);");
+    expect(css).toContain("min-height: calc(3lh + 1px);");
+  });
+});
