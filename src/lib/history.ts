@@ -428,35 +428,80 @@ export const WARTS: FailureItem[] = [
   },
 ];
 
-export const GOOD_USES: NoteItem[] = [
+/* Good uses (v0.5.10): same card shell as What failed, with a
+   benefit tag instead of a consequence tag. The footer line is
+   extracted from the body where the practice already existed,
+   or names the honest tool tie; no feature claims are invented
+   for entries the tool does not touch. */
+export const GOOD_USE_TAGS = [
+  "Craft",
+  "Archive",
+  "Verification",
+  "Recovery",
+  "Provenance",
+  "Records",
+] as const;
+export type GoodUseTag = (typeof GOOD_USE_TAGS)[number];
+
+export interface GoodUseItem extends NoteItem {
+  benefit: GoodUseTag;
+  glyph: string;
+  /** Practice or honest tool tie, anchored at the card bottom. */
+  footer: string;
+}
+
+export const GOOD_USES: GoodUseItem[] = [
   {
     title: "Learning photography",
     body: "Aperture, shutter speed, ISO, and focal length recorded per frame are a free lesson attached to every photo, yours and, when shared deliberately, other photographers'.",
+    benefit: "Craft",
+    glyph: "aperture",
+    footer:
+      "Exposure settings are low risk here: Share-safe keeps them while removing location and identity.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "Organizing and searching archives",
-    body: "Capture time, camera, lens, and (in a private archive) location make decades of photos searchable and sortable. This is the strongest argument for keeping metadata in your originals and scrubbing only the copies you share.",
+    body: "Capture time, camera, lens, and (in a private archive) location make decades of photos searchable and sortable.",
+    benefit: "Archive",
+    glyph: "archive",
+    footer:
+      "Keep metadata in your originals and scrub only the copies you share.",
     sourceIds: ["cipa-standards"],
   },
   {
     title: "Journalism and scientific records",
-    body: "IPTC captions, credit, and location-shown fields are how newsrooms move photos with context intact; EXIF timestamps and settings support verification workflows, as corroboration, never as proof on their own.",
+    body: "IPTC captions, credit, and location-shown fields are how newsrooms move photos with context intact; EXIF timestamps and settings support verification workflows.",
+    benefit: "Verification",
+    glyph: "news",
+    footer:
+      "Treat that context as corroboration, never as proof on its own.",
     sourceIds: ["iptc-standard"],
   },
   {
     title: "Stolen-camera recovery",
     body: "The same body serial number that cross-links a pseudonymous photographer's uploads lets owners spot their stolen gear in resale listings. Serials are a genuine double-edged field.",
+    benefit: "Recovery",
+    glyph: "recovery",
+    footer:
+      "Serials are high risk here: Share-safe removes them from shared copies, so keep them in your private originals.",
     sourceIds: ["exiftool-gps"],
   },
   {
     title: "Provenance and AI disclosure",
-    body: "IPTC Digital Source Type and C2PA manifests let creators declare that an image was captured, composited, or AI-generated, with C2PA making that declaration tamper-evident rather than merely editable text.",
+    body: "IPTC Digital Source Type and C2PA manifests let creators declare that an image was captured, composited, or AI-generated.",
+    benefit: "Provenance",
+    glyph: "seal",
+    footer:
+      "C2PA makes that declaration tamper-evident; an IPTC declaration alone is editable text.",
     sourceIds: ["iptc-standard", "c2pa-spec"],
   },
   {
     title: "Insurance and legal documentation",
-    body: "Timestamped, geotagged photos of property, damage, or a scene are useful supporting records, with the forgeability caveat above. Keep originals untouched; an edited file is a weaker record.",
+    body: "Timestamped, geotagged photos of property, damage, or a scene are useful supporting records, with the forgeability caveat above.",
+    benefit: "Records",
+    glyph: "records",
+    footer: "Keep originals untouched; an edited file is a weaker record.",
     sourceIds: ["c2pa-spec"],
   },
 ];

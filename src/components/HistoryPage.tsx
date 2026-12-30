@@ -31,8 +31,6 @@ import {
   timelineByEra,
   WARTS,
   sourceById,
-  type FailureItem,
-  type NoteItem,
   type StrataBand,
   type TimelineCategory,
 } from "../lib/history";
@@ -56,26 +54,12 @@ function SourceRefs({ ids }: { ids: string[] }) {
   );
 }
 
-function NoteList({ items }: { items: NoteItem[] }) {
-  return (
-    <ul className="note-list">
-      {items.map((item) => (
-        <li key={item.title}>
-          <h3>{item.title}</h3>
-          <p>
-            {item.body} <SourceRefs ids={item.sourceIds} />
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/* What failed cards (v0.5.9): hand-drawn stroke glyphs, same
-   approach as the timeline category nodes, no icon library.
-   Glyphs are decoration; consequence, date chip, and response
-   are real text in reading order. */
-const FAILURE_GLYPHS: Record<string, React.ReactNode> = {
+/* Catalog cards (What failed v0.5.9, Good uses v0.5.10): one
+   shared shell so the two sections cannot drift apart.
+   Hand-drawn stroke glyphs, same approach as the timeline
+   category nodes, no icon library. Glyphs are decoration;
+   tag, date chip, and footer are real text in reading order. */
+const CATALOG_GLYPHS: Record<string, React.ReactNode> = {
   blob: (
     <>
       <path d="M12 3c4 0 8 3.4 8 8.2 0 5-3.6 9.8-8.4 9.8C7.2 21 4 17.4 4 12.6 4 7.6 7.6 3 12 3Z" />
@@ -133,31 +117,82 @@ const FAILURE_GLYPHS: Record<string, React.ReactNode> = {
       <path d="m5.5 18.5 13-13" />
     </>
   ),
+  aperture: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5 15 9M20.5 12 15 15M12 20.5 9 15M3.5 12 9 9M18 5.5 12.5 9M6 18.5 11.5 15" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect x="3.5" y="5" width="17" height="5" rx="1" />
+      <path d="M5.5 10v8a1.5 1.5 0 0 0 1.5 1.5h10A1.5 1.5 0 0 0 18.5 18v-8" />
+      <path d="M9.5 14h5" />
+    </>
+  ),
+  news: (
+    <>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H17v14.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 4 18.5Z" />
+      <path d="M17 8h2.5A1.5 1.5 0 0 1 21 9.5v9A1.5 1.5 0 0 1 19.5 20H17" />
+      <path d="M7 8h6M7 11.5h6M7 15h4" />
+    </>
+  ),
+  recovery: (
+    <>
+      <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2.5h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5Z" />
+      <circle cx="12" cy="13" r="3.5" />
+      <path d="m10.5 13 1.2 1.2 2-2.2" />
+    </>
+  ),
+  seal: (
+    <>
+      <circle cx="12" cy="10" r="6" />
+      <path d="m9.5 10 2 2 3.5-3.5" />
+      <path d="m8.5 15-1.5 5.5L12 18l5 2.5L15.5 15" />
+    </>
+  ),
+  records: (
+    <>
+      <path d="M6 3.5h8L19 8.5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5A1 1 0 0 1 6 3.5Z" />
+      <path d="M13.5 3.5v5.5H19" />
+      <path d="M8.5 13h7M8.5 16.5h5" />
+    </>
+  ),
 };
 
-function FailureCards({ items }: { items: FailureItem[] }) {
+interface CatalogItem {
+  title: string;
+  body: string;
+  sourceIds: string[];
+  tag: string;
+  glyph: string;
+  footer: string;
+  dateChip?: string;
+}
+
+function CatalogCards({ items }: { items: CatalogItem[] }) {
   return (
-    <ul className="failure-grid">
+    <ul className="catalog-grid">
       {items.map((item) => (
-        <li key={item.title} className="failure-card">
-          <div className="failure-card-head">
-            <span className="failure-glyph" aria-hidden="true">
+        <li key={item.title} className="catalog-card">
+          <div className="catalog-card-head">
+            <span className="catalog-glyph" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                {FAILURE_GLYPHS[item.glyph]}
+                {CATALOG_GLYPHS[item.glyph]}
               </svg>
             </span>
             <h3>{item.title}</h3>
           </div>
-          <p className="failure-tags">
-            <span className="failure-tag">{item.consequence}</span>
+          <p className="catalog-tags">
+            <span className="catalog-tag">{item.tag}</span>
             {item.dateChip ? (
-              <span className="failure-tag failure-tag-date">{item.dateChip}</span>
+              <span className="catalog-tag catalog-tag-date">{item.dateChip}</span>
             ) : null}
           </p>
-          <p className="failure-body">
+          <p className="catalog-body">
             {item.body} <SourceRefs ids={item.sourceIds} />
           </p>
-          <p className="mitigation failure-response">{item.response}</p>
+          <p className="mitigation catalog-footer">{item.footer}</p>
         </li>
       ))}
     </ul>
@@ -1028,7 +1063,13 @@ export function HistoryPage({
 
       <section className="card history-section" aria-labelledby="history-warts">
         <h2 id="history-warts" tabIndex={-1}>What failed</h2>
-        <FailureCards items={WARTS} />
+        <CatalogCards
+          items={WARTS.map((wart) => ({
+            ...wart,
+            tag: wart.consequence,
+            footer: wart.response,
+          }))}
+        />
       </section>
 
       <section className="card history-section" aria-labelledby="history-good">
@@ -1037,7 +1078,12 @@ export function HistoryPage({
           Metadata is not the enemy. Undisclosed metadata is. Kept
           deliberately, it earns its place:
         </p>
-        <NoteList items={GOOD_USES} />
+        <CatalogCards
+          items={GOOD_USES.map((use) => ({
+            ...use,
+            tag: use.benefit,
+          }))}
+        />
       </section>
 
       <section className="card history-section" aria-labelledby="history-privacy">

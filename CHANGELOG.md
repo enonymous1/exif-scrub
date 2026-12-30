@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.10 - 2026-12-30
+
+- Good uses gets the same card treatment as What failed: six
+  cards in the shared catalog shell (two columns desktop, one
+  on mobile, hand-drawn glyph, outline tag, footer line
+  anchored at the card bottom), so the two sections cannot
+  drift apart. Tags name the benefit instead of a consequence
+  (Craft, Archive, Verification, Recovery, Provenance,
+  Records), carried by text in neutral slate like the failure
+  tags. Footer lines are extracted from the bodies where the
+  practice already existed (keep originals, scrub copies;
+  corroboration, never proof; keep originals untouched) or
+  name the honest tool tie (Share-safe keeps low-risk exposure
+  settings, removes high-risk serials from shared copies),
+  guard-tested against the classifier and preset keep set.
+  Entries with no tool tie invent no feature claim.
+- Screenshot set grows to 24 with good-uses desktop/mobile
+  pairs, dark and light, README rows paired like with like.
+
 ## v0.5.9 - 2026-12-30
 
 - What failed becomes a card catalog: eight failure cards, two

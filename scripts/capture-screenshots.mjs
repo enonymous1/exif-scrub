@@ -13,6 +13,7 @@
  *   screenshots/timeline-{desktop,mobile}-{dark,light}.png
  *   screenshots/layers-{desktop,mobile}-{dark,light}.png (strata)
  *   screenshots/failures-{desktop,mobile}-{dark,light}.png (cards)
+ *   screenshots/good-uses-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -177,6 +178,10 @@ async function main() {
     { name: "failures-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "failures" },
     { name: "failures-mobile-dark", device: "Pixel 7", scheme: "dark", view: "failures" },
     { name: "failures-mobile-light", device: "Pixel 7", scheme: "light", view: "failures" },
+    { name: "good-uses-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "good-uses" },
+    { name: "good-uses-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "good-uses" },
+    { name: "good-uses-mobile-dark", device: "Pixel 7", scheme: "dark", view: "good-uses" },
+    { name: "good-uses-mobile-light", device: "Pixel 7", scheme: "light", view: "good-uses" },
   ];
 
   try {
@@ -228,6 +233,8 @@ async function main() {
                   : "#history-alternatives"
                 : view === "failures"
                   ? "#history-warts"
+                  : view === "good-uses"
+                    ? "#history-good"
                 : isMobile
                   ? "#anatomy-detail"
                   : ".anatomy-scroll",

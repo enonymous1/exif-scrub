@@ -6,6 +6,7 @@ import {
   COMPARISON,
   CONCERNS,
   FAILURE_CONSEQUENCES,
+  GOOD_USE_TAGS,
   GOOD_USES,
   SOURCES,
   STRATA_BANDS,
@@ -324,7 +325,7 @@ describe("what failed card grid (v0.5.9)", () => {
 
   it("card CSS: grid, anchored response, no borrowed color tokens", () => {
     const css = readText(join(ROOT, "src/styles.css"));
-    const cardCss = [...css.matchAll(/\.failure[^{]*\{[^}]*\}/g)]
+    const cardCss = [...css.matchAll(/\.catalog[^{]*\{[^}]*\}/g)]
       .map((match) => match[0])
       .join("\n");
     expect(cardCss.length).toBeGreaterThan(500);
@@ -333,9 +334,81 @@ describe("what failed card grid (v0.5.9)", () => {
     expect(cardCss).not.toMatch(/--tone-|--cat-|--risk-/);
     expect(cardCss).not.toMatch(/max-width/);
     const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
-    expect(page).toContain("<FailureCards items={WARTS} />");
-    // Good uses unchanged: still the plain note list.
-    expect(page).toContain("<NoteList items={GOOD_USES} />");
+    // One shared shell for both catalogs: parity is structural.
+    expect(page).toContain("<CatalogCards");
+    expect(page).toContain("tag: wart.consequence");
+    expect(page).toContain("tag: use.benefit");
+    expect(page).not.toContain("NoteList");
+    expect(page).not.toContain("failure-");
     expect(page).toContain('aria-hidden="true"');
+  });
+});
+
+describe("good uses card grid (v0.5.10)", () => {
+  it("six cards, closed benefit set, one footer each, glyphs unique", () => {
+    expect(GOOD_USES).toHaveLength(6);
+    const known = new Set<string>(GOOD_USE_TAGS);
+    const glyphs = new Set<string>();
+    for (const use of GOOD_USES) {
+      expect(known.has(use.benefit), use.title).toBe(true);
+      expect(use.footer.length, use.title).toBeGreaterThan(20);
+      // Footer extracted, not repeated in the body.
+      expect(use.body, use.title).not.toContain(use.footer);
+      expect(use.sourceIds.length, use.title).toBeGreaterThan(0);
+      glyphs.add(use.glyph);
+    }
+    expect(glyphs.size).toBe(6);
+    // Every benefit tag is used exactly once; no consequence
+    // tag leaks into the benefit set.
+    expect(GOOD_USES.map((use) => use.benefit).sort()).toEqual(
+      [...GOOD_USE_TAGS].sort(),
+    );
+    for (const tag of GOOD_USE_TAGS) {
+      expect(FAILURE_CONSEQUENCES).not.toContain(tag);
+    }
+    // Glyph keys do not collide with the failure glyphs.
+    for (const wart of WARTS) expect(glyphs.has(wart.glyph)).toBe(false);
+  });
+
+  it("footer tool ties match shipped behavior", () => {
+    const byGlyph = new Map(GOOD_USES.map((use) => [use.glyph, use]));
+    // Exposure settings low risk, serials high risk, via the
+    // real classifier and keep set.
+    expect(classifyField("FNumber", "Exposure & image").risk).toBe("low");
+    expect(classifyField("BodySerialNumber", "Camera & lens").risk).toBe("high");
+    const field = (id: string, name: string, group: string): MetaField => ({
+      id,
+      group,
+      name,
+      label: name,
+      value: "x",
+      risk: classifyField(name, group).risk,
+      riskReason: "",
+      removal: { kind: "exif-tag", ifd: "0th", tag: 0 },
+    });
+    const shareSafe = keepSetForPreset(
+      [
+        field("fnumber", "FNumber", "Exposure & image"),
+        field("serial", "BodySerialNumber", "Camera & lens"),
+        field("gps", "GPSLatitude", "Location (GPS)"),
+      ],
+      "share-safe",
+    );
+    expect(shareSafe.has("fnumber")).toBe(true);
+    expect(shareSafe.has("serial")).toBe(false);
+    expect(shareSafe.has("gps")).toBe(false);
+    expect(byGlyph.get("aperture")?.footer).toContain(
+      "Share-safe keeps them while removing location",
+    );
+    expect(byGlyph.get("recovery")?.footer).toContain(
+      "Share-safe removes them from shared copies",
+    );
+    // Entries with no tool tie state the practice plainly and
+    // invent no preset or feature claim.
+    for (const glyph of ["archive", "news", "seal", "records"]) {
+      expect(byGlyph.get(glyph)?.footer, glyph).not.toMatch(
+        /Share-safe|Strip everything|Custom|Edit-only|this tool/,
+      );
+    }
   });
 });

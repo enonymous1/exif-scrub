@@ -56,10 +56,18 @@ external font or script.
 | --- | --- |
 | <img src="screenshots/failures-mobile-dark.png" alt="Failures mobile dark" width="260"> | <img src="screenshots/failures-mobile-light.png" alt="Failures mobile light" width="260"> |
 
+| Good uses, desktop (dark) | Good uses, desktop (light) |
+| --- | --- |
+| ![Good uses desktop dark](screenshots/good-uses-desktop-dark.png) | ![Good uses desktop light](screenshots/good-uses-desktop-light.png) |
+
+| Good uses, mobile (dark) | Good uses, mobile (light) |
+| --- | --- |
+| <img src="screenshots/good-uses-mobile-dark.png" alt="Good uses mobile dark" width="260"> | <img src="screenshots/good-uses-mobile-light.png" alt="Good uses mobile light" width="260"> |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 20 shots). See
+history views, dark and light, 24 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history
