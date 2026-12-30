@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.5.12 - 2026-12-30
+
+- History contents chips become a sticky bar at the top of the
+  scroll region, so section jumping stays available on a page
+  that has roughly tripled since the chips landed. One copy
+  only: the hamburger duplicate was rejected (wrong affordance
+  for in-page jumps, duplicated tab stops, theme picker shift
+  between views). The nav moves out of the intro header to the
+  article level, since a sticky element cannot travel outside
+  its parent. Desktop bar is 61px; mobile is a single
+  horizontally scrolling chip row (66.6px with its themed
+  scrollbar) instead of three wrapped rows, active chip kept
+  in view. Active section highlights via IntersectionObserver
+  against the scroller with aria-current. Section headings
+  and focusable items get 76px scroll margin so jumps and
+  keyboard focus land below the bar. Measured: all eight
+  jumps land headings 25 to 31px below the bar on Desktop
+  Chrome and Pixel 7, dark and light, zero page overflow,
+  hash stays #/history, scroll restore exact.
+
 ## v0.5.11 - 2026-12-30
 
 - Privacy concerns gets the same card treatment as What

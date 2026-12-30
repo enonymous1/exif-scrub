@@ -89,7 +89,8 @@ forgeability), good uses, privacy concerns mapped to the presets, and
 numbered primary sources (CIPA, IPTC, Adobe/ISO XMP, C2PA, W3C PNG,
 ExifTool). Content lives as typed data in `src/lib/history.ts` with
 guard tests for chronology, sourcing, and external-link safety.
-A contents list jumps to each section, the anatomy section defines
+A sticky contents bar jumps to each section and highlights
+the current one (one horizontally scrolling chip row on mobile), the anatomy section defines
 its terms in place and cuts the fictional sample file into a
 proportional segment bar (real byte sizes, guard-tested against
 preset exports), segment and IFD cards that open a detail panel with

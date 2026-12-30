@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ANATOMY_DESCRIPTIONS,
   anatomyPresetForToolPreset,
@@ -940,15 +940,83 @@ const HISTORY_CONTENTS: { id: string; label: string }[] = [
   { id: "history-sources", label: "Sources" },
 ];
 
-function HistoryContents() {
+function HistoryContents({ active }: { active: boolean }) {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  /* Active-section highlight (v0.5.12): one IntersectionObserver
+     against the .main scroller, same pattern as the mobile export
+     bar. The rootMargin band starts below the sticky bar (76px)
+     and ends 70% up the scroller, so the section crossing the top
+     of the reading area is the current one. */
+  useEffect(() => {
+    if (!active) return;
+    const scroller = navRef.current?.closest(".main");
+    const sections = HISTORY_CONTENTS.map((entry) =>
+      document.getElementById(entry.id)?.closest("section"),
+    ).filter((section): section is HTMLElement => section != null);
+    if (!scroller || sections.length === 0) return;
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const heading = entry.target.querySelector("h2[id]");
+          if (!heading) continue;
+          if (entry.isIntersecting) visible.add(heading.id);
+          else visible.delete(heading.id);
+        }
+        const current = HISTORY_CONTENTS.find((entry) =>
+          visible.has(entry.id),
+        );
+        if (current) setActiveId(current.id);
+      },
+      { root: scroller, rootMargin: "-76px 0px -70% 0px", threshold: 0 },
+    );
+    for (const section of sections) observer.observe(section);
+    return () => observer.disconnect();
+  }, [active]);
+
+  /* Keep the active chip visible in the mobile scroll row without
+     scrolling the page: adjust only the list's own scrollLeft. */
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !activeId || list.scrollWidth <= list.clientWidth) return;
+    const chip = list.querySelector<HTMLElement>(
+      `[data-contents-id="${activeId}"]`,
+    );
+    if (!chip) return;
+    const listBox = list.getBoundingClientRect();
+    const chipBox = chip.getBoundingClientRect();
+    if (chipBox.left >= listBox.left && chipBox.right <= listBox.right) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    list.scrollTo({
+      left:
+        list.scrollLeft +
+        (chipBox.left - listBox.left) -
+        (listBox.width - chipBox.width) / 2,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [activeId]);
+
   return (
-    <nav className="history-contents" aria-label="History contents">
-      <ul>
+    <nav
+      ref={navRef}
+      className="history-contents"
+      aria-label="History contents"
+    >
+      <ul ref={listRef}>
         {HISTORY_CONTENTS.map((entry) => (
           <li key={entry.id}>
             <button
               type="button"
+              data-contents-id={entry.id}
+              className={entry.id === activeId ? "active" : undefined}
+              aria-current={entry.id === activeId ? "true" : undefined}
               onClick={() => {
+                setActiveId(entry.id);
                 const target = document.getElementById(entry.id);
                 target?.focus({ preventScroll: true });
                 target?.scrollIntoView({ block: "start" });
@@ -1091,8 +1159,12 @@ export function HistoryPage({
           about it. Researched 2026-12-14; numbered references point to
           the sources at the end.
         </p>
-        <HistoryContents />
       </header>
+
+      {/* Direct child of the article, not the intro header: a sticky
+          element cannot travel outside its parent box, and the bar
+          must stick for the whole page (v0.5.12). */}
+      <HistoryContents active={active} />
 
       <TimelineSection />
 

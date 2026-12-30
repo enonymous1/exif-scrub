@@ -1735,9 +1735,21 @@ a {
 /* v0.5.2 audit recommendations */
 
 /* 1: history contents list. Chips are 44px targets; buttons, not
-   anchors, so the hash router is never touched. */
+   anchors, so the hash router is never touched. v0.5.12: the row
+   is a sticky bar at the top of the .main scroller (61px: 44px
+   chips + 0.5rem padding top and bottom + 1px border), solid
+   page background so sections slide under it. One copy only, no
+   hamburger duplicate. */
 .history-contents {
-  margin-top: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* The article flex gap is 1.25rem; pull the bar back so its
+     resting position matches the old in-header spacing. */
+  margin: -0.25rem 0;
+  padding: 0.5rem 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
 }
 .history-contents ul {
   display: flex;
@@ -1757,14 +1769,39 @@ a {
   font: inherit;
   font-weight: 620;
   cursor: pointer;
+  white-space: nowrap;
 }
 .history-contents button:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
-/* Contents jumps land the heading at the top of the scroller. */
+.history-contents button.active {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+  color: var(--accent-strong);
+}
+/* Mobile: one horizontally scrolling chip row instead of three
+   wrapped rows. Themed thin scrollbar comes from the global rule;
+   chips never shrink and the page itself never overflows. */
+@media (max-width: 860px) {
+  .history-contents ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.35rem;
+    scrollbar-gutter: stable;
+  }
+  .history-contents li {
+    flex: none;
+  }
+}
+/* Contents jumps land the heading below the sticky bar: 61px bar
+   plus 15px clearance. Focusable items inside sections get the
+   same margin so keyboard focus is never hidden under the bar. */
 .history-section h2 {
-  scroll-margin-top: 1rem;
+  scroll-margin-top: 76px;
+}
+.history-section :is(a, button, summary, [tabindex]) {
+  scroll-margin-top: 76px;
 }
 
 /* 2: mobile footer half of the pinned-chrome trim. The tagline

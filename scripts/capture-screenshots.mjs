@@ -251,7 +251,7 @@ async function main() {
             target.getBoundingClientRect().top -
             main.getBoundingClientRect().top +
             main.scrollTop -
-            (view === "history" && isMobile ? 240 : 16);
+            (view === "history" && isMobile ? 240 : 92); // 92 clears the 61px sticky contents bar
           main.scrollTo({ top });
         }, { isMobile: spec.device === "Pixel 7", view: spec.view });
       } else {

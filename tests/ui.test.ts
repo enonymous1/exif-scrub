@@ -161,7 +161,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.5.11");
+    expect(pkg.version).toBe("0.5.12");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -378,6 +378,38 @@ describe("audit recommendations (v0.5.2)", () => {
     expect(history).toContain('aria-label="History contents"');
     expect(history).not.toMatch(/href="#history-/);
     expect(css).toMatch(/\.history-contents button \{[^}]*min-height: 44px;/s);
+  });
+
+  it("history contents bar is sticky, single-copy, no hamburger (v0.5.12)", () => {
+    // One nav copy only; the hamburger duplicate was rejected.
+    expect(history.match(/aria-label="History contents"/g)).toHaveLength(1);
+    expect(history).not.toMatch(/hamburger/i);
+    // Nav is a direct child of the article, after the intro header
+    // closes, so sticky range spans the whole page.
+    const headerClose = history.indexOf("</header>");
+    const navUse = history.indexOf("<HistoryContents active={active} />");
+    expect(headerClose).toBeGreaterThan(-1);
+    expect(navUse).toBeGreaterThan(headerClose);
+    // Sticky at the top of the scroller with a solid background.
+    expect(css).toMatch(
+      /\.history-contents \{[^}]*position: sticky;[^}]*top: 0;[^}]*background: var\(--bg\);/s,
+    );
+    // Jump landings and focus clear the 61px bar plus clearance.
+    expect(css).toMatch(
+      /\.history-section h2 \{[^}]*scroll-margin-top: 76px;/s,
+    );
+    expect(css).toContain(".history-section :is(a, button, summary, [tabindex])");
+    // Mobile: single scrolling row, chips never shrink or wrap.
+    expect(css).toMatch(
+      /@media \(max-width: 860px\) \{\s*\.history-contents ul \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/s,
+    );
+    expect(css).toMatch(/\.history-contents li \{[^}]*flex: none;/s);
+    // Active section: observer against the scroller, aria-current,
+    // active chip kept visible in the scroll row, reduced motion.
+    expect(history).toContain('rootMargin: "-76px 0px -70% 0px"');
+    expect(history).toContain('aria-current={entry.id === activeId ? "true" : undefined}');
+    expect(history).toContain("prefers-reduced-motion: reduce");
+    expect(css).toMatch(/\.history-contents button\.active \{/);
   });
 
   it("per-view scroll positions are recorded and restored", () => {
