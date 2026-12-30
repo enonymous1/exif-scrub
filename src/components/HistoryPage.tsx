@@ -8,6 +8,7 @@ import {
   ANATOMY_SEGMENTS,
   ANATOMY_TABLE,
   ANATOMY_DETAILS,
+  ANATOMY_IFD_DETAILS,
   SAMPLE_SLICES,
   SAMPLE_TOTAL_BYTES,
   sampleResultBytes,
@@ -77,8 +78,8 @@ interface AnatomyCardProps {
   onEscape: () => void;
 }
 
-/* Segment cards are buttons: click, tap, Enter, or Space toggles
-   the detail panel under the diagram. IFD cards stay static.
+/* All 13 cards are buttons: click, tap, Enter, or Space toggles
+   the one detail panel under the diagram.
    Both SVG variants render the same cards; CSS display:none keeps
    the hidden variant out of the tab order. */
 function cardProps(
@@ -156,8 +157,15 @@ function AnatomyDiagram({ preset, selected, onToggle, onEscape }: AnatomyCardPro
         const total = ifds.length * w + (ifds.length - 1) * gap;
         const x = (width - total) / 2 + i * (w + gap);
         return (
-          <g key={ifd.label} className={`anatomy-box tone-${ifd.states[preset].tone}`}>
+          <g
+            key={ifd.label}
+            className={`anatomy-box anatomy-card tone-${ifd.states[preset].tone}${selected === ifd.label ? " selected" : ""}`}
+            {...cardProps(ifd, selected, onToggle, onEscape)}
+          >
             <rect x={x} y={122} width={w} height={58} rx={9} />
+            <text x={x + w - 11} y={136} textAnchor="middle" className="anatomy-card-mark" aria-hidden="true">
+              {selected === ifd.label ? "\u2212" : "+"}
+            </text>
             <text x={x + w / 2} y={148} textAnchor="middle" className="anatomy-label">
               {ifd.label}
             </text>
@@ -195,11 +203,11 @@ function AnatomyDiagramStacked({ preset, selected, onToggle, onEscape }: Anatomy
       footnoteLines.push(word);
     }
   }
-  const row = (block: AnatomyBlock, y: number, indent: number, interactive = false) => (
+  const row = (block: AnatomyBlock, y: number, indent: number) => (
     <g
       key={`${block.label}-${y}`}
-      className={`anatomy-box tone-${block.states[preset].tone}${interactive ? " anatomy-card" : ""}${interactive && selected === block.label ? " selected" : ""}`}
-      {...(interactive ? cardProps(block, selected, onToggle, onEscape) : {})}
+      className={`anatomy-box anatomy-card tone-${block.states[preset].tone}${selected === block.label ? " selected" : ""}`}
+      {...cardProps(block, selected, onToggle, onEscape)}
     >
       <rect x={indent} y={y} width={width - indent} height={rowH} rx={9} />
       <text x={indent + 14} y={y + rowH / 2 + 5} className="anatomy-label">
@@ -213,11 +221,9 @@ function AnatomyDiagramStacked({ preset, selected, onToggle, onEscape }: Anatomy
       >
         {block.states[preset].sub}
       </text>
-      {interactive ? (
-        <text x={width - 11} y={y + 16} textAnchor="middle" className="anatomy-card-mark" aria-hidden="true">
-          {selected === block.label ? "\u2212" : "+"}
-        </text>
-      ) : null}
+      <text x={width - 11} y={y + 16} textAnchor="middle" className="anatomy-card-mark" aria-hidden="true">
+        {selected === block.label ? "\u2212" : "+"}
+      </text>
     </g>
   );
   return (
@@ -231,7 +237,7 @@ function AnatomyDiagramStacked({ preset, selected, onToggle, onEscape }: Anatomy
         Anatomy of a JPEG file and its EXIF block
       </title>
       <desc id="anatomy-desc-stacked">{ANATOMY_DESCRIPTIONS[preset]}</desc>
-      {ANATOMY_SEGMENTS.map((block, i) => row(block, i * (rowH + gap), 0, true))}
+      {ANATOMY_SEGMENTS.map((block, i) => row(block, i * (rowH + gap), 0))}
       <text x={width / 2} y={blocksH + 22} textAnchor="middle" className="anatomy-caption">
         Inside APP1 EXIF: TIFF tag directories (IFDs)
       </text>
@@ -355,9 +361,10 @@ function SampleBar({ preset }: { preset: AnatomyPreset }) {
   );
 }
 
-/* Detail panel for the selected segment card, under the diagram.
-   Content from ANATOMY_DETAILS; the outcome line follows the
-   preset switcher live, so toggling presets while reading a card
+/* Detail panel for the selected card, under the diagram. Segment
+   content from ANATOMY_DETAILS, IFD content from
+   ANATOMY_IFD_DETAILS; the outcome line follows the preset
+   switcher live, so toggling presets while reading a card
    updates panel, card color, bar, and table together. The outcome
    reserves two lines so preset toggles cannot shift the panel. */
 function AnatomyDetailPanel({
@@ -370,63 +377,97 @@ function AnatomyDetailPanel({
   onClose: () => void;
 }) {
   const detail = ANATOMY_DETAILS.find((entry) => entry.label === label);
-  const block = ANATOMY_SEGMENTS.find((entry) => entry.label === label);
-  if (!detail || !block) return null;
-  const markerHex = `FF ${detail.marker.toString(16).toUpperCase().padStart(2, "0")}`;
+  const ifdDetail = ANATOMY_IFD_DETAILS.find(
+    (entry) => entry.label === label,
+  );
+  const block =
+    ANATOMY_SEGMENTS.find((entry) => entry.label === label) ??
+    ANATOMY_IFDS.find((entry) => entry.label === label);
+  const record = detail ?? ifdDetail;
+  if (!record || !block) return null;
   return (
     <div
       id="anatomy-detail"
       className={`anatomy-detail tone-${block.states[preset].tone}`}
       role="region"
-      aria-label={`${detail.label} segment details`}
+      aria-label={`${record.label} ${detail ? "segment" : "directory"} details`}
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}
     >
       <div className="anatomy-detail-head">
         <h3>
-          {detail.label}: {detail.fullName}
+          {record.label}: {record.fullName}
         </h3>
         <button
           type="button"
           className="button anatomy-detail-close"
           onClick={onClose}
-          aria-label={`Close ${detail.label} details`}
+          aria-label={`Close ${record.label} details`}
         >
           Close
         </button>
       </div>
-      <p>{detail.definition}</p>
+      <p>{record.definition}</p>
       <dl className="anatomy-detail-facts">
-        <div>
-          <dt>Marker</dt>
-          <dd>
-            <code>{markerHex}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Identifier</dt>
-          <dd>
-            {detail.identifier ? (
-              <code>{detail.identifier}</code>
-            ) : (
-              "None: no payload follows the marker."
-            )}
-          </dd>
-        </div>
+        {detail ? (
+          <>
+            <div>
+              <dt>Marker</dt>
+              <dd>
+                <code>
+                  {`FF ${detail.marker.toString(16).toUpperCase().padStart(2, "0")}`}
+                </code>
+              </dd>
+            </div>
+            <div>
+              <dt>Identifier</dt>
+              <dd>
+                {detail.identifier ? (
+                  <code>{detail.identifier}</code>
+                ) : (
+                  "None: no payload follows the marker."
+                )}
+              </dd>
+            </div>
+          </>
+        ) : ifdDetail ? (
+          <>
+            <div>
+              <dt>Pointer tag</dt>
+              <dd>
+                {ifdDetail.pointerTag !== null ? (
+                  <code>
+                    {`0x${ifdDetail.pointerTag.toString(16).toUpperCase().padStart(4, "0")}`}
+                  </code>
+                ) : (
+                  "None: reached by offset, not by tag."
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Reached via</dt>
+              <dd>{ifdDetail.reachedVia}</dd>
+            </div>
+            <div>
+              <dt>Structure</dt>
+              <dd>{ifdDetail.structure}</dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt>In the sample</dt>
-          <dd>{detail.sampleNote}</dd>
+          <dd>{record.sampleNote}</dd>
         </div>
       </dl>
       <p>
-        <strong>Always contains:</strong> {detail.always}
+        <strong>Always contains:</strong> {record.always}
       </p>
       <p>
-        <strong>Commonly contains:</strong> {detail.commonly}
+        <strong>Commonly contains:</strong> {record.commonly}
       </p>
       <p className="anatomy-detail-outcome" aria-live="polite">
-        <strong>{PRESET_LABELS[preset]}:</strong> {detail.outcomes[preset]}
+        <strong>{PRESET_LABELS[preset]}:</strong> {record.outcomes[preset]}
       </p>
     </div>
   );
@@ -514,8 +555,8 @@ function AnatomySection({
       </ul>
       <SampleBar preset={preset} />
       <p className="anatomy-hint">
-        Select a segment card for its marker bytes, identifier, and
-        contents. The outcome follows the preset above.
+        Select a card for its marker bytes or pointer tag, contents,
+        and sample presence. The outcome follows the preset above.
       </p>
       <div className="anatomy-scroll" tabIndex={0} aria-label="JPEG anatomy diagram">
         <AnatomyDiagram

@@ -1696,8 +1696,10 @@ a {
   font-weight: 600;
 }
 @media (max-width: 860px) {
+  /* IFD outcomes run longer than segment ones at narrow widths;
+     four lines covers the longest (MakerNote, Edit only). */
   .anatomy-detail-outcome {
-    min-height: calc(3lh);
+    min-height: calc(4lh);
   }
   .anatomy-detail-facts {
     grid-template-columns: 1fr;

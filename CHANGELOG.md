@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.5.7 - 2026-12-30
+
+- The second anatomy row joins the detail panel: 0th IFD, Exif
+  IFD, GPS IFD, MakerNote, and 1st IFD cards are buttons with the
+  same plus/minus affordance, one panel open at a time across
+  both rows. IFDs have no marker bytes, so the panel shows how
+  each directory is reached (TIFF header offset, pointer tags
+  0x8769 ExifTag, 0x8825 GPSTag, 0x927C MakerNote, next-IFD
+  offset), the 12-byte tag entry structure, always/commonly
+  contained tags, sample presence with tag counts, and the
+  per-preset outcome live with the switcher. MakerNote carries
+  its internal-offset caveat. Pointer tags are guard-tested
+  against the tag-name table and sample counts against the
+  fixture TIFF, so the panel cannot drift from the parser.
+
 ## v0.5.6 - 2026-12-30
 
 - Anatomy segment cards open a detail panel under the diagram:

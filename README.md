@@ -60,9 +60,9 @@ guard tests for chronology, sourcing, and external-link safety.
 A contents list jumps to each section, the anatomy section defines
 its terms in place and cuts the fictional sample file into a
 proportional segment bar (real byte sizes, guard-tested against
-preset exports), segment cards that open a detail panel with
-marker hex, identifier bytes, and always/commonly contained
-fields, the anatomy switcher
+preset exports), segment and IFD cards that open a detail panel with
+marker hex or pointer tag, identifier bytes, and
+always/commonly contained fields, the anatomy switcher
 starts from the tool's current preset, switching views never
 loses a loaded photo, and each view restores its scroll position.
 

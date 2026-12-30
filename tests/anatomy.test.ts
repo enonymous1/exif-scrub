@@ -359,7 +359,7 @@ describe("proportional sample bar matches real bytes (v0.5.4)", () => {
 });
 
 describe("segment card detail panel (v0.5.6)", () => {
-  it("one detail per segment card, none for IFD cards", async () => {
+  it("one detail per segment card", async () => {
     const { ANATOMY_DETAILS } = await import("../src/lib/anatomy");
     expect(ANATOMY_DETAILS.map((d) => d.label)).toEqual(
       ANATOMY_SEGMENTS.map((b) => b.label),
@@ -423,8 +423,8 @@ describe("segment card detail panel (v0.5.6)", () => {
     expect(byLabel.get("APP13 IPTC")?.sampleNote).toContain("Absent");
     expect(byLabel.get("APP2 ICC")?.sampleNote).toContain("Absent");
     // EOI rides inside the scan slice as its final bytes.
-    expect(bytes[bytes.length - 2]).toBe(0xff);
-    expect(bytes[bytes.length - 1]).toBe(0xd9);
+    expect(bytes.at(-2)).toBe(0xff);
+    expect(bytes.at(-1)).toBe(0xd9);
     expect(byLabel.get("EOI")?.inSample).toBe(true);
   });
 
@@ -434,7 +434,7 @@ describe("segment card detail panel (v0.5.6)", () => {
       keep: ["Kept"],
       pixels: ["Kept"],
       rebuild: ["Rebuilt"],
-      drop: ["Dropped"],
+      drop: ["Dropped", "Removed"],
       structural: ["Structural"],
       mixed: ["Rebuilt", "Kept"],
     };
@@ -460,16 +460,115 @@ describe("segment card detail panel (v0.5.6)", () => {
     expect(page).toContain('"aria-controls": "anatomy-detail"');
     expect(page).toContain('id="anatomy-detail"');
     expect(page).toContain('role="region"');
-    expect(page).toContain("Select a segment card");
-    expect(page).toContain("detail.outcomes[preset]");
-    // Both variants share cardProps; IFD rows are not interactive.
-    expect(page.match(/\.\.\.cardProps\(block/g)?.length).toBe(1);
-    expect(page).toContain(
-      "interactive ? cardProps(block, selected, onToggle, onEscape) : {}",
-    );
-    expect(page).toContain("row(block, i * (rowH + gap), 0, true)");
+    expect(page).toContain("Select a card for its marker bytes or pointer tag");
+    expect(page).toContain("record.outcomes[preset]");
+    // Both variants share cardProps for segment and IFD cards alike.
+    expect(page).toContain("{...cardProps(ifd, selected, onToggle, onEscape)}");
+    expect(page).toContain("{...cardProps(block, selected, onToggle, onEscape)}");
     expect(css).toContain(".anatomy-card.selected rect {");
     expect(css).toContain(".anatomy-card:focus-visible rect {");
     expect(css).toContain(".anatomy-detail-outcome {\n  min-height: calc(2lh);");
+  });
+});
+
+describe("IFD card detail panel (v0.5.7)", () => {
+  it("one detail per IFD card, covering both rows exactly once", async () => {
+    const { ANATOMY_DETAILS, ANATOMY_IFD_DETAILS } = await import(
+      "../src/lib/anatomy"
+    );
+    expect(ANATOMY_IFD_DETAILS.map((d) => d.label)).toEqual(
+      ANATOMY_IFDS.map((b) => b.label),
+    );
+    const labels = [...ANATOMY_DETAILS, ...ANATOMY_IFD_DETAILS].map(
+      (d) => d.label,
+    );
+    expect(new Set(labels).size).toBe(13);
+    for (const detail of ANATOMY_IFD_DETAILS) {
+      expect(detail.fullName.length).toBeGreaterThan(3);
+      expect(detail.definition.length).toBeGreaterThan(40);
+      expect(detail.reachedVia.length).toBeGreaterThan(20);
+      expect(detail.structure.length).toBeGreaterThan(20);
+      expect(detail.always.length).toBeGreaterThan(20);
+      expect(detail.commonly.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("pointer tags match the tag-name table", async () => {
+    const { ANATOMY_IFD_DETAILS } = await import("../src/lib/anatomy");
+    const { TAG_NAMES } = await import("../src/lib/exif-tags");
+    const byLabel = new Map(ANATOMY_IFD_DETAILS.map((d) => [d.label, d]));
+    expect(byLabel.get("Exif IFD")?.pointerTag).toBe(0x8769);
+    expect(byLabel.get("GPS IFD")?.pointerTag).toBe(0x8825);
+    expect(byLabel.get("MakerNote")?.pointerTag).toBe(0x927c);
+    expect(TAG_NAMES["0th"][0x8769]).toBe("ExifTag");
+    expect(TAG_NAMES["0th"][0x8825]).toBe("GPSTag");
+    expect(TAG_NAMES.Exif[0x927c]).toBe("MakerNote");
+    // 0th and 1st IFD are reached by offset, not by tag.
+    expect(byLabel.get("0th IFD")?.pointerTag).toBeNull();
+    expect(byLabel.get("1st IFD")?.pointerTag).toBeNull();
+    expect(byLabel.get("MakerNote")?.structure).toContain("internal-offset");
+  });
+
+  it("sample presence and tag counts match the fixture TIFF", async () => {
+    const { ANATOMY_IFD_DETAILS } = await import("../src/lib/anatomy");
+    const bytes = readFileSync(join(ROOT, "tests/fixtures/sample.jpg"));
+    const exifAt = bytes.indexOf(Buffer.from("Exif\0\0", "latin1"));
+    expect(exifAt).toBeGreaterThan(0);
+    const tiff = exifAt + 6;
+    const view = new DataView(bytes.buffer, bytes.byteOffset + tiff);
+    const little = view.getUint8(0) === 0x49;
+    const u16 = (o: number) => view.getUint16(o, little);
+    const u32 = (o: number) => view.getUint32(o, little);
+    const readIfd = (off: number) => {
+      const count = u16(off);
+      const tags = new Map<number, number>();
+      for (let k = 0; k < count; k++) {
+        const entry = off + 2 + k * 12;
+        tags.set(u16(entry), u32(entry + 8));
+      }
+      return { count, tags, next: u32(off + 2 + count * 12) };
+    };
+    const zeroth = readIfd(u32(4));
+    const exif = readIfd(zeroth.tags.get(0x8769) ?? 0);
+    const gps = readIfd(zeroth.tags.get(0x8825) ?? 0);
+    const first = readIfd(zeroth.next);
+    const byLabel = new Map(ANATOMY_IFD_DETAILS.map((d) => [d.label, d]));
+    const counts: Record<string, number> = {
+      "0th IFD": zeroth.count,
+      "Exif IFD": exif.count,
+      "GPS IFD": gps.count,
+      "1st IFD": first.count,
+    };
+    for (const [label, count] of Object.entries(counts)) {
+      expect(byLabel.get(label)?.inSample).toBe(true);
+      expect(byLabel.get(label)?.sampleNote).toContain(`${count} tags`);
+    }
+    // MakerNote tag present in the sample Exif IFD.
+    expect(exif.tags.has(0x927c)).toBe(true);
+    expect(byLabel.get("MakerNote")?.inSample).toBe(true);
+    // Thumbnail pointers in the 1st IFD.
+    expect(first.tags.has(0x0201)).toBe(true);
+    expect(first.tags.has(0x0202)).toBe(true);
+  });
+
+  it("preset outcomes agree with the IFD block tones", async () => {
+    const { ANATOMY_IFD_DETAILS } = await import("../src/lib/anatomy");
+    const keyword: Record<string, string[]> = {
+      keep: ["Kept"],
+      drop: ["Dropped", "Removed"],
+      mixed: ["Rebuilt", "Kept"],
+    };
+    for (const detail of ANATOMY_IFD_DETAILS) {
+      const block = ifd(detail.label);
+      for (const preset of PRESETS) {
+        const outcome = detail.outcomes[preset];
+        expect(outcome.length).toBeGreaterThan(15);
+        const tone = block.states[preset].tone;
+        expect(
+          (keyword[tone] ?? []).some((word) => outcome.includes(word)),
+          `${detail.label} ${preset} tone ${tone}: ${outcome}`,
+        ).toBe(true);
+      }
+    }
   });
 });
