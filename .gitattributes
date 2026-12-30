@@ -1,0 +1,5 @@
+# Text files check out with LF on every platform, so a Windows
+# clone with core.autocrlf cannot break source-text guard tests or
+# churn diffs. text=auto leaves binary fixtures and screenshots
+# untouched (git detects them by content).
+* text=auto eol=lf

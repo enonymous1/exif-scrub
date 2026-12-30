@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readText } from "./helpers";
 import {
   ANATOMY_DESCRIPTIONS,
   ANATOMY_FOOTNOTES,
@@ -107,8 +107,8 @@ describe("anatomy per-preset block states", () => {
 });
 
 describe("anatomy switcher markup guards", () => {
-  const page = readFileSync(join(ROOT, "src/components/HistoryPage.tsx"), "utf8");
-  const css = readFileSync(join(ROOT, "src/styles.css"), "utf8");
+  const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+  const css = readText(join(ROOT, "src/styles.css"));
 
   it("switcher is real buttons with aria-pressed and a live description", () => {
     expect(page).toContain('aria-label="Anatomy preset"');
@@ -144,11 +144,8 @@ describe("anatomy switcher syncs with tool preset (v0.5.2)", () => {
   });
 
   it("history switching never writes back to the tool", () => {
-    const history = readFileSync(
-      join(ROOT, "src", "components", "HistoryPage.tsx"),
-      "utf8",
-    );
-    const app = readFileSync(join(ROOT, "src", "App.tsx"), "utf8");
+    const history = readText(join(ROOT, "src", "components", "HistoryPage.tsx"));
+    const app = readText(join(ROOT, "src", "App.tsx"));
     // Sync is one-way: tool preset flows in as a prop, the anatomy
     // switcher only sets its own local state.
     expect(app).toContain("toolPreset={preset}");

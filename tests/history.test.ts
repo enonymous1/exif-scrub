@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readText } from "./helpers";
 import {
   COMPARISON,
   CONCERNS,
@@ -99,7 +100,7 @@ describe("external link guard", () => {
     walk(join(ROOT, "src"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
-      const text = readFileSync(file, "utf8");
+      const text = readText(file);
       // Static href="https://..." anchors: target+rel must be in the tag.
       for (const match of text.matchAll(/<a\s[^>]*href="https?:\/\/[^"]*"[^>]*>/g)) {
         expect(match[0], `${file}: ${match[0]}`).toContain('target="_blank"');

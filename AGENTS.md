@@ -17,7 +17,10 @@ browser; that claim is the product, and it is enforced, not promised.
 
 Done means: tests, typecheck, build, check:site, and check:bundle all
 pass and are reported with real numbers. Never claim a gate passed
-without running it.
+without running it. Source-text guard tests read files via
+`readText` in `tests/helpers.ts` (line-ending normalized); a raw
+utf8 `readFileSync` in a test breaks on a Windows CRLF checkout and
+is guard-tested against. `.gitattributes` pins LF for text sources.
 
 ## Boundaries
 

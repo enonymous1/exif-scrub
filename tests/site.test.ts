@@ -1,16 +1,17 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readText } from "./helpers";
 
 const ROOT = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+const read = (path: string) => readText(join(ROOT, path));
 
 describe("workflows documentation guard", () => {
   it("docs/workflows.md names every action used, with vendor and link", () => {
     const workflowDir = join(ROOT, ".github", "workflows");
     const actions = new Set<string>();
     for (const file of readdirSync(workflowDir)) {
-      const text = readFileSync(join(workflowDir, file), "utf8");
+      const text = readText(join(workflowDir, file));
       for (const match of text.matchAll(/uses:\s*([^\s]+)/g)) {
         if (match[1]) actions.add(match[1]);
       }
@@ -48,7 +49,7 @@ describe("screenshot manifest guard", () => {
   it("manifest records device descriptors; mobile shots are truly mobile", () => {
     const manifestPath = join(ROOT, "screenshots", "manifest.json");
     expect(existsSync(manifestPath), "run npm run screenshots").toBe(true);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+    const manifest = JSON.parse(readText(manifestPath)) as {
       shots: {
         file: string;
         device: string;

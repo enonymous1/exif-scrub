@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readText } from "./helpers";
 import {
   PRESET_DESCRIPTIONS,
   exportDiffSummary,
@@ -88,8 +88,8 @@ describe("sticky export bar visibility (judgment call 1)", () => {
 });
 
 describe("layout spacing and sticky footer (v0.3.1)", () => {
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
 
   it("tool and history wrappers carry the column gap rhythm", () => {
     expect(css).toMatch(/\.view-stack \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*gap: 1\.25rem;/s);
@@ -131,8 +131,8 @@ describe("layout spacing and sticky footer (v0.3.1)", () => {
 });
 
 describe("nav, brand link, and clear (v0.3.2)", () => {
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("top nav has no GitHub link; footer Source remains", () => {
     expect(app).not.toContain('className="topbar-link"');
@@ -159,7 +159,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
 
   it("dependency versions match the Dependabot PR #2 set", () => {
     const pkg = JSON.parse(
-      readFileSync(join(__dirname, "..", "package.json"), "utf8"),
+      readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
     expect(pkg.version).toBe("0.5.2");
     expect(pkg.devDependencies).toMatchObject({
@@ -175,8 +175,8 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
 });
 
 describe("field-group disclosure chevron (v0.3.3)", () => {
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("every field-group summary carries a decorative chevron", () => {
     // Field-group summaries only: the verification panel kept-fields
@@ -207,8 +207,8 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
 });
 
 describe("audit recommendations (v0.3.4)", () => {
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("toggle visible label always reads Keep, matching its accessible name", () => {
     expect(app).toContain('aria-label={`Keep ${field.label}`}');
@@ -327,7 +327,7 @@ describe("group risk-reason dedupe (v0.3.4)", () => {
 });
 
 describe("link target sizes (2026-12-29 audit)", () => {
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
   const rule = (selector: string) => {
     const match = css.match(
       new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{([^}]*)\\}"),
@@ -360,12 +360,11 @@ describe("link target sizes (2026-12-29 audit)", () => {
 });
 
 describe("audit recommendations (v0.5.2)", () => {
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
-  const history = readFileSync(
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+  const history = readText(
     join(__dirname, "..", "src", "components", "HistoryPage.tsx"),
-    "utf8",
   );
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("history contents entries all point at real section headings", () => {
     const contents = [...history.matchAll(/\{ id: "(history-[a-z-]+)", label:/g)].map(
@@ -436,8 +435,8 @@ describe("audit recommendations (v0.5.2)", () => {
 });
 
 describe("GPS coordinate copy line (v0.5.2)", () => {
-  const app = readFileSync(join(__dirname, "..", "src", "App.tsx"), "utf8");
-  const css = readFileSync(join(__dirname, "..", "src", "styles.css"), "utf8");
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+  const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("renders in the Location group with copy and live confirmation", () => {
     expect(app).toContain('group === "Location (GPS)"');

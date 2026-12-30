@@ -40,6 +40,12 @@ The skip call (trimming empty-state cards) was honored.
   unavailable or denied, the coordinates appear in a selectable
   text field instead. Southern/western signs, missing refs, DMS
   and XMP forms, and Null Island 0, 0 are guard-tested.
+- Test fix, same version: source-text guard tests now read files
+  through a line-ending-normalizing helper (tests/helpers.ts), and
+  .gitattributes pins LF checkout for text sources. A Windows
+  clone with core.autocrlf checked sources out as CRLF and broke
+  one literal-newline assertion locally while Ubuntu CI stayed
+  green; the suite is now verified against a CRLF tree too.
 
 ## v0.5.1 - 2026-12-29
 

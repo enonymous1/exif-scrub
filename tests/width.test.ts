@@ -1,12 +1,12 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readText } from "./helpers";
 
 /* Standing preference (caught three times by hand): body, intro, and
    section text runs the full container width. No ch-based max-width
    caps on text containers, ever. Px caps are component constraints
    only and must be allowlisted here with a reason. */
-const css = readFileSync(join(__dirname, "..", "src/styles.css"), "utf8")
+const css = readText(join(__dirname, "..", "src/styles.css"))
   .split("\n")
   .filter((line) => !line.includes("@media"))
   .join("\n");
