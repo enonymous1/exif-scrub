@@ -276,6 +276,53 @@ export const COMPARISON: ComparisonRow[] = [
   },
 ];
 
+/* Strata stack (v0.5.8, audit 2026-12-30): the layers table rows
+   read as alternatives, so the figure above it shows coexistence
+   spatially. Band set and file-band order are guard-tested against
+   COMPARISON so figure and table cannot drift. PNG text cannot
+   exist in a JPEG, so its band is detached; C2PA rides in a JUMBF
+   box, so it is an attached seal, never a wrapper. */
+export type StrataPlacement = "file" | "seal" | "detached";
+
+export interface StrataBand {
+  name: string;
+  placement: StrataPlacement;
+  role: string;
+}
+
+export const STRATA_BANDS: StrataBand[] = [
+  {
+    name: "EXIF",
+    placement: "file",
+    role: "Capture telemetry: exposure, timestamps, GPS, thumbnail",
+  },
+  {
+    name: "IPTC",
+    placement: "file",
+    role: "Editorial fields: creator, credit, caption, keywords",
+  },
+  {
+    name: "XMP",
+    placement: "file",
+    role: "XML container: IPTC fields, edit history, mirrored GPS",
+  },
+  {
+    name: "ICC profile",
+    placement: "file",
+    role: "Color interpretation, not a claim about the scene",
+  },
+  {
+    name: "C2PA Content Credentials",
+    placement: "seal",
+    role: "Signed provenance manifest stored in the file (JUMBF box), signed over the content",
+  },
+  {
+    name: "PNG text chunks",
+    placement: "detached",
+    role: "Free-form text chunks, in PNG files instead of a JPEG",
+  },
+];
+
 export interface NoteItem {
   title: string;
   body: string;

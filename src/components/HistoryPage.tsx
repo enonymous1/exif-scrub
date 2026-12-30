@@ -26,11 +26,13 @@ import {
   CONCERNS,
   GOOD_USES,
   SOURCES,
+  STRATA_BANDS,
   TIMELINE_CATEGORIES,
   timelineByEra,
   WARTS,
   sourceById,
   type NoteItem,
+  type StrataBand,
   type TimelineCategory,
 } from "../lib/history";
 
@@ -755,6 +757,93 @@ function HistoryContents() {
   );
 }
 
+/* Strata stack (v0.5.8): HTML rows in one file outline, so the
+   text is the text alternative and mobile stacks naturally.
+   Neutral slate only: anatomy green/amber/red and timeline
+   blue/violet/pink already mean other things on this page, so
+   meaning rides on labels, glyphs, and structure. Signed and
+   risk text derive from the COMPARISON row for each band. */
+function StrataGlyph({ signed }: { signed: boolean }) {
+  return signed ? (
+    <svg className="strata-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M9.2 10.2l2 2 3.6-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8.5 15.5L7 21l5-2.4L17 21l-1.5-5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <svg className="strata-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="15.5" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+function StrataBandRow({ band }: { band: StrataBand }) {
+  const row = COMPARISON.find((entry) => entry.name === band.name);
+  const signed = row?.signed.startsWith("Yes") ?? false;
+  const risk = row?.privacyRisk.split(":")[0] ?? "";
+  const duplicatesGps = band.name === "EXIF" || band.name === "XMP";
+  return (
+    <li className={`strata-band strata-band-${band.placement}`}>
+      <span className="strata-band-main">
+        <strong className="strata-band-name">{band.name}</strong>
+        <span className="strata-band-role">{band.role}</span>
+        {duplicatesGps && <span className="strata-dup-tag">GPS lives here</span>}
+      </span>
+      <span className="strata-band-meta">
+        <span className="strata-signed">
+          <StrataGlyph signed={signed} />
+          {signed ? "Signed" : "Unsigned"}
+        </span>
+        <span className="strata-risk">Privacy risk: {risk}</span>
+      </span>
+    </li>
+  );
+}
+
+function LayersStrata() {
+  const fileBands = STRATA_BANDS.filter((band) => band.placement === "file");
+  const sealBand = STRATA_BANDS.find((band) => band.placement === "seal");
+  const detachedBand = STRATA_BANDS.find((band) => band.placement === "detached");
+  return (
+    <figure
+      className="strata"
+      aria-label="One photo file carrying several metadata layers at once: EXIF, IPTC, XMP, and an ICC profile as unsigned bands, a signed C2PA seal attached, and PNG text chunks shown apart because they belong in PNG files instead."
+    >
+      <div className="strata-file">
+        <p className="strata-file-label">One photo file, several layers at once</p>
+        <ul className="strata-bands">
+          {fileBands.map((band) => (
+            <StrataBandRow key={band.name} band={band} />
+          ))}
+        </ul>
+        <p className="strata-duplication">
+          GPS written here and here: scrubbing one leaves the other.
+        </p>
+        {sealBand && (
+          <ul className="strata-bands strata-seal-bands">
+            <StrataBandRow band={sealBand} />
+          </ul>
+        )}
+      </div>
+      {detachedBand && (
+        <div className="strata-detached">
+          <p className="strata-detached-label">In PNG files instead</p>
+          <ul className="strata-bands">
+            <StrataBandRow band={detachedBand} />
+          </ul>
+        </div>
+      )}
+      <figcaption className="strata-caption">
+        No single file carries all six layers, and the fictional sample
+        photo on this page carries EXIF and XMP only. The table below
+        has the detail for each layer.
+      </figcaption>
+    </figure>
+  );
+}
+
 export function HistoryPage({
   headingRef,
   toolPreset,
@@ -796,6 +885,7 @@ export function HistoryPage({
           C2PA is a <strong>signed provenance manifest</strong> whose
           tampering is detectable. <SourceRefs ids={["c2pa-spec"]} />
         </p>
+        <LayersStrata />
         <p className="scroll-hint" aria-hidden="true">Table scrolls sideways on narrow screens.</p>
         <div className="table-scroll" tabIndex={0}>
           <table className="history-table comparison-table">

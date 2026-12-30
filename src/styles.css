@@ -1180,6 +1180,129 @@ a {
 .comparison-table {
   min-width: 980px;
 }
+/* Strata stack (v0.5.8): full-width HTML bands in one file
+   outline. Neutral slate surfaces only, meaning rides on labels,
+   glyphs, and structure: anatomy tones and timeline hues already
+   mean other things on this page and are guard-tested out. */
+.strata {
+  margin: 1rem 0 0;
+}
+.strata-file {
+  border: 1.5px solid var(--muted);
+  border-radius: 12px;
+  padding: 0.8rem;
+  background: var(--surface);
+}
+.strata-file-label,
+.strata-detached-label {
+  margin: 0 0 0.6rem;
+  font-weight: 650;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.strata-bands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.strata-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 1.2rem;
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--muted);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  padding: 0.55rem 0.8rem;
+}
+.strata-band:nth-child(even) {
+  background: var(--surface);
+}
+.strata-band-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.8rem;
+  min-width: 0;
+}
+.strata-band-name {
+  white-space: nowrap;
+}
+.strata-band-role {
+  color: var(--muted);
+}
+.strata-dup-tag {
+  border: 1px dashed var(--muted);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.strata-band-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.strata-signed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 650;
+}
+.strata-glyph {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.strata-risk {
+  color: var(--muted);
+}
+.strata-duplication {
+  margin: 0.6rem 0 0;
+  padding-left: 0.8rem;
+  border-left: 3px dashed var(--muted);
+  font-weight: 600;
+}
+.strata-seal-bands {
+  margin-top: 0.6rem;
+}
+.strata-band-seal {
+  border: 1.5px solid var(--fg);
+  border-left: 5px solid var(--fg);
+  background: var(--surface);
+}
+.strata-detached {
+  margin-top: 0.8rem;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  padding: 0.8rem;
+}
+.strata-band-detached {
+  border-style: dashed;
+  border-left: 5px dashed var(--muted);
+}
+.strata-caption {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+@media (max-width: 640px) {
+  .strata-band-meta {
+    margin-left: 0;
+    white-space: normal;
+  }
+  .strata-band-name {
+    white-space: normal;
+  }
+}
 /* Anatomy table geometry is reserved, not content-sized: fixed
    layout plus declared column widths, so toggling presets cannot
    redistribute columns (measured column 3 swinging 394px to 305px

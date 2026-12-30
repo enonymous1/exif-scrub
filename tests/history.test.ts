@@ -7,6 +7,7 @@ import {
   CONCERNS,
   GOOD_USES,
   SOURCES,
+  STRATA_BANDS,
   TIMELINE,
   TIMELINE_CATEGORIES,
   TIMELINE_ERAS,
@@ -14,6 +15,7 @@ import {
   WARTS,
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
+import { SAMPLE_SLICES } from "../src/lib/anatomy";
 
 const ROOT = join(__dirname, "..");
 
@@ -164,5 +166,64 @@ describe("external link guard", () => {
         }
       }
     }
+  });
+});
+
+describe("strata stack (v0.5.8)", () => {
+  it("band set matches COMPARISON; file bands keep table order", () => {
+    expect(new Set(STRATA_BANDS.map((band) => band.name))).toEqual(
+      new Set(COMPARISON.map((row) => row.name)),
+    );
+    expect(STRATA_BANDS).toHaveLength(COMPARISON.length);
+    const fileNames = STRATA_BANDS.filter((b) => b.placement === "file").map((b) => b.name);
+    expect(fileNames).toEqual(["EXIF", "IPTC", "XMP", "ICC profile"]);
+    expect(fileNames).toEqual(
+      COMPARISON.map((row) => row.name).filter((name) => fileNames.includes(name)),
+    );
+    expect(STRATA_BANDS.filter((b) => b.placement === "seal").map((b) => b.name)).toEqual([
+      "C2PA Content Credentials",
+    ]);
+    expect(STRATA_BANDS.filter((b) => b.placement === "detached").map((b) => b.name)).toEqual([
+      "PNG text chunks",
+    ]);
+    // Only the seal band's table row is signed.
+    for (const band of STRATA_BANDS) {
+      const row = COMPARISON.find((entry) => entry.name === band.name);
+      expect(row, band.name).toBeTruthy();
+      expect(row?.signed.startsWith("Yes"), band.name).toBe(band.placement === "seal");
+      expect(band.role.length, band.name).toBeGreaterThan(15);
+    }
+  });
+
+  it("accuracy caveats are present in band copy and caption", () => {
+    const byName = new Map(STRATA_BANDS.map((band) => [band.name, band.role]));
+    expect(byName.get("C2PA Content Credentials")).toContain("JUMBF box");
+    expect(byName.get("C2PA Content Credentials")).toContain("signed over the content");
+    expect(byName.get("ICC profile")).toContain("not a claim about the scene");
+    expect(byName.get("PNG text chunks")).toContain("in PNG files instead");
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("In PNG files instead");
+    expect(page).toContain("GPS written here and here: scrubbing one leaves the other.");
+    expect(page).toContain("No single file carries all six layers");
+    expect(page).toContain("carries EXIF and XMP only");
+    expect(page).toContain("One photo file, several layers at once");
+    // Caption sample claim tied to the measured slice data: the
+    // sample stream has EXIF and XMP slices, no IPTC or ICC.
+    const labels = SAMPLE_SLICES.map((slice) => slice.label);
+    expect(labels).toContain("APP1 EXIF");
+    expect(labels).toContain("APP1 XMP");
+    expect(labels.some((label) => label.includes("IPTC"))).toBe(false);
+    expect(labels.some((label) => label.includes("ICC"))).toBe(false);
+  });
+
+  it("strata CSS uses no anatomy tone or timeline category tokens", () => {
+    const css = readText(join(ROOT, "src/styles.css"));
+    const strataCss = [...css.matchAll(/\.strata[^{]*\{[^}]*\}/g)]
+      .map((match) => match[0])
+      .join("\n");
+    expect(strataCss.length).toBeGreaterThan(500);
+    expect(strataCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    // Full-width text: no width cap on the figure or its caption.
+    expect(strataCss).not.toMatch(/max-width/);
   });
 });

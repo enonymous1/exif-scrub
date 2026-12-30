@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.8 - 2026-12-30
+
+- The layers section gets its figure: a strata stack above the
+  comparison table showing one photo file carrying several
+  metadata layers at once. EXIF, IPTC, XMP, and ICC profile are
+  full-width bands with role, signed/unsigned mark, and privacy
+  risk word; C2PA is an attached signed seal (its manifest rides
+  in a JUMBF box, it does not wrap the file); PNG text chunks
+  sit in a detached band labeled "In PNG files instead" because
+  they cannot exist in a JPEG. A duplication note ties EXIF and
+  XMP ("GPS written here and here: scrubbing one leaves the
+  other"), and the caption discloses that no single file carries
+  all six layers and the fictional sample carries EXIF and XMP
+  only. Neutral slate bands, so anatomy green/amber/red and
+  timeline blue/violet/pink keep their meanings; band set and
+  order are guard-tested against the comparison data.
+- Screenshot set grows to 16 with layers desktop/mobile pairs,
+  dark and light, README rows paired like with like.
+
 ## v0.5.7 - 2026-12-30
 
 - The second anatomy row joins the detail panel: 0th IFD, Exif

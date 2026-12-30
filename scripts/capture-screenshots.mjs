@@ -11,6 +11,7 @@
  *   screenshots/mobile-{dark,light}.png       (tool, sample loaded)
  *   screenshots/history-{desktop,mobile}-{dark,light}.png (anatomy)
  *   screenshots/timeline-{desktop,mobile}-{dark,light}.png
+ *   screenshots/layers-{desktop,mobile}-{dark,light}.png (strata)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -167,6 +168,10 @@ async function main() {
     { name: "timeline-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "timeline" },
     { name: "timeline-mobile-dark", device: "Pixel 7", scheme: "dark", view: "timeline" },
     { name: "timeline-mobile-light", device: "Pixel 7", scheme: "light", view: "timeline" },
+    { name: "layers-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "layers" },
+    { name: "layers-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "layers" },
+    { name: "layers-mobile-dark", device: "Pixel 7", scheme: "dark", view: "layers" },
+    { name: "layers-mobile-light", device: "Pixel 7", scheme: "light", view: "layers" },
   ];
 
   try {
@@ -212,9 +217,13 @@ async function main() {
           const target = document.querySelector(
             view === "timeline"
               ? "#history-timeline"
-              : isMobile
-                ? "#anatomy-detail"
-                : ".anatomy-scroll",
+              : view === "layers"
+                ? isMobile
+                  ? ".strata"
+                  : "#history-alternatives"
+                : isMobile
+                  ? "#anatomy-detail"
+                  : ".anatomy-scroll",
           );
           if (!main || !target) return;
           const top =
