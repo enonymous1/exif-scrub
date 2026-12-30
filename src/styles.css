@@ -953,14 +953,17 @@ a {
 }
 .sample-bar-list li {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0.45rem;
   /* Reserve two lines: the per-preset state text changes length
      ("kept" vs "rebuilt to 274 B") and must not shift the list. */
   min-height: calc(2lh);
 }
+/* Center the swatch on the first text line, not the two-line
+   reserved row: align-self center sat it half a line below the
+   label. Half the line height minus half the 16px swatch. */
 .sample-bar-list .anatomy-swatch {
-  align-self: center;
+  margin-top: calc((1lh - 16px) / 2);
 }
 .sample-bar-name {
   color: var(--fg);

@@ -2,6 +2,11 @@
 
 ## v0.5.4 - 2026-12-30
 
+- Slice-list swatches now center on their label line. Rows reserve
+  two lines so preset toggling cannot shift the list, and centering
+  in that reserved height sat each colored box half a line below
+  its text (measured 11.81px); the offset is now half a line
+  height, matching the legend pairing.
 - Bar and diagram colors fixed after review: fills now use
   saturated tone tokens shared with the legend (kept green,
   rebuilt amber, dropped red, structural slate) in both themes,

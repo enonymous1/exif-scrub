@@ -194,6 +194,26 @@ describe("anatomy switcher markup guards", () => {
     }
   });
 
+  it("slice-list swatch centers on the first label line", () => {
+    // Regression guard (v0.5.4 alignment fix): rows reserve two
+    // lines, and align-self center put the swatch half a line
+    // below its one-line label (measured +11.81px). The swatch
+    // now offsets by half a line height minus half its 16px box,
+    // matching the legend row's centered pairing.
+    expect(css).toContain(
+      ".sample-bar-list .anatomy-swatch {\n  margin-top: calc((1lh - 16px) / 2);",
+    );
+    const listCss = css.slice(
+      css.indexOf(".sample-bar-list li {"),
+      css.indexOf(".sample-bar-name {"),
+    );
+    expect(listCss).toContain("align-items: flex-start;");
+    expect(listCss).not.toContain("align-self: center;");
+    expect(css).toContain(
+      ".anatomy-legend li {\n  display: flex;\n  align-items: center;",
+    );
+  });
+
   it("slice color follows preset state, not the fixed data tone", () => {
     expect(page).toContain("function sliceTone(");
     expect(page).toContain("tone-${sliceTone(slice, preset)}");
