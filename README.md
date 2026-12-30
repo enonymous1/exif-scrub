@@ -11,11 +11,19 @@ See what your photo reveals. Remove what it shouldn't.
 Drop, pick, or paste a photo and exif-scrub shows its EXIF, GPS, XMP,
 and IPTC metadata grouped by privacy risk, lets you choose what to
 keep, edit a whitelisted set of fields, and export a cleaned copy.
+Two or more photos open a batch queue instead: one preset for every
+file, per-file predicted counts, and a ZIP download where each file
+is cleaned without re-encoding and verified before it enters the
+ZIP. Read-only or unreadable files are left out with the reason
+shown, never included uncleaned, and the optional report inside the
+ZIP lists field labels only, with no values.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
-external font or script. A FAQ under the tool answers the upload,
-quality, format, preset, GPS-duplication, and offline questions, and
+external font or script. A twelve-question FAQ under the tool, grouped as Privacy and proof,
+Formats and editing, and Presets and quality, answers the upload,
+quality, format, preset, GPS-duplication, batch, and offline
+questions, and
 the page carries FAQPage, WebApplication, and HowTo structured data
 guard-tested to match the visible answers.
 
@@ -75,10 +83,18 @@ guard-tested to match the visible answers.
 | --- | --- |
 | <img src="screenshots/privacy-mobile-dark.png" alt="Privacy mobile dark" width="260"> | <img src="screenshots/privacy-mobile-light.png" alt="Privacy mobile light" width="260"> |
 
+| Batch queue, desktop (dark) | Batch queue, desktop (light) |
+| --- | --- |
+| ![Batch desktop dark](screenshots/batch-desktop-dark.png) | ![Batch desktop light](screenshots/batch-desktop-light.png) |
+
+| Batch queue, mobile (dark) | Batch queue, mobile (light) |
+| --- | --- |
+| <img src="screenshots/batch-mobile-dark.png" alt="Batch mobile dark" width="260"> | <img src="screenshots/batch-mobile-light.png" alt="Batch mobile light" width="260"> |
+
 Screenshots use the built-in fictional sample photo (drawn in the
 browser, GPS at Null Island 0,0, serial `FICTIONAL-0001`) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 28 shots). See
+history views, dark and light, 32 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history

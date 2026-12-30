@@ -15,6 +15,7 @@
  *   screenshots/failures-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/good-uses-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/privacy-{desktop,mobile}-{dark,light}.png (cards)
+ *   screenshots/batch-{desktop,mobile}-{dark,light}.png (queue)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -187,6 +188,10 @@ async function main() {
     { name: "privacy-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "privacy" },
     { name: "privacy-mobile-dark", device: "Pixel 7", scheme: "dark", view: "privacy" },
     { name: "privacy-mobile-light", device: "Pixel 7", scheme: "light", view: "privacy" },
+    { name: "batch-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "batch" },
+    { name: "batch-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "batch" },
+    { name: "batch-mobile-dark", device: "Pixel 7", scheme: "dark", view: "batch" },
+    { name: "batch-mobile-light", device: "Pixel 7", scheme: "light", view: "batch" },
   ];
 
   try {
@@ -205,10 +210,10 @@ async function main() {
           manifest.externalRequests.push(url);
         }
       });
-      await page.goto(spec.view === "tool" ? base : `${base}#/history`, {
+      await page.goto(spec.view === "tool" || spec.view === "batch" ? base : `${base}#/history`, {
         waitUntil: "networkidle",
       });
-      if (spec.view !== "tool") {
+      if (spec.view !== "tool" && spec.view !== "batch") {
         // Deep link must land on the history view directly.
         await page.waitForFunction(
           () => document.body.textContent?.includes("how photos learned to talk"),
@@ -254,6 +259,39 @@ async function main() {
             (view === "history" && isMobile ? 240 : 92); // 92 clears the 61px sticky contents bar
           main.scrollTo({ top });
         }, { isMobile: spec.device === "Pixel 7", view: spec.view });
+      } else if (spec.view === "batch") {
+        // Seed the queue from fictional fixtures plus one unreadable
+        // file so the exclusion row shows in the shot.
+        const fixturePayload = (name, mimeType) => ({
+          name,
+          mimeType,
+          buffer: readFileSync(join(ROOT, "tests/fixtures", name)),
+        });
+        await page.locator('input[type="file"]').setInputFiles([
+          fixturePayload("sample.jpg", "image/jpeg"),
+          fixturePayload("sample.png", "image/png"),
+          fixturePayload("sample.webp", "image/webp"),
+          fixturePayload("plain.jpg", "image/jpeg"),
+          { name: "not-a-photo.txt", mimeType: "text/plain", buffer: Buffer.from("fictional") },
+        ]);
+        await page.waitForFunction(
+          () => document.querySelectorAll(".batch-row").length === 5,
+          null,
+          { timeout: 15000 },
+        );
+        await page.evaluate((isMobile) => {
+          const main = document.querySelector(".main");
+          const target = document.querySelector(
+            isMobile ? ".batch-panel" : ".workspace",
+          );
+          if (!main || !target) return;
+          const top =
+            target.getBoundingClientRect().top -
+            main.getBoundingClientRect().top +
+            main.scrollTop -
+            16;
+          main.scrollTo({ top });
+        }, descriptor.isMobile);
       } else {
         await page.getByRole("button", { name: "Try the fictional sample photo" }).click();
         // Wait for the rendered workspace, not the sample note text
@@ -350,7 +388,10 @@ async function main() {
     }
     // View switching must not lose the loaded sample or its state,
     // and history must make zero external requests (tracked globally).
-    await page.getByRole("link", { name: "Background & history", exact: true }).click();
+    await page
+      .getByRole("navigation", { name: "Views" })
+      .getByRole("link", { name: "Background & history", exact: true })
+      .click();
     await page.waitForFunction(
       () => document.body.textContent?.includes("how photos learned to talk"),
       null,

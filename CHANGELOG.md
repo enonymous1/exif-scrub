@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.6.0 - 2026-12-30
+
+- Batch queue with ZIP download (competitor audit item 1,
+  design B). Entry is by count: one photo opens the editor as
+  before, two or more open a batch panel in the tool view with
+  the same preset row and export card. Dropping more appends;
+  dropping onto a single loaded photo converts it to row one
+  and discards Custom choices and edits with a notice. Each
+  row predicts removed/kept counts under the current preset
+  (guard-tested against real exports per fixture and preset),
+  shows risk counts and status as text, and offers Remove,
+  Open in editor (queue retained, Back to batch banner, edits
+  do not write back), and individual Download.
+- Honest batch semantics: read-only (HEIC/AVIF/TIFF/GIF) and
+  unreadable files are excluded from the ZIP with a stated
+  reason, never included as uncleaned originals; no-metadata
+  files are included as verified copies; every file is
+  cleaned without re-encoding and verified by re-parsing
+  before it enters the ZIP, and a verification failure
+  excludes and marks the row. Orientation-loss warning
+  aggregates across the queue. The optional report inside
+  the ZIP lists field labels only, no values, so it cannot
+  re-leak GPS. Naming dedupes case-insensitively in queue
+  order; warn past 100 files or 200 MB; sequential progress
+  with Cancel (queue intact, no partial ZIP) and aria-live
+  start/completion.
+- Own store-only ZIP writer with CRC-32, UTF-8 filename flag,
+  DOS dates clamped 1980-2107, no dependency, no ZIP64 with
+  honest stop messages at the format bounds. Verified by
+  independent readers (Python zipfile and unzip) on Unicode
+  names, empty entries, and collision-deduped names before
+  the UI landed. Windows Explorer extraction unverified.
+- FAQ gains two batch questions (multiple files/ZIP, why a
+  file was excluded; twelve total) and, per the AdminLTE FAQ
+  audit item 2 bundled as designed, three group labels
+  (Privacy and proof, Formats and editing, Presets and
+  quality) with trust answers first and a Still stuck closing
+  line to history and GitHub issues with a never-attach-the-
+  photo note. No accordion, no search. Structured data
+  updated to match exactly, guard-tested. Screenshot set 28
+  to 32 with batch pairs, README gallery paired.
+
 ## v0.5.13 - 2026-12-30
 
 - FAQ plus structured data plus keyword title/meta (competitor

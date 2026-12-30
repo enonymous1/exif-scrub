@@ -1993,3 +1993,104 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Batch queue (v0.6.0) */
+.batch-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0;
+}
+.batch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.batch-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.75rem;
+}
+.batch-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  flex: none;
+}
+.batch-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: var(--surface-muted, var(--surface));
+  color: var(--muted);
+  border: 1px dashed var(--border);
+}
+.batch-row-main {
+  min-width: 0;
+  flex: 1;
+}
+.batch-row-name {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.batch-row-meta,
+.batch-row-status,
+.batch-row-reason {
+  margin: 0.25rem 0 0;
+}
+.batch-row-status {
+  font-weight: 600;
+}
+.batch-row-reason {
+  color: var(--muted);
+}
+.batch-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.batch-action {
+  min-height: 44px;
+}
+.batch-manifest-toggle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+}
+.batch-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.batch-progress progress {
+  flex: 1;
+  min-width: 120px;
+}
+.faq-group-label {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.faq-entry h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.faq-stuck {
+  margin-top: 1.25rem;
+}

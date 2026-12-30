@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FAQ } from "../src/lib/faq";
+import { FAQ, FAQ_GROUPS } from "../src/lib/faq";
 import { EDITABLE_FIELDS, PRESET_DESCRIPTIONS } from "../src/lib/fields";
 import { supportFor } from "../src/lib/format";
 import { readText } from "./helpers";
@@ -27,8 +27,23 @@ describe("FAQ section (v0.5.13)", () => {
   it("renders every FAQ entry as visible question and answer", () => {
     const app = read("src/App.tsx");
     expect(app).toContain("Frequently asked questions");
-    expect(app).toContain("FAQ.map");
-    expect(FAQ.length).toBeGreaterThanOrEqual(8);
+    expect(app).toContain("FAQ_GROUPS.map");
+    expect(FAQ).toHaveLength(12);
+    expect(FAQ_GROUPS).toEqual([
+      "Privacy and proof",
+      "Formats and editing",
+      "Presets and quality",
+    ]);
+    // Trust answer first, groups in order, no accordion or search.
+    expect(FAQ[0]?.question).toBe("Is my photo uploaded anywhere?");
+    expect(FAQ.map((entry) => entry.group)).toEqual([
+      ...Array(5).fill("Privacy and proof"),
+      ...Array(5).fill("Formats and editing"),
+      ...Array(2).fill("Presets and quality"),
+    ]);
+    expect(app).toContain("Still stuck?");
+    expect(app).toContain("never attach");
+    expect(app).toContain("https://github.com/enonymous1/exif-scrub/issues");
     for (const entry of FAQ) {
       expect(entry.question.endsWith("?")).toBe(true);
       expect(entry.answer.length).toBeGreaterThan(80);
@@ -121,7 +136,8 @@ describe("structured data and keyword meta (v0.5.13)", () => {
     });
     const features = (app["featureList"] as string[]).join("\n");
     expect(features).toContain("connect-src 'none'");
-    expect(features).not.toMatch(/batch|ZIP|map/i);
+    expect(features).toContain("Batch queue with verified ZIP download");
+    expect(features).not.toMatch(/map/i);
 
     const howTo = graph.find((node) => node["@type"] === "HowTo")!;
     const steps = howTo["step"] as { name: string; text: string }[];

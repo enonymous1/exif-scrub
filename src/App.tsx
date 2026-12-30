@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { BatchPanel } from "./components/BatchPanel";
 import { HistoryPage } from "./components/HistoryPage";
 import { ThemePicker } from "./components/ThemePicker";
 import { hashForView, parseRoute, type View } from "./lib/route";
@@ -44,7 +45,17 @@ import {
   type Verification,
 } from "./lib/metadata";
 import { makeSamplePhoto } from "./lib/sample";
-import { FAQ } from "./lib/faq";
+import { FAQ, FAQ_GROUPS } from "./lib/faq";
+import {
+  batchEntryName,
+  batchWarning,
+  processBatch,
+  summarizeBatchItem,
+  zipFileName,
+  type BatchFileResult,
+  type BatchItem,
+  type BatchPreset,
+} from "./lib/batch";
 import { shouldShowExportBar } from "./lib/ui";
 import {
   readStoredThemeMode,
@@ -125,6 +136,22 @@ export default function App() {
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  /* Batch queue (v0.6.0): two or more files open the queue instead
+     of the single-photo editor. The queue stays in memory while a
+     row is open in the editor; Back to batch returns to it. */
+  const [batchItems, setBatchItems] = useState<BatchItem[] | null>(null);
+  const batchItemsRef = useRef<BatchItem[] | null>(null);
+  const [batchResults, setBatchResults] = useState<
+    ReadonlyMap<number, BatchFileResult>
+  >(new Map());
+  const [batchProgress, setBatchProgress] = useState<{
+    done: number;
+    total: number;
+    name: string;
+  } | null>(null);
+  const [includeManifest, setIncludeManifest] = useState(true);
+  const batchCancelRef = useRef(false);
+  const batchIdRef = useRef(1);
   const [addFieldOpen, setAddFieldOpen] = useState(false);
 
   /* Theme: stored value is the mode; Auto follows the OS live. */
@@ -235,6 +262,103 @@ export default function App() {
     [loadBytes],
   );
 
+  const readBatchItem = useCallback(
+    async (name: string, bytes: Uint8Array): Promise<BatchItem> => {
+      const id = batchIdRef.current++;
+      const format = detectFormat(bytes);
+      if (format === "unknown") {
+        return {
+          id, name, bytes, format, metadata: null, previewUrl: null,
+          error: "Does not look like a supported image (JPEG, PNG, WebP, HEIC, AVIF, TIFF, or GIF), so it is left out of the ZIP.",
+        };
+      }
+      try {
+        const metadata = await readMetadata(bytes, format);
+        const previewUrl = URL.createObjectURL(
+          new Blob([bytes.buffer as ArrayBuffer], {
+            type: `image/${format === "jpeg" ? "jpeg" : format}`,
+          }),
+        );
+        return { id, name, bytes, format, metadata, error: null, previewUrl };
+      } catch (readError) {
+        return {
+          id, name, bytes, format, metadata: null, previewUrl: null,
+          error: readError instanceof Error ? readError.message : "Could not read this file, so it is left out of the ZIP.",
+        };
+      }
+    },
+    [],
+  );
+
+  const setBatch = useCallback((items: BatchItem[] | null) => {
+    batchItemsRef.current = items;
+    setBatchItems(items);
+  }, []);
+
+  /* Entry by count: one file opens the editor, two or more open
+     the batch queue. Dropping onto a batch appends; dropping onto
+     a single loaded photo converts it to row one and discards
+     Custom choices and edits, with a status line saying so. */
+  const loadFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0 || busyRef.current) return;
+      const existingBatch = batchItemsRef.current;
+      if (!existingBatch && !loadedRef.current && files.length === 1) {
+        const only = files[0] as File;
+        await loadFile(only);
+        return;
+      }
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      setBatchResults(new Map());
+      try {
+        const incoming: BatchItem[] = [];
+        for (const [index, file] of files.entries()) {
+          setStatus(`Reading ${index + 1} of ${files.length}: ${file.name}`);
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          incoming.push(await readBatchItem(file.name || "pasted-image", bytes));
+        }
+        let items: BatchItem[];
+        let notice = "";
+        if (existingBatch) {
+          items = [...existingBatch, ...incoming];
+          notice = loadedRef.current
+            ? " Returned to the batch; editor edits do not change batch rows."
+            : "";
+        } else if (loadedRef.current) {
+          const current = loadedRef.current;
+          const first = await readBatchItem(current.name, current.bytes);
+          items = [first, ...incoming];
+          notice =
+            preset === "custom" || Object.values(edits).some((v) => v.trim())
+              ? " Your Custom choices and edits were discarded; the batch preset applies to every file."
+              : "";
+        } else {
+          items = incoming;
+        }
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+        loadedRef.current = null;
+        setLoaded(null);
+        setVerification(null);
+        setEdits({});
+        if (preset === "custom") setPreset("share-safe");
+        setBatch(items);
+        const skipped = items.filter(
+          (item) => summarizeBatchItem(item, "share-safe").excluded,
+        ).length;
+        setStatus(
+          `Batch loaded: ${items.length} files${skipped ? `, ${skipped} will be skipped (see rows)` : ""}. Choose a preset, then Download ZIP.${notice}`,
+        );
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [edits, loadFile, preset, readBatchItem, setBatch],
+  );
+
   /* Drag/drop anywhere + clipboard paste. */
   useEffect(() => {
     const onDragOver = (event: DragEvent) => {
@@ -247,20 +371,20 @@ export default function App() {
     const onDrop = (event: DragEvent) => {
       event.preventDefault();
       setDragOver(false);
-      const file = event.dataTransfer?.files?.[0];
-      if (file) {
+      const files = [...(event.dataTransfer?.files ?? [])];
+      if (files.length > 0) {
         scrollPositionsRef.current.tool = 0;
         window.location.hash = hashForView("tool");
-        void loadFile(file);
+        void loadFiles(files);
       }
     };
     const onPaste = (event: ClipboardEvent) => {
-      const file = event.clipboardData?.files?.[0];
-      if (file) {
+      const files = [...(event.clipboardData?.files ?? [])];
+      if (files.length > 0) {
         event.preventDefault();
         scrollPositionsRef.current.tool = 0;
         window.location.hash = hashForView("tool");
-        void loadFile(file);
+        void loadFiles(files);
       }
     };
     window.addEventListener("dragover", onDragOver);
@@ -273,7 +397,7 @@ export default function App() {
       window.removeEventListener("drop", onDrop);
       window.removeEventListener("paste", onPaste);
     };
-  }, [loadFile]);
+  }, [loadFiles]);
 
   const loadSample = useCallback(async () => {
     setBusy(true);
@@ -294,6 +418,13 @@ export default function App() {
   /* Clear returns to the exact empty state, whichever way the photo
      arrived (sample, picker, drop, paste). */
   const clearPhoto = useCallback(() => {
+    for (const item of batchItemsRef.current ?? []) {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    }
+    batchItemsRef.current = null;
+    setBatchItems(null);
+    setBatchResults(new Map());
+    setBatchProgress(null);
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
     loadedRef.current = null;
@@ -310,6 +441,7 @@ export default function App() {
     chooseButtonRef.current?.focus();
   }, []);
 
+  const batchPreset: BatchPreset = preset === "custom" ? "share-safe" : preset;
   const fields = loaded?.metadata.fields ?? [];
   const support = loaded ? supportFor(loaded.format) : null;
 
@@ -361,7 +493,9 @@ export default function App() {
       "strip-all",
       "edit-only",
     ];
-    const index = order.indexOf(preset as Exclude<Preset, "custom">);
+    const index = order.indexOf(
+      (batchItems && !loaded ? batchPreset : preset) as Exclude<Preset, "custom">,
+    );
     applyPreset(order[(index + 1) % order.length] ?? "share-safe");
   };
 
@@ -448,7 +582,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.5.13",
+      version: "0.6.0",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -475,6 +609,134 @@ export default function App() {
       `${loaded.name.replace(/\.[^.]+$/, "") || "photo"}-metadata-report.json`,
     );
     setStatus("Metadata report downloaded.");
+  };
+
+  const batchSummaries = useMemo(
+    () =>
+      (batchItems ?? []).map((item) => summarizeBatchItem(item, batchPreset)),
+    [batchItems, batchPreset],
+  );
+  const batchIncluded = batchSummaries.filter((s) => !s.excluded).length;
+  const batchSkipped = batchSummaries.length - batchIncluded;
+  const batchRemovedTotal = batchSummaries.reduce(
+    (sum, s) => sum + (s.excluded ? 0 : s.removed),
+    0,
+  );
+  const batchOrientationLoss = batchSummaries.filter(
+    (s) => s.orientationLoss,
+  ).length;
+  const batchWarn = batchItems ? batchWarning(batchItems) : null;
+
+  const downloadBatch = async () => {
+    if (!batchItems || batchIncluded === 0) return;
+    batchCancelRef.current = false;
+    setBusy(true);
+    setError(null);
+    setStatus(`Cleaning ${batchItems.length} files for the ZIP.`);
+    try {
+      const outcome = await processBatch(batchItems, batchPreset, {
+        includeManifest,
+        isCancelled: () => batchCancelRef.current,
+        onProgress: (done, total, name) =>
+          setBatchProgress({ done, total, name }),
+      });
+      setBatchResults(new Map(outcome.results.map((r) => [r.id, r])));
+      if (outcome.cancelled) {
+        setStatus("Batch cancelled. The queue is unchanged and no ZIP was downloaded.");
+      } else if (outcome.parts) {
+        const filename = zipFileName();
+        downloadBlob(
+          new Blob(outcome.parts as BlobPart[], { type: "application/zip" }),
+          filename,
+        );
+        setStatus(
+          `Downloaded ${filename}: ${outcome.included} files, ${outcome.totalRemoved} fields removed, all verified, pixels byte-identical${outcome.excluded ? `; ${outcome.excluded} skipped` : ""}${outcome.failed ? `; ${outcome.failed} failed verification and were left out` : ""}.`,
+        );
+      } else {
+        setError("No file in this batch could be cleaned, so no ZIP was created. See the row reasons.");
+        setStatus("Batch finished with nothing to download.");
+      }
+    } catch (batchError) {
+      setError(batchError instanceof Error ? batchError.message : "Batch export failed.");
+      setStatus("Batch export failed.");
+    } finally {
+      setBatchProgress(null);
+      setBusy(false);
+    }
+  };
+
+  const openBatchItem = (item: BatchItem) => {
+    if (!item.metadata) return;
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    const previewUrl = URL.createObjectURL(
+      new Blob([item.bytes.buffer as ArrayBuffer], {
+        type: `image/${item.format === "jpeg" ? "jpeg" : item.format}`,
+      }),
+    );
+    previewUrlRef.current = previewUrl;
+    setPreviewFailed(false);
+    const nextLoaded = {
+      name: item.name, bytes: item.bytes, format: item.format,
+      metadata: item.metadata, previewUrl,
+    };
+    loadedRef.current = nextLoaded;
+    setLoaded(nextLoaded);
+    setPreset(batchPreset);
+    setKeep(keepSetForPreset(item.metadata.fields, batchPreset));
+    setEdits({});
+    setVerification(null);
+    setStatus(
+      `${item.name} open in the editor. Edits here do not change its batch row.`,
+    );
+    mainRef.current?.scrollTo({ top: 0 });
+  };
+
+  const backToBatch = () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
+    loadedRef.current = null;
+    setLoaded(null);
+    setVerification(null);
+    setEdits({});
+    if (preset === "custom") setPreset("share-safe");
+    setStatus(`Back to batch (${batchItems?.length ?? 0} files).`);
+  };
+
+  const removeBatchItem = (item: BatchItem) => {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    const items = (batchItemsRef.current ?? []).filter((i) => i.id !== item.id);
+    setBatch(items.length > 0 ? items : null);
+    setStatus(
+      items.length > 0
+        ? `${item.name} removed. ${items.length} files in the batch.`
+        : `${item.name} removed. The batch is empty.`,
+    );
+  };
+
+  const downloadBatchItem = async (item: BatchItem) => {
+    if (!item.metadata) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const keepForItem = keepSetForPreset(item.metadata.fields, batchPreset);
+      const result = buildExport(item.bytes, item.format, item.metadata, keepForItem, {});
+      const report = await verifyExport(item.bytes, result.bytes, item.format, item.metadata, result);
+      if (report.removedStillPresent.length > 0 || !report.pixelIdentical) {
+        throw new Error(`Verification failed for ${item.name}; nothing was downloaded.`);
+      }
+      const filename = batchEntryName(item, result.removedIds.length, new Set());
+      downloadBlob(
+        new Blob([result.bytes.buffer as ArrayBuffer], {
+          type: `image/${item.format === "jpeg" ? "jpeg" : item.format}`,
+        }),
+        filename,
+      );
+      setStatus(`Exported ${filename}. ${report.removedVerified.length} removed fields verified gone; pixel data byte-identical.`);
+    } catch (itemError) {
+      setError(itemError instanceof Error ? itemError.message : "Export failed.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const groupedFields = useMemo(() => {
@@ -532,8 +794,10 @@ export default function App() {
      card is off screen (CSS hides it entirely on desktop, where the
      card is sticky). */
   const exportBarVisible = shouldShowExportBar({
-    loaded: loaded !== null,
-    exportable: support !== null && support !== "read-only",
+    loaded: loaded !== null || (batchItems !== null && !loaded),
+    exportable:
+      (support !== null && support !== "read-only") ||
+      (batchItems !== null && batchIncluded > 0),
     toolView: view === "tool",
     exportCardVisible,
   });
@@ -551,7 +815,7 @@ export default function App() {
     );
     observer.observe(card);
     return () => observer.disconnect();
-  }, [loaded, view]);
+  }, [loaded, batchItems, view]);
 
   /* If the bar hides while focus is inside it (the real card scrolled
      into view), hand focus to the real Download button instead of
@@ -619,7 +883,7 @@ export default function App() {
   }, [verification]);
 
   return (
-    <div ref={appRef} className={`${dragOver ? "app drag-over" : "app"}${loaded && support && support !== "read-only" ? " has-export-bar" : ""}`}>
+    <div ref={appRef} className={`${dragOver ? "app drag-over" : "app"}${(loaded && support && support !== "read-only") || (batchItems && !loaded && batchIncluded > 0) ? " has-export-bar" : ""}`}>
       <a
         className="skip-link"
         href="#main"
@@ -633,7 +897,7 @@ export default function App() {
       >
         Skip to main content
       </a>
-      {loaded && view === "tool" && (
+      {(loaded || batchItems) && view === "tool" && (
         <>
           <a
             className="skip-link"
@@ -644,7 +908,7 @@ export default function App() {
               // whose outline shows, with toggles next in tab order.
               const target =
                 fieldsColumnRef.current?.querySelector<HTMLElement>(
-                  "summary",
+                  "summary, #batch-heading",
                 ) ?? fieldsColumnRef.current;
               target?.focus({ preventScroll: true });
               target?.scrollIntoView({ block: "start" });
@@ -716,12 +980,12 @@ export default function App() {
           <h1 ref={toolHeadingRef} tabIndex={-1}>See what your photo reveals. Remove what it shouldn&apos;t.</h1>
           <p>
             <span className="intro-lead-full">
-              Drop a photo to inspect its EXIF, GPS, XMP, and IPTC
+              Drop a photo, or several, to inspect EXIF, GPS, XMP, and IPTC
               metadata, choose what to keep, edit a few fields, and export
               a cleaned copy.{" "}
             </span>
             <span className="intro-lead-short">
-              Drop a photo, see its metadata, export a cleaned copy.{" "}
+              Drop photos, see their metadata, export cleaned copies.{" "}
             </span>
             <span className="intro-detail">
               <strong>Nothing is uploaded</strong>: this page runs under a
@@ -736,7 +1000,7 @@ export default function App() {
 
         <section className="dropzone" aria-label="Load a photo">
           <p className="dropzone-title">
-            {dragOver ? "Drop the photo to inspect it" : "Drag & drop a photo anywhere"}
+            {dragOver ? "Drop the photos to inspect them" : "Drag & drop photos anywhere"}
           </p>
           <p className="dropzone-sub">
             …or paste an image (Ctrl+V on desktop). Pasted screenshots usually
@@ -749,18 +1013,19 @@ export default function App() {
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
           >
-            Choose a photo
+            Choose photos
           </button>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*,.heic,.heif,.avif,.tif,.tiff"
             className="visually-hidden"
+            multiple
             tabIndex={-1}
             aria-hidden="true"
             onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void loadFile(file);
+              const files = [...(event.target.files ?? [])];
+              if (files.length > 0) void loadFiles(files);
               event.target.value = "";
             }}
           />
@@ -775,9 +1040,9 @@ export default function App() {
           <button type="button" className="button secondary" onClick={() => void loadSample()} disabled={busy}>
             Try the fictional sample photo
           </button>
-          {loaded && (
+          {(loaded || batchItems) && (
             <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
-              Clear photo
+              {batchItems && !loaded ? "Clear all" : "Clear photo"}
             </button>
           )}
           <span className="sample-note">
@@ -793,6 +1058,116 @@ export default function App() {
           <p className="error" role="alert">
             {error}
           </p>
+        )}
+
+        {loaded && batchItems && (
+          <p className="batch-banner">
+            <button type="button" className="button secondary" onClick={backToBatch}>
+              Back to batch ({batchItems.length} files)
+            </button>
+            <span>Edits in the editor do not change batch rows.</span>
+          </p>
+        )}
+
+        {batchItems && !loaded && (
+          <section className="workspace" aria-label="Batch photo metadata">
+            <div className="preview-column" ref={previewColumnRef}>
+              <div className="card export-card" ref={exportCardRef} tabIndex={-1}>
+                <h2>Batch export</h2>
+                <div className="preset-row" role="group" aria-label="Privacy preset" aria-describedby="batch-preset-description">
+                  {(Object.keys(PRESET_LABELS) as (keyof typeof PRESET_LABELS)[]).map(
+                    (key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={batchPreset === key ? "button preset active" : "button preset"}
+                        aria-pressed={batchPreset === key}
+                        onClick={() => applyPreset(key)}
+                      >
+                        {PRESET_LABELS[key]}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <p className="preset-description" id="batch-preset-description" aria-live="polite">
+                  {PRESET_DESCRIPTIONS[batchPreset]}
+                </p>
+                <p className="export-note">
+                  Each file is cleaned without re-encoding and verified
+                  by re-parsing before it enters the ZIP. Edit only
+                  produces verified copies.
+                </p>
+                {batchOrientationLoss > 0 && (
+                  <p className="warning">
+                    {batchOrientationLoss} photo{batchOrientationLoss === 1 ? "" : "s"} would
+                    lose the Orientation tag and may display sideways in
+                    some viewers.
+                  </p>
+                )}
+                {batchWarn && <p className="warning">{batchWarn}</p>}
+                <label className="batch-manifest-toggle">
+                  <input
+                    type="checkbox"
+                    checked={includeManifest}
+                    onChange={(event) => setIncludeManifest(event.target.checked)}
+                  />
+                  Include report (field labels only, no values)
+                </label>
+                <p className="export-diff">
+                  {batchItems.length} files, {batchIncluded} to clean,{" "}
+                  {batchSkipped} skipped, {batchRemovedTotal} fields removed
+                </p>
+                {batchProgress && (
+                  <div className="batch-progress">
+                    <progress
+                      max={batchProgress.total}
+                      value={batchProgress.done}
+                      aria-label={`Cleaning ${batchProgress.done} of ${batchProgress.total}`}
+                    />
+                    <span>
+                      Cleaning {Math.min(batchProgress.done + 1, batchProgress.total)} of{" "}
+                      {batchProgress.total}
+                      {batchProgress.name ? `: ${batchProgress.name}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      onClick={() => {
+                        batchCancelRef.current = true;
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+                <div className="export-actions">
+                  <button
+                    type="button"
+                    className="button primary"
+                    ref={exportButtonRef}
+                    onClick={() => void downloadBatch()}
+                    disabled={busy || batchIncluded === 0}
+                  >
+                    Download ZIP ({batchIncluded})
+                  </button>
+                  <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
+                    Clear all
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="fields-column" ref={fieldsColumnRef} tabIndex={-1}>
+              <BatchPanel
+                items={batchItems}
+                preset={batchPreset}
+                results={batchResults}
+                busy={busy}
+                onRemove={removeBatchItem}
+                onOpen={openBatchItem}
+                onDownloadOne={(item) => void downloadBatchItem(item)}
+              />
+            </div>
+          </section>
         )}
 
         {loaded && support && (
@@ -1177,14 +1552,33 @@ export default function App() {
 
         <section className="card faq" aria-label="Frequently asked questions">
           <h2>Frequently asked questions</h2>
-          <div className="faq-list">
-            {FAQ.map((entry) => (
-              <div className="faq-entry" key={entry.question}>
-                <h3>{entry.question}</h3>
-                <p>{entry.answer}</p>
+          {FAQ_GROUPS.map((group) => (
+            <div className="faq-group" key={group}>
+              <h3 className="faq-group-label">{group}</h3>
+              <div className="faq-list">
+                {FAQ.filter((entry) => entry.group === group).map((entry) => (
+                  <div className="faq-entry" key={entry.question}>
+                    <h4>{entry.question}</h4>
+                    <p>{entry.answer}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
+          <p className="faq-stuck">
+            Still stuck? The{" "}
+            <a href="#/history">Background &amp; history</a> page goes
+            deeper, and bugs belong in{" "}
+            <a
+              href="https://github.com/enonymous1/exif-scrub/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub issues
+            </a>
+            . Describe the format and what happened, and never attach
+            the photo itself.
+          </p>
           <p className="faq-credit">
             Built with{" "}
             <a href="https://github.com/mattiasw/ExifReader" target="_blank" rel="noopener noreferrer">
@@ -1208,7 +1602,7 @@ export default function App() {
         </div>
       </main>
 
-      {loaded && support && support !== "read-only" && (
+      {((loaded && support && support !== "read-only") || (batchItems && !loaded && batchIncluded > 0)) && (
         <div
           ref={exportBarRef}
           className={exportBarVisible ? "export-bar visible" : "export-bar"}
@@ -1218,7 +1612,17 @@ export default function App() {
           inert={!exportBarVisible}
         >
           <div className="export-bar-text">
-            {support === "strip-only" ? (
+            {batchItems && !loaded ? (
+              <button
+                type="button"
+                className="export-bar-preset-button"
+                onClick={cyclePreset}
+                aria-label={`Privacy preset: ${PRESET_LABELS[batchPreset]}. Activate to change preset.`}
+              >
+                <span className="export-bar-preset">{PRESET_LABELS[batchPreset]}</span>
+                <span className="export-bar-cycle" aria-hidden="true">↻</span>
+              </button>
+            ) : support === "strip-only" ? (
               <span className="export-bar-preset">Strip all metadata</span>
             ) : (
               <button
@@ -1242,25 +1646,29 @@ export default function App() {
               </button>
             )}
             <span className="export-bar-sub">
-              {Object.keys(editErrors).length > 0
-                ? "Fix the highlighted edit to export"
-                : `${removedCount} of ${metadataCount} fields removed`}
+              {batchItems && !loaded
+                ? `${batchIncluded} files, ${batchRemovedTotal} fields removed`
+                : Object.keys(editErrors).length > 0
+                  ? "Fix the highlighted edit to export"
+                  : `${removedCount} of ${metadataCount} fields removed`}
             </span>
           </div>
           <button
             type="button"
             className="button primary export-bar-button"
-            onClick={() => void exportImage()}
-            disabled={busy || Object.keys(editErrors).length > 0}
+            onClick={() =>
+              batchItems && !loaded ? void downloadBatch() : void exportImage()
+            }
+            disabled={busy || (!(batchItems && !loaded) && Object.keys(editErrors).length > 0)}
           >
-            Download
+            {batchItems && !loaded ? `Download ZIP (${batchIncluded})` : "Download"}
           </button>
         </div>
       )}
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.5.13
+          exif-scrub v0.6.0
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

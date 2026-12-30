@@ -149,7 +149,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
   });
 
   it("clear button shows when loaded and resets to empty state", () => {
-    expect(app).toContain("{loaded && (");
+    expect(app).toContain("{(loaded || batchItems) && (");
     expect(app).toContain("Clear photo");
     expect(app).toContain("onClick={clearPhoto}");
     expect(app).toContain("URL.revokeObjectURL(previewUrlRef.current)");
@@ -161,7 +161,7 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.5.13");
+    expect(pkg.version).toBe("0.6.0");
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -438,7 +438,7 @@ describe("audit recommendations (v0.5.2)", () => {
   it("skip links to fields and export render when a photo is loaded", () => {
     expect(app).toContain("Skip to fields");
     expect(app).toContain("Skip to export");
-    expect(app).toContain('{loaded && view === "tool" && (');
+    expect(app).toContain('{(loaded || batchItems) && view === "tool" && (');
     expect(css).toMatch(/\.skip-link:focus \{\s*top: 0;/s);
   });
 
