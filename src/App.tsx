@@ -56,7 +56,7 @@ import {
   sampleThumbnailDataUrl,
   type SampleVariant,
 } from "./lib/sample";
-import { FAQ, FAQ_GROUPS } from "./lib/faq";
+import { FAQ, FAQ_DEFAULT_OPEN, FAQ_GROUPS } from "./lib/faq";
 import {
   batchEntryName,
   batchWarning,
@@ -638,7 +638,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.16",
+      version: "0.6.17",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1676,10 +1676,17 @@ export default function App() {
               <h3 className="faq-group-label">{group}</h3>
               <div className="faq-list">
                 {FAQ.filter((entry) => entry.group === group).map((entry) => (
-                  <div className="faq-entry" key={entry.question}>
-                    <h4>{entry.question}</h4>
+                  <details
+                    className="faq-entry"
+                    key={entry.question}
+                    open={FAQ_DEFAULT_OPEN.includes(group)}
+                  >
+                    <summary>
+                      <h4>{entry.question}</h4>
+                      <span className="group-chevron" aria-hidden="true" />
+                    </summary>
                     <p>{entry.answer}</p>
-                  </div>
+                  </details>
                 ))}
               </div>
             </div>
@@ -1787,7 +1794,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.16
+          exif-scrub v0.6.17
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

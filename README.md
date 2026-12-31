@@ -31,7 +31,9 @@ Privacy and proof, Formats and editing, and Presets and quality, answers what EX
 quality, format, preset, GPS-duplication, batch, and offline
 questions, and
 the page carries FAQPage, WebApplication, and HowTo structured data
-guard-tested to match the visible answers.
+guard-tested to match the answers. The basics and Privacy and proof
+answers render open; Formats and editing and Presets and quality
+start collapsed as native details.
 
 | Tool, desktop (dark) | Tool, desktop (light) |
 | --- | --- |

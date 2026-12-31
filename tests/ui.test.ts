@@ -167,10 +167,10 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.6.16");
+    expect(pkg.version).toBe("0.6.17");
     // Footer and report version strings move with the package.
-    expect(app).toContain("exif-scrub v0.6.16");
-    expect(app).toContain('version: "0.6.16"');
+    expect(app).toContain("exif-scrub v0.6.17");
+    expect(app).toContain('version: "0.6.17"');
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -188,12 +188,13 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
   const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("every field-group summary carries a decorative chevron", () => {
-    // Field-group summaries only: the verification panel kept-fields
-    // summary (v0.5.2) is a plain disclosure, not a field group.
-    const summaries = app.match(/<summary>\s*<h2>/g) ?? [];
+    // Field-group summaries plus the FAQ entry summary (v0.6.17
+    // hybrid disclosure reuses the chevron): the verification panel
+    // kept-fields summary (v0.5.2) stays a plain disclosure.
+    const summaries = app.match(/<summary>\s*<h[24]>/g) ?? [];
     const chevrons =
       app.match(/<span className="group-chevron" aria-hidden="true" \/>/g) ?? [];
-    expect(summaries.length).toBe(2);
+    expect(summaries.length).toBe(3);
     expect(chevrons.length).toBe(summaries.length);
   });
 
@@ -202,12 +203,12 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
       /\.group-chevron \{[^}]*margin-left: auto;[^}]*transform: rotate\(-45deg\);/s,
     );
     expect(css).toMatch(
-      /\.field-group\[open\] > summary \.group-chevron \{[^}]*transform: rotate\(45deg\);/s,
+      /\.field-group\[open\] > summary \.group-chevron,\s*\.faq-entry\[open\] > summary \.group-chevron \{[^}]*transform: rotate\(45deg\);/s,
     );
   });
 
   it("native marker stays suppressed and motion is reducible", () => {
-    expect(css).toMatch(/\.field-group summary \{[^}]*list-style: none;/s);
+    expect(css).toMatch(/\.field-group summary,\s*\.faq-entry summary \{[^}]*list-style: none;/s);
     expect(css).toContain(".field-group summary::-webkit-details-marker");
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.group-chevron \{\s*transition: none;/s,

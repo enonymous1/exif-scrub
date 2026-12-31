@@ -704,7 +704,8 @@ code {
 .field-group {
   padding: 0.4rem 1.25rem 0.9rem;
 }
-.field-group summary {
+.field-group summary,
+.faq-entry summary {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -714,7 +715,8 @@ code {
   cursor: pointer;
   list-style: none;
 }
-.field-group summary::-webkit-details-marker {
+.field-group summary::-webkit-details-marker,
+.faq-entry summary::-webkit-details-marker {
   display: none;
 }
 /* Group title is a real h2 for the heading outline; visually it is
@@ -778,7 +780,8 @@ code {
   transform: rotate(-45deg);
   transition: transform 0.15s ease;
 }
-.field-group[open] > summary .group-chevron {
+.field-group[open] > summary .group-chevron,
+.faq-entry[open] > summary .group-chevron {
   transform: rotate(45deg);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -931,7 +934,7 @@ code {
 }
 .faq-list {
   display: grid;
-  gap: 1.1rem;
+  gap: 0.35rem;
 }
 .faq-entry h3 {
   margin: 0 0 0.35rem;
@@ -2319,9 +2322,13 @@ a {
   text-transform: uppercase;
   color: var(--muted);
 }
-.faq-entry h4 {
-  margin: 0 0 0.25rem;
+.faq-entry summary {
+  min-height: 44px;
   font-size: 1rem;
+}
+.faq-entry h4 {
+  margin: 0;
+  font-size: inherit;
 }
 .faq-stuck {
   margin-top: 1.25rem;

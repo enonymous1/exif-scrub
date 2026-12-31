@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.17 - 2026-12-31
+
+- FAQ hybrid disclosure: per-question native details, The basics
+  and Privacy and proof open by default so trust answers stay
+  click-free, Formats and editing and Presets and quality start
+  collapsed. Chevrons reuse the field-group pattern, JSON-LD still
+  guard-matched exactly, FAQ copy trimmed to hold the bundle
+  budget. Screenshots recaptured for the version footer.
+
 ## v0.6.16 - 2026-12-31
 
 - README sample count fixed after the HEIC tile: three fictional

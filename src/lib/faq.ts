@@ -3,9 +3,10 @@
  * so the visible answers and the FAQPage structured data in
  * index.html can be guard-tested for exact agreement. Every
  * claim-like answer is tied to shipped behavior in tests/faq.test.ts.
- * Group labels are presentation only (AdminLTE FAQ audit item 2,
- * adapted): the open list stays open, trust answers first, no
- * accordion and no search at sixteen questions.
+ * Hybrid disclosure at sixteen questions: The basics and Privacy
+ * and proof render open so trust answers stay click-free, Formats
+ * and editing and Presets and quality start collapsed as native
+ * details. No search.
  */
 export type FaqGroup =
   | "The basics"
@@ -18,6 +19,11 @@ export const FAQ_GROUPS: FaqGroup[] = [
   "Privacy and proof",
   "Formats and editing",
   "Presets and quality",
+];
+
+export const FAQ_DEFAULT_OPEN: FaqGroup[] = [
+  "The basics",
+  "Privacy and proof",
 ];
 
 export interface FaqEntry {
@@ -67,13 +73,13 @@ export const FAQ: FaqEntry[] = [
     group: "Privacy and proof",
     question: "How do I know the cleaned copy is actually clean?",
     answer:
-      "Every export is verified before you rely on it: the tool re-parses the exported bytes and reports removed fields gone, kept fields present, and pixel data byte-identical to the original. You can also download a JSON report of what was kept and removed. Your original is never overwritten.",
+      "Every export is verified first: the tool re-parses the exported bytes and reports removed fields gone, kept fields present, and pixel data byte-identical to the original. A JSON report of kept and removed fields can download too. Your original is never overwritten.",
   },
   {
     group: "Privacy and proof",
     question: "Does exif-scrub work offline?",
     answer:
-      "Mostly, with one caveat. Once the page has loaded and you have read one photo, everything runs locally. The metadata reader loads from the same site the first time you open a photo, so going offline before that first read can make it fail. Reloading also needs a connection, since there is no offline cache.",
+      "Mostly, with one caveat. Once the page loads and you have read one photo, all runs locally. The metadata reader loads from the same site the first time you open a photo, so going offline before that first read can make it fail. Reloading needs a connection too, since there is no offline cache.",
   },
   {
     group: "Formats and editing",
@@ -85,7 +91,7 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "What can remain in the file after cleaning?",
     answer:
-      "Some data is kept on purpose, disclosed, and never counted as removed. HEIC and AVIF auxiliary images (depth, gain map, alpha) and the color profile stay, since removing them can break rendering. MP4/MOV timed sample data (timed GPS, subtitles, chapters, timecode) stays, so a GPS track survives stripping. TIFF files outside the structural whitelist are refused, not partly cleaned. HEIC strip is proven against libheif and a public sample, but opening the result on a real iPhone, in Safari, or in Windows Photos is unverified, so keep your original until the copy opens on your device.",
+      "Some data is kept, disclosed, and never counted as removed. HEIC and AVIF auxiliary images (depth, gain map, alpha) and the color profile stay, since removing them can break rendering. MP4/MOV timed sample data (timed GPS, subtitles, chapters, timecode) stays, so a GPS track survives stripping. TIFF files outside the whitelist are refused, not partly cleaned. HEIC strip is proven against libheif and a public sample, but real iPhone, Safari, and Windows Photos opening is unverified, so keep your original until the copy opens there.",
   },
   {
     group: "Formats and editing",
@@ -97,19 +103,19 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "What happens to metadata tags the tool cannot name?",
     answer:
-      "They are listed as medium-risk fields, and Share-safe removes them. Kept unknown EXIF tags are preserved byte for byte by the project's own writer, so keeping one never corrupts or drops it. Unknown PNG and WebP chunks copy byte-for-byte when kept. A TIFF tag outside the structural whitelist makes that file read-only. Unknown MP4/MOV boxes are zeroed in place.",
+      "They list as medium-risk fields, and Share-safe removes them. Kept unknown EXIF tags preserve byte for byte via the project's own writer, so keeping one never corrupts or drops it. Unknown PNG and WebP chunks copy byte-for-byte when kept. A TIFF tag outside the whitelist makes that file read-only. Unknown MP4/MOV boxes zero in place.",
   },
   {
     group: "Formats and editing",
     question: "Can I clean several photos at once?",
     answer:
-      "Yes. Drop or choose two or more files for a batch queue: one preset applies to every file, each row predicts what will be removed, and Download ZIP cleans and verifies every file before it enters the ZIP. The optional report inside lists field labels only, no values, so it cannot re-leak what was removed. One photo still opens the full editor, and any row can open there. In a mixed batch the preset governs full formats while strip-only rows strip everything. Past 100 files or 200 MB total the tool warns, since everything is held in this tab's memory.",
+      "Yes. Drop or choose two or more files for a batch queue: one preset applies to all, each row predicts removals, and Download ZIP cleans and verifies every file before it enters the ZIP. The optional report inside lists field labels only, no values, so it cannot re-leak removals. One photo opens the full editor, and any row can open there. In a mixed batch the preset governs full formats while strip-only rows strip everything. Past 100 files or 200 MB total the tool warns, since all is held in this tab's memory.",
   },
   {
     group: "Formats and editing",
     question: "Why was a file left out of my batch ZIP?",
     answer:
-      "Because including it would have been dishonest. A BigTIFF or multi-page TIFF, a HEIC or AVIF sequence, a fragmented, encrypted, or over-512 MB MP4/MOV, or a malformed file is read-only; unreadable files cannot be cleaned; a file whose verification fails is not proven clean. Those rows are excluded with the reason shown, not slipped into a ZIP named cleaned as uncleaned originals. Metadata-free files are included as verified copies.",
+      "Including it would be dishonest. A BigTIFF or multi-page TIFF, a HEIC or AVIF sequence, a fragmented, encrypted, or over-512 MB MP4/MOV, or a malformed file is read-only; unreadable files cannot be cleaned; a file whose verification fails is not proven clean. Those rows are excluded with the reason shown, not slipped into a cleaned ZIP as uncleaned originals. Metadata-free files enter as verified copies.",
   },
   {
     group: "Presets and quality",
@@ -121,6 +127,6 @@ export const FAQ: FaqEntry[] = [
     group: "Presets and quality",
     question: "Does removing metadata reduce photo quality?",
     answer:
-      "No, because nothing is re-encoded. Metadata is removed, rebuilt, or zeroed in place, and image or media data is copied byte for byte. TIFF layout and size can change; pixels do not. After every export the tool re-parses the result and checks removed fields gone, kept fields present, and data identical to the original.",
+      "No, nothing is re-encoded. Metadata is removed, rebuilt, or zeroed in place, and image or media data copies byte for byte. TIFF layout and size can change; pixels do not. After every export the tool re-parses the result and checks removed fields gone, kept fields present, and data identical to the original.",
   },
 ];

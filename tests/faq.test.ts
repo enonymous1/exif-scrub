@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FAQ, FAQ_GROUPS } from "../src/lib/faq";
+import { FAQ, FAQ_DEFAULT_OPEN, FAQ_GROUPS } from "../src/lib/faq";
 import { EDITABLE_FIELDS, PRESET_DESCRIPTIONS } from "../src/lib/fields";
 import { supportFor } from "../src/lib/format";
 import { BATCH_WARN_BYTES, BATCH_WARN_FILES } from "../src/lib/batch";
@@ -27,7 +27,7 @@ function structuredData(): JsonLdNode[] {
 }
 
 describe("FAQ section (v0.5.13)", () => {
-  it("renders every FAQ entry as visible question and answer", () => {
+  it("renders every FAQ entry, basics and privacy open by default", () => {
     const app = read("src/App.tsx");
     expect(app).toContain("Frequently asked questions");
     expect(app).toContain("FAQ_GROUPS.map");
@@ -39,7 +39,13 @@ describe("FAQ section (v0.5.13)", () => {
       "Presets and quality",
     ]);
     // Beginner questions first, trust answer leads its group,
-    // groups in order, no accordion or search.
+    // groups in order, hybrid native details, no search. Basics
+    // and privacy open so trust answers stay click-free; formats
+    // and presets start collapsed.
+    expect(FAQ_DEFAULT_OPEN).toEqual(["The basics", "Privacy and proof"]);
+    expect(app).toContain("open={FAQ_DEFAULT_OPEN.includes(group)}");
+    expect(app).toContain('<details\n                    className="faq-entry"');
+    expect(app).toContain('className="group-chevron"');
     expect(FAQ[0]?.question).toBe("What is EXIF data?");
     expect(FAQ[1]?.question).toBe("How do I see the metadata in my photo?");
     expect(FAQ[2]?.question).toBe("Is my photo uploaded anywhere?");
@@ -166,7 +172,7 @@ describe("FAQ section (v0.5.13)", () => {
 });
 
 describe("structured data and keyword meta (v0.5.13)", () => {
-  it("JSON-LD parses and FAQPage matches the visible Q&A exactly", () => {
+  it("JSON-LD parses and FAQPage matches the FAQ Q&A exactly", () => {
     const graph = structuredData();
     const faqPage = graph.find((node) => node["@type"] === "FAQPage")!;
     const entities = faqPage["mainEntity"] as {
