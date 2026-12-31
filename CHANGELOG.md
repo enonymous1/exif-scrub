@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.16 - 2026-12-31
+
+- README sample count fixed after the HEIC tile: three fictional
+  samples (JPEG, PNG, HEIC), screenshot provenance scoped to the
+  JPEG and PNG samples, guard test ties the count word to the
+  sample variants in code. No app behavior change; screenshots
+  recaptured for the version footer.
+
 ## v0.6.15 - 2026-12-31
 
 - HEIC fictional sample tile beside JPEG/PNG: own drawn scene

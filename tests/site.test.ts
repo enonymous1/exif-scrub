@@ -223,6 +223,20 @@ describe("README gallery guard", () => {
       readme.indexOf("</details>"),
     );
   });
+
+  it("sample count wording matches the sample variants in code", () => {
+    const readme = read("README.md");
+    const variants =
+      read("src/lib/sample.ts").match(
+        /export type SampleVariant = ([^;]+);/,
+      )?.[1]?.match(/"[a-z]+"/g) ?? [];
+    const words = ["zero", "one", "two", "three", "four", "five"];
+    expect(variants.length).toBeGreaterThan(0);
+    expect(readme).toContain(
+      `offers ${words[variants.length] ?? variants.length} fictional samples`,
+    );
+    expect(readme).not.toMatch(/\b(both|two) fictional samples\b/);
+  });
 });
 
 describe("privacy architecture guard", () => {

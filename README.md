@@ -22,7 +22,7 @@ shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
 what works per format up front (JPEG, PNG, WebP, and TIFF view,
 edit, export; HEIC/HEIF, AVIF, GIF, MP4, and MOV view and strip) and
-offers both fictional samples as thumbnail buttons.
+offers three fictional samples (JPEG, PNG, HEIC) as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
@@ -118,8 +118,8 @@ guard-tested to match the visible answers.
 
 </details>
 
-Screenshots use the built-in fictional sample photos (drawn in the
-browser; JPEG with GPS at Null Island 0,0 and serial
+Screenshots use the built-in fictional JPEG and PNG sample photos
+(drawn in the browser; JPEG with GPS at Null Island 0,0 and serial
 `FICTIONAL-0001`, PNG with author, software, an AI prompt, and the
 same GPS) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
