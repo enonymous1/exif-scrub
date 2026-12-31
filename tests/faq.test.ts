@@ -72,9 +72,12 @@ describe("FAQ section (v0.5.13)", () => {
       expect(answer).toContain(name);
     }
     expect(answer).toContain("read-only");
-    // The visible matrix tells the same story, GIF included.
-    expect(read("src/App.tsx")).toContain("HEIC / AVIF / TIFF");
-    expect(read("src/App.tsx")).toContain("Strip comment/XMP/application extensions");
+    // The visible matrix derives from supportFor (v0.6.4), GIF
+    // included; no lumped read-only row.
+    expect(read("src/App.tsx")).toContain("MATRIX_ROWS.map");
+    expect(read("src/lib/format.ts")).toContain(
+      "Strip comment/XMP/application extensions",
+    );
   });
 
   it("preset and edit answers match shipped presets and editable fields", () => {

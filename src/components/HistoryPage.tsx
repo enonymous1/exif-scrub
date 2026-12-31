@@ -26,6 +26,8 @@ import {
   COMPARISON,
   DEVICE_VIEW_STEPS,
   CONCERNS,
+  FORMATS,
+  formatSupportFooter,
   GOOD_USES,
   SOURCES,
   STRATA_BANDS,
@@ -232,6 +234,53 @@ const CATALOG_GLYPHS: Record<string, React.ReactNode> = {
       <path d="M12 7v10" />
     </>
   ),
+  "jpeg-frame": (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m4.5 17 5-4.5 3.5 3 2.5-2 4 3.5" />
+    </>
+  ),
+  "png-chunks": (
+    <>
+      <rect x="4" y="4" width="16" height="4.5" rx="1" />
+      <rect x="4" y="10" width="16" height="4.5" rx="1" />
+      <rect x="4" y="16" width="10" height="4" rx="1" />
+    </>
+  ),
+  "webp-riff": (
+    <>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <path d="M3.5 10h17M8 10v8M16 10v8" />
+    </>
+  ),
+  "heic-boxes": (
+    <>
+      <rect x="4" y="4" width="9" height="9" rx="1.5" />
+      <rect x="11" y="11" width="9" height="9" rx="1.5" />
+      <path d="M13 8.5h5.5M8.5 13v5.5" strokeDasharray="2.5 2.5" />
+    </>
+  ),
+  "avif-boxes": (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="m9.5 8.5 6 3.5-6 3.5Z" />
+    </>
+  ),
+  "tiff-tags": (
+    <>
+      <path d="M5 4h11l3 3v13H5Z" />
+      <path d="M8 9h8M8 12.5h8M8 16h5" />
+      <circle cx="8" cy="9" r="0.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  "gif-frames": (
+    <>
+      <rect x="3.5" y="7" width="13" height="11" rx="2" />
+      <path d="M7 7V5.5A1.5 1.5 0 0 1 8.5 4h10A1.5 1.5 0 0 1 20 5.5V15a1.5 1.5 0 0 1-1.5 1.5H16.5" />
+      <path d="m8.5 10.5 4 2.5-4 2.5Z" />
+    </>
+  ),
 };
 
 interface CatalogItem {
@@ -241,6 +290,7 @@ interface CatalogItem {
   tag: string;
   glyph: string;
   footer: string;
+  detail?: string;
   dateChip?: string;
   /** Span both grid columns (privacy capstone only). */
   wide?: boolean | undefined;
@@ -271,6 +321,9 @@ function CatalogCards({ items }: { items: CatalogItem[] }) {
           <p className="catalog-body">
             {item.body} <SourceRefs ids={item.sourceIds} />
           </p>
+          {item.detail ? (
+            <p className="catalog-detail">{item.detail}</p>
+          ) : null}
           <p className="mitigation catalog-footer">{item.footer}</p>
         </li>
       ))}
@@ -1035,6 +1088,7 @@ const HISTORY_CONTENTS: { id: string; label: string }[] = [
   { id: "history-timeline", label: "Timeline" },
   { id: "history-anatomy", label: "Anatomy" },
   { id: "history-alternatives", label: "Layers" },
+  { id: "history-formats", label: "Formats" },
   { id: "history-warts", label: "What failed" },
   { id: "history-good", label: "Good uses" },
   { id: "history-privacy", label: "Privacy" },
@@ -1317,6 +1371,44 @@ export function HistoryPage({
         </div>
       </section>
 
+      <section className="card history-section" aria-labelledby="history-formats">
+        <h2 id="history-formats" tabIndex={-1}>The file formats</h2>
+        <p>
+          Seven containers, one honesty rule. The support levels on
+          the tool view are not a ranking of formats and not a to-do
+          list order: they follow how each container stores metadata
+          and whether that metadata can be rewritten without
+          touching pixels, then proven by re-parsing the export.
+          Where a container keeps metadata in separate segments,
+          chunks, or extension blocks, scrubbing is safe. Where
+          metadata items are located by offset tables, or the tags
+          are the file structure itself, the tool labels the format
+          instead of quietly re-encoding your photo. The layers
+          above are what rides inside; these are the boxes.
+        </p>
+        <CatalogCards
+          items={FORMATS.map((entry) => ({
+            title: entry.title,
+            body: `${entry.body} Metadata carrier: ${entry.carrier}.`,
+            sourceIds: entry.sourceIds,
+            tag: entry.compression,
+            glyph: entry.glyph,
+            footer: formatSupportFooter(entry),
+            detail: entry.browser,
+            dateChip: entry.dateChip,
+            wide: entry.wide,
+          }))}
+        />
+        <p className="history-note">
+          Browser support checked against MDN 2026-12-31; support
+          moves, most of all for AVIF and HEIC, so treat those lines
+          as a dated snapshot. Format history dates are stable
+          facts. The support line on each card is derived from the
+          same function that drives the dropzone pills and the
+          format matrix, so the three cannot disagree.
+        </p>
+      </section>
+
       <section className="card history-section" aria-labelledby="history-warts">
         <h2 id="history-warts" tabIndex={-1}>What failed</h2>
         <CatalogCards
@@ -1397,7 +1489,7 @@ export function HistoryPage({
       <section className="card history-section" aria-labelledby="history-sources">
         <h2 id="history-sources" tabIndex={-1}>Sources</h2>
         <p className="history-note">
-          Researched 2026-12-14. Primary sources preferred; where
+          Researched 2026-12-14, format sources added 2026-12-31. Primary sources preferred; where
           secondary sources conflicted (GPS introduction version, Exif
           2.31 year), the timeline notes say so and follow CIPA's
           document numbers. External links open in a new tab; this page

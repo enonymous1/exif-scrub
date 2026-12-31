@@ -4,6 +4,14 @@
    Two date discrepancies found in secondary sources are resolved in
    the timeline notes (GPS version; Exif 2.31 year). */
 
+import {
+  FORMAT_LABELS,
+  FORMAT_ORDER,
+  SUPPORT_ACTIONS,
+  supportFor,
+  type ImageFormat,
+} from "./format";
+
 export interface Source {
   id: string;
   label: string;
@@ -70,6 +78,41 @@ export const SOURCES: Source[] = [
     id: "google-photos-about",
     label: "Google Photos Help: photo information on Android (open the photo, tap More, then About)",
     url: "https://support.google.com/photos/answer/15532903?co=GENIE.Platform%3DAndroid",
+  },
+  {
+    id: "jpeg-spec",
+    label: "ITU-T Recommendation T.81: JPEG still-image compression standard (1992)",
+    url: "https://www.itu.int/rec/T-REC-T.81/en",
+  },
+  {
+    id: "webp-rfc",
+    label: "IETF RFC 9649: WebP Image Format (RIFF container, VP8/VP8L, EXIF and XMP chunks)",
+    url: "https://www.rfc-editor.org/rfc/rfc9649.html",
+  },
+  {
+    id: "gif-spec",
+    label: "CompuServe GIF89a Specification: comment, plain-text, and application extensions",
+    url: "https://www.w3.org/Graphics/GIF/spec-gif89a.txt",
+  },
+  {
+    id: "tiff-spec",
+    label: "Library of Congress: TIFF (Tagged Image File Format) 6.0 format description",
+    url: "https://www.loc.gov/preservation/digital/formats/fdd/fdd000022.shtml",
+  },
+  {
+    id: "heif-iso",
+    label: "ISO/IEC 23008-12: High Efficiency Image File Format (HEIF), standard landing page, full text paywalled",
+    url: "https://www.iso.org/standard/66067.html",
+  },
+  {
+    id: "avif-spec",
+    label: "Alliance for Open Media: AV1 Image File Format (AVIF) specification",
+    url: "https://aomediacodec.github.io/av1-avif/v1.2.0.html",
+  },
+  {
+    id: "mdn-image-formats",
+    label: "MDN Web Docs: Image file type and format guide (browser support, checked 2026-12-31)",
+    url: "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types",
   },
 ];
 
@@ -494,6 +537,153 @@ export interface NoteItem {
   body: string;
   sourceIds: string[];
 }
+
+
+/* The file formats (v0.6.4): the seven containers, as opposed
+   to the metadata layers above. Each entry follows the same
+   five beats: origin, pixel storage, metadata carrier, privacy
+   shape, and a support footer derived from supportFor, never
+   hand-written, so a coverage phase flips the copy by changing
+   one function. Browser support is the one dated claim and
+   carries its checked date. */
+export const FORMAT_COMPRESSIONS = [
+  "Lossy",
+  "Lossless",
+  "Both",
+  "Container",
+  "Lossless palette",
+] as const;
+export type FormatCompression = (typeof FORMAT_COMPRESSIONS)[number];
+
+export interface FormatEntry {
+  format: ImageFormat;
+  title: string;
+  year: number;
+  dateChip: string;
+  compression: FormatCompression;
+  glyph: string;
+  body: string;
+  /** Metadata carrier, named plainly; guard-checked vs COMPARISON. */
+  carrier: string;
+  /** COMPARISON layer names this container can carry. */
+  layers: string[];
+  /** One dated browser-support line (MDN, checked 2026-12-31). */
+  browser: string;
+  /** Format-specific footer clause; must not state a support level. */
+  clause: string;
+  wide?: boolean;
+  sourceIds: string[];
+}
+
+export const FORMATS: FormatEntry[] = [
+  {
+    format: "jpeg",
+    title: "JPEG: Joint Photographic Experts Group",
+    year: 1992,
+    dateChip: "1992",
+    compression: "Lossy",
+    glyph: "jpeg-frame",
+    body: "The camera and web default for three decades. Pixels are compressed in 8x8 DCT blocks with no transparency and no animation, and every browser and camera speaks it. Metadata rides in APP segments beside the compressed scan, separate from the pixels, which is why it can be rebuilt or dropped without touching image data. Privacy shape: the full stack at once, EXIF with GPS and serials, XMP, IPTC, MakerNote, and an embedded thumbnail.",
+    carrier: "APP segments (APP1 EXIF, APP1 XMP, APP13 IPTC)",
+    layers: ["EXIF", "IPTC", "XMP", "ICC profile", "C2PA Content Credentials"],
+    browser: "Browsers: every current browser decodes JPEG.",
+    clause: "The Anatomy section above cuts one JPEG open segment by segment.",
+    wide: true,
+    sourceIds: ["jpeg-spec", "mdn-image-formats"],
+  },
+  {
+    format: "png",
+    title: "PNG: Portable Network Graphics",
+    year: 1996,
+    dateChip: "1996",
+    compression: "Lossless",
+    glyph: "png-chunks",
+    body: "Born in the GIF patent fight as the free, lossless web format: DEFLATE-compressed chunks, full transparency, and animation through the later APNG extension. Metadata lives in named chunks, free-form text (tEXt, zTXt, iTXt), an eXIf chunk, and an iCCP color profile. Privacy shape: the text chunks are the leak, author and software fields and AI generation prompts included, as the PNG sample on the tool view demonstrates.",
+    carrier: "Text chunks (tEXt/zTXt/iTXt), eXIf, iCCP",
+    layers: ["EXIF", "XMP", "ICC profile", "PNG text chunks", "C2PA Content Credentials"],
+    browser: "Browsers: every current browser decodes PNG and APNG.",
+    clause: "Metadata chunks are separate from the image data chunks.",
+    sourceIds: ["png-spec", "mdn-image-formats"],
+  },
+  {
+    format: "webp",
+    title: "WebP",
+    year: 2010,
+    dateChip: "2010",
+    compression: "Both",
+    glyph: "webp-riff",
+    body: "Google's web format: a RIFF container around VP8 lossy or VP8L lossless coding, with transparency and animation in either mode. Metadata lives in EXIF and XMP chunks whose presence is declared by flags in the VP8X header chunk, so a rewrite must keep flags and chunk list in agreement. Privacy shape: the same EXIF and XMP pair as JPEG, duplicated GPS included, in a format people assume is a clean web export.",
+    carrier: "EXIF and XMP chunks, declared by VP8X flags",
+    layers: ["EXIF", "XMP", "ICC profile"],
+    browser: "Browsers: all current major browsers decode WebP.",
+    clause: "The RIFF size and VP8X flags are fixed up on export.",
+    sourceIds: ["webp-rfc", "mdn-image-formats"],
+  },
+  {
+    format: "heic",
+    title: "HEIC/HEIF: High Efficiency Image File Format",
+    year: 2015,
+    dateChip: "2015",
+    compression: "Lossy",
+    glyph: "heic-boxes",
+    body: "The iPhone default since 2017: ISO-BMFF boxes holding HEVC-coded image items, plus depth maps, gain maps, thumbnails, and Live Photo pairing as extra items. Metadata is stored as Exif and XMP items located through offset tables, so rewriting means proving those offsets still land, not dropping a chunk. Privacy shape: full EXIF plus auxiliary images that can survive a naive scrub of the main photo.",
+    carrier: "Exif and XMP items, located by offset tables",
+    layers: ["EXIF", "XMP", "ICC profile"],
+    browser: "Browsers: Safari 17 and later decode HEIC; Chrome and Firefox do not, so metadata can be readable where no preview renders.",
+    clause: "Support follows the offset-table container shape described here.",
+    sourceIds: ["heif-iso", "mdn-image-formats"],
+  },
+  {
+    format: "avif",
+    title: "AVIF: AV1 Image File Format",
+    year: 2019,
+    dateChip: "2019",
+    compression: "Both",
+    glyph: "avif-boxes",
+    body: "AV1 video coding stored in the same HEIF container family as HEIC, with HDR, wide color, transparency, and animation. Metadata rides as Exif and XMP items located by the same offset tables, so it shares HEIC's rewriting problem exactly, even though browsers adopted it faster. Privacy shape: EXIF and XMP items, plus gain maps in HDR files that describe the scene beyond the displayed image.",
+    carrier: "Exif and XMP items, located by offset tables",
+    layers: ["EXIF", "XMP", "ICC profile"],
+    browser: "Browsers: all current major browsers decode AVIF.",
+    clause: "It rides the same container family as HEIC, with the same limits.",
+    sourceIds: ["avif-spec", "mdn-image-formats"],
+  },
+  {
+    format: "tiff",
+    title: "TIFF: Tagged Image File Format",
+    year: 1986,
+    dateChip: "1986",
+    compression: "Container",
+    glyph: "tiff-tags",
+    body: "The archive and print master format from Aldus, later Adobe. There is no separate metadata block: the tags are the file structure, and tag values point at the image strips and tiles themselves, across one or many pages, with compression chosen per file. Removing tags safely means rebuilding that structure without breaking the pointers. Privacy shape: EXIF lives natively in its IFDs, GPS included, in originals people forget are originals.",
+    carrier: "IFD tags, which also point at the image data",
+    layers: ["EXIF", "IPTC", "XMP", "ICC profile"],
+    browser: "Browsers: Safari decodes TIFF; Chrome and Firefox do not.",
+    clause: "There is no metadata block to drop; the tags are the structure.",
+    sourceIds: ["tiff-spec", "mdn-image-formats"],
+  },
+  {
+    format: "gif",
+    title: "GIF: Graphics Interchange Format",
+    year: 1987,
+    dateChip: "1987, GIF89a 1989",
+    compression: "Lossless palette",
+    glyph: "gif-frames",
+    body: "CompuServe's 256-color palette format, still the web's original animation: frames, delays, looping, and one transparent palette color. Metadata hides in extension blocks between frames, comments, plain text, and application extensions including an XMP block and ICC profiles. Privacy shape: comments and XMP ride along in a format people treat as a sticker and forward without a second thought.",
+    carrier: "Comment and application extension blocks",
+    layers: ["XMP", "ICC profile"],
+    browser: "Browsers: every current browser decodes GIF.",
+    clause: "Extension blocks sit between frames; frame data is copied as-is.",
+    sourceIds: ["gif-spec", "mdn-image-formats"],
+  },
+];
+
+/** Derived support footer: level words come from supportFor via
+    SUPPORT_ACTIONS, the same words as the dropzone pills. */
+export function formatSupportFooter(entry: FormatEntry): string {
+  return `In exif-scrub: ${FORMAT_LABELS[entry.format]} is ${SUPPORT_ACTIONS[supportFor(entry.format)]}. ${entry.clause}`;
+}
+
+export { FORMAT_ORDER };
 
 /* What failed (v0.5.9): failure catalog cards. Consequence is a
    closed set carried by text, never color; the response line is

@@ -161,7 +161,10 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.6.3");
+    expect(pkg.version).toBe("0.6.4");
+    // Footer and report version strings move with the package.
+    expect(app).toContain("exif-scrub v0.6.4");
+    expect(app).toContain('version: "0.6.4"');
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -370,7 +373,7 @@ describe("audit recommendations (v0.5.2)", () => {
     const contents = [...history.matchAll(/\{ id: "(history-[a-z-]+)", label:/g)].map(
       (match) => match[1],
     );
-    expect(contents).toHaveLength(9);
+    expect(contents).toHaveLength(10);
     for (const id of contents) {
       expect(history).toContain(`<h2 id="${id}" tabIndex={-1}>`);
     }

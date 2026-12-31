@@ -94,6 +94,14 @@ guard-tested to match the visible answers.
 | --- | --- |
 | <img src="screenshots/privacy-mobile-dark.png" alt="Privacy mobile dark" width="260"> | <img src="screenshots/privacy-mobile-light.png" alt="Privacy mobile light" width="260"> |
 
+| Formats, desktop (dark) | Formats, desktop (light) |
+| --- | --- |
+| ![Formats desktop dark](screenshots/formats-desktop-dark.png) | ![Formats desktop light](screenshots/formats-desktop-light.png) |
+
+| Formats, mobile (dark) | Formats, mobile (light) |
+| --- | --- |
+| <img src="screenshots/formats-mobile-dark.png" alt="Formats mobile dark" width="260"> | <img src="screenshots/formats-mobile-light.png" alt="Formats mobile light" width="260"> |
+
 | Batch queue, desktop (dark) | Batch queue, desktop (light) |
 | --- | --- |
 | ![Batch desktop dark](screenshots/batch-desktop-dark.png) | ![Batch desktop light](screenshots/batch-desktop-light.png) |
@@ -107,7 +115,7 @@ browser; JPEG with GPS at Null Island 0,0 and serial
 `FICTIONAL-0001`, PNG with author, software, an AI prompt, and the
 same GPS) captured with
 Playwright device descriptors (Desktop Chrome and Pixel 7, tool and
-history views, dark and light, 36 shots). See
+history views, dark and light, 40 shots). See
 `screenshots/manifest.json` for device/viewport/DPR/touch/UA per shot.
 
 ## Background & history
@@ -121,7 +129,10 @@ vendor documentation 2026-12-30), then a timeline
 from Exif 1.0 (1995) through Exif 3.1 (2026), including the GPS,
 timezone, and UTF-8 gaps; a JPEG anatomy diagram tied to what the
 Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
-comparison, what failed (MakerNote, stale thumbnails, Orientation,
+comparison, the file formats (seven containers, compression
+class and year per card, browser support checked 2026-12-31,
+support line per card derived from the same `supportFor` that
+drives the pills and matrix), what failed (MakerNote, stale thumbnails, Orientation,
 forgeability), good uses, privacy concerns mapped to the presets, and
 numbered primary sources (CIPA, IPTC, Adobe/ISO XMP, C2PA, W3C PNG,
 ExifTool). Content lives as typed data in `src/lib/history.ts` with
@@ -199,7 +210,9 @@ loses a loaded photo, and each view restores its scroll position.
 | PNG | Yes | No | Strip all metadata chunks |
 | WebP | Yes (EXIF + XMP) | No | Strip EXIF/XMP chunks |
 | GIF | Yes | No | Strip comment/XMP/application extensions |
-| HEIC / AVIF / TIFF | Yes | No | Read-only |
+| HEIC/HEIF | Yes | No | Read-only |
+| AVIF | Yes | No | Read-only |
+| TIFF | Yes | No | Read-only |
 
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
 (EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
@@ -237,11 +250,11 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 238 Vitest tests
+npm test             # Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard
-npm run screenshots  # 36 device-descriptor shots + axe + export/view-switch checks
+npm run screenshots  # 40 device-descriptor shots + axe + export/view-switch checks
 npm run fixtures     # regenerate synthetic test fixtures (needs Python + Pillow)
 ```
 

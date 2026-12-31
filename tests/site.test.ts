@@ -63,7 +63,7 @@ describe("screenshot manifest guard", () => {
       axe: { label: string; violations: unknown[] }[];
       externalRequests: string[];
     };
-    expect(manifest.shots).toHaveLength(36);
+    expect(manifest.shots).toHaveLength(40);
     for (const shot of manifest.shots) {
       expect(existsSync(join(ROOT, shot.file))).toBe(true);
       expect(shot.userAgent.length).toBeGreaterThan(10);
@@ -76,7 +76,7 @@ describe("screenshot manifest guard", () => {
         expect(shot.device).toBe("Desktop Chrome");
       }
     }
-    expect(manifest.axe).toHaveLength(36);
+    expect(manifest.axe).toHaveLength(40);
     for (const result of manifest.axe) {
       expect(result.violations).toEqual([]);
     }
@@ -117,6 +117,10 @@ describe("screenshot manifest guard", () => {
       "screenshots/basics-desktop-light.png",
       "screenshots/basics-mobile-dark.png",
       "screenshots/basics-mobile-light.png",
+      "screenshots/formats-desktop-dark.png",
+      "screenshots/formats-desktop-light.png",
+      "screenshots/formats-mobile-dark.png",
+      "screenshots/formats-mobile-light.png",
     ]) {
       expect(files).toContain(expected);
     }
@@ -132,7 +136,7 @@ describe("README gallery guard", () => {
         [...line.matchAll(/screenshots\/([a-z-]+)\.png/g)].map((m) => m[1]),
       );
 
-  it("embeds all 36 screenshots, paired dark/light per form factor", () => {
+  it("embeds all 40 screenshots, paired dark/light per form factor", () => {
     expect(galleryRows()).toEqual([
       ["desktop-dark", "desktop-light"],
       ["mobile-dark", "mobile-light"],
@@ -150,6 +154,8 @@ describe("README gallery guard", () => {
       ["good-uses-mobile-dark", "good-uses-mobile-light"],
       ["privacy-desktop-dark", "privacy-desktop-light"],
       ["privacy-mobile-dark", "privacy-mobile-light"],
+      ["formats-desktop-dark", "formats-desktop-light"],
+      ["formats-mobile-dark", "formats-mobile-light"],
       ["batch-desktop-dark", "batch-desktop-light"],
       ["batch-mobile-dark", "batch-mobile-light"],
     ]);
@@ -177,6 +183,8 @@ describe("README gallery guard", () => {
       "batch-mobile-light",
       "basics-mobile-dark",
       "basics-mobile-light",
+      "formats-mobile-dark",
+      "formats-mobile-light",
     ]) {
       const img = readme.match(
         new RegExp(`<img src="screenshots/${file}\\.png"[^>]*>`),

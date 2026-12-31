@@ -32,6 +32,7 @@ import {
 } from "./lib/fields";
 import {
   FORMAT_LABELS,
+  MATRIX_ROWS,
   SUPPORT_PILLS,
   detectFormat,
   extensionFor,
@@ -595,7 +596,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.3",
+      version: "0.6.4",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1349,7 +1350,12 @@ export default function App() {
                     {loaded.metadata.supportReason
                       ? `: ${loaded.metadata.supportReason}`
                       : ": the browser cannot rewrite it losslessly."}{" "}
-                    Convert to JPEG first if you need a cleaned copy.
+                    Convert to JPEG first if you need a cleaned copy.{" "}
+                    <a href="#/history">
+                      Why view only? See The file formats in Background
+                      &amp; history
+                    </a>
+                    .
                   </p>
                 )}
                 {verification && (
@@ -1584,43 +1590,25 @@ export default function App() {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>JPEG</td>
-                <td>Yes</td>
-                <td>Yes</td>
-                <td>Lossless, per-field</td>
-              </tr>
-              <tr>
-                <td>PNG</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Strip all metadata chunks</td>
-              </tr>
-              <tr>
-                <td>WebP</td>
-                <td>Yes (EXIF chunk)</td>
-                <td>No</td>
-                <td>Strip EXIF/XMP chunks</td>
-              </tr>
-              <tr>
-                <td>GIF</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Strip comment/XMP/application extensions</td>
-              </tr>
-              <tr>
-                <td>HEIC / AVIF / TIFF</td>
-                <td>Yes</td>
-                <td>No</td>
-                <td>Read-only</td>
-              </tr>
+              {MATRIX_ROWS.map((row) => (
+                <tr key={row.format}>
+                  <td>{row.label}</td>
+                  <td>{row.view}</td>
+                  <td>{row.edit}</td>
+                  <td>{row.exportText}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
           <p className="export-note">
             Exports never overwrite your original and never re-encode the
             image: metadata segments, chunks, and extension blocks are removed or rebuilt and the
             compressed pixel data is copied byte for byte, then verified
-            by re-parsing the result.
+            by re-parsing the result. Why the levels differ by format:{" "}
+            <a href="#/history">
+              The file formats section in Background &amp; history
+            </a>
+            .
           </p>
         </section>
 
@@ -1742,7 +1730,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.3
+          exif-scrub v0.6.4
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

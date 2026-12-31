@@ -17,6 +17,7 @@
  *   screenshots/privacy-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/batch-{desktop,mobile}-{dark,light}.png (queue)
  *   screenshots/basics-{desktop,mobile}-{dark,light}.png (front door)
+ *   screenshots/formats-{desktop,mobile}-{dark,light}.png (cards)
  *   screenshots/manifest.json  device/viewport/DPR/touch/UA per shot,
  *                              axe results, external-request log
  *
@@ -197,6 +198,10 @@ async function main() {
     { name: "basics-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "basics" },
     { name: "basics-mobile-dark", device: "Pixel 7", scheme: "dark", view: "basics" },
     { name: "basics-mobile-light", device: "Pixel 7", scheme: "light", view: "basics" },
+    { name: "formats-desktop-dark", device: "Desktop Chrome", scheme: "dark", viewport: { width: 1440, height: 1080 }, view: "formats" },
+    { name: "formats-desktop-light", device: "Desktop Chrome", scheme: "light", viewport: { width: 1440, height: 1080 }, view: "formats" },
+    { name: "formats-mobile-dark", device: "Pixel 7", scheme: "dark", view: "formats" },
+    { name: "formats-mobile-light", device: "Pixel 7", scheme: "light", view: "formats" },
   ];
 
   try {
@@ -254,6 +259,8 @@ async function main() {
                     ? "#history-good"
                     : view === "privacy"
                       ? "#history-privacy"
+                      : view === "formats"
+                        ? "#history-formats"
                 : isMobile
                   ? "#anatomy-detail"
                   : ".anatomy-scroll",

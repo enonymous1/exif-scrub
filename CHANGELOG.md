@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.6.4 - 2026-12-31
+
+- The file formats section joins Background and history after
+  Layers, before What failed, as the tenth contents chip
+  (formats-section audit A plus riders). Seven typed catalog
+  cards, JPEG wide pointing at Anatomy, six in the shared grid,
+  each with compression-class tag, year chip, origin, pixel
+  storage, metadata carrier, privacy shape, one dated
+  browser-support line (MDN, checked 2026-12-31), and a support
+  footer derived from `supportFor`, never hand-written, so a
+  future coverage phase flips the copy by changing one
+  function. Primary sources added (ITU-T T.81, RFC 9649, GIF89a,
+  Library of Congress TIFF, ISO HEIF landing page, AOMedia AVIF,
+  MDN image formats); dated-snapshot caveat on the section.
+  Riders: format matrix rows now derive from `supportFor` (one
+  row per format, no lumped HEIC/AVIF/TIFF row), and pointer
+  lines in the matrix note and the read-only loaded state send
+  readers to the section. Guards: one entry per supported
+  format, footer equals the `supportFor` derivation, carrier
+  layers checked against the Layers comparison, closed
+  compression tag set, glyph keys unique across catalogs,
+  exactly one wide card and it is JPEG, every source cited.
+  Screenshot set 36 to 40 with formats pairs.
+
 ## v0.6.3 - 2026-12-31
 
 - GIF moves from read-only to strip-only (format coverage plan

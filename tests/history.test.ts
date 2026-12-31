@@ -9,6 +9,9 @@ import {
   CONCERN_TAGS,
   CONCERNS,
   FAILURE_CONSEQUENCES,
+  FORMAT_COMPRESSIONS,
+  FORMATS,
+  formatSupportFooter,
   GOOD_USE_TAGS,
   GOOD_USES,
   SOURCES,
@@ -21,6 +24,13 @@ import {
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
 import { ANATOMY_IFDS, SAMPLE_SLICES } from "../src/lib/anatomy";
+import {
+  FORMAT_LABELS,
+  FORMAT_ORDER,
+  MATRIX_ROWS,
+  SUPPORT_ACTIONS,
+  supportFor,
+} from "../src/lib/format";
 import { classifyField, GROUP_ORDER, keepSetForPreset, type MetaField } from "../src/lib/fields";
 
 const ROOT = join(__dirname, "..");
@@ -98,7 +108,7 @@ describe("history content guards", () => {
   it("every entry cites known sources; every source is https and cited", () => {
     const known = new Set(SOURCES.map((source) => source.id));
     const cited = new Set<string>();
-    const groups = [TIMELINE, COMPARISON, WARTS, GOOD_USES, CONCERNS, DEVICE_VIEW_STEPS];
+    const groups = [TIMELINE, COMPARISON, WARTS, GOOD_USES, CONCERNS, DEVICE_VIEW_STEPS, FORMATS];
     for (const group of groups) {
       for (const entry of group) {
         expect(entry.sourceIds.length).toBeGreaterThan(0);
@@ -575,5 +585,94 @@ describe("the basics (v0.6.1)", () => {
     expect(basicsCss).not.toMatch(/--tone-|--cat-|--risk-/);
     expect(basicsCss).not.toMatch(/max-width/);
     expect(basicsCss).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+  });
+});
+
+describe("the file formats (v0.6.4)", () => {
+  it("one entry per supported format, exactly once", () => {
+    expect(FORMATS).toHaveLength(7);
+    expect(new Set(FORMATS.map((e) => e.format))).toEqual(new Set(FORMAT_ORDER));
+  });
+
+  it("footer equals the supportFor derivation, clause states no level", () => {
+    for (const entry of FORMATS) {
+      expect(formatSupportFooter(entry)).toBe(
+        `In exif-scrub: ${FORMAT_LABELS[entry.format]} is ${SUPPORT_ACTIONS[supportFor(entry.format)]}. ${entry.clause}`,
+      );
+      expect(entry.clause, entry.format).not.toMatch(
+        /view only|view and strip|view, edit|read-only|strip-only/,
+      );
+      expect(entry.body, entry.format).not.toMatch(/view only|view and strip/);
+    }
+    // JPEG wide card points at Anatomy instead of repeating it.
+    const jpeg = FORMATS.find((e) => e.format === "jpeg")!;
+    expect(jpeg.clause).toContain("Anatomy");
+  });
+
+  it("closed compression tags, year chips in range, one wide JPEG", () => {
+    const known = new Set<string>(FORMAT_COMPRESSIONS);
+    for (const entry of FORMATS) {
+      expect(known.has(entry.compression), entry.format).toBe(true);
+      expect(entry.year, entry.format).toBeGreaterThanOrEqual(1980);
+      expect(entry.year, entry.format).toBeLessThanOrEqual(2026);
+      expect(entry.dateChip, entry.format).toContain(String(entry.year));
+      expect(entry.browser, entry.format).toMatch(/^Browsers: /);
+      expect(entry.carrier.length, entry.format).toBeGreaterThan(10);
+    }
+    const wide = FORMATS.filter((e) => e.wide);
+    expect(wide).toHaveLength(1);
+    expect(wide[0]!.format).toBe("jpeg");
+    expect(FORMATS[0]).toBe(wide[0]);
+  });
+
+  it("carrier layers exist in COMPARISON; glyphs unique across catalogs", () => {
+    const layerNames = new Set(COMPARISON.map((row) => row.name));
+    const glyphs = new Set<string>();
+    for (const entry of FORMATS) {
+      expect(entry.layers.length, entry.format).toBeGreaterThan(0);
+      for (const layer of entry.layers) {
+        expect(layerNames.has(layer), `${entry.format} layer ${layer}`).toBe(true);
+      }
+      glyphs.add(entry.glyph);
+    }
+    expect(glyphs.size).toBe(7);
+    for (const item of [...WARTS, ...GOOD_USES, ...CONCERNS]) {
+      expect(glyphs.has(item.glyph), item.glyph).toBe(false);
+    }
+  });
+
+  it("matrix rows derive from supportFor, one row per format", () => {
+    expect(MATRIX_ROWS.map((row) => row.format)).toEqual(FORMAT_ORDER);
+    for (const row of MATRIX_ROWS) {
+      expect(row.support).toBe(supportFor(row.format));
+      expect(row.edit).toBe(row.support === "full" ? "Yes" : "No");
+      if (row.support === "read-only") expect(row.exportText).toBe("Read-only");
+      if (row.support === "full") expect(row.exportText).toBe("Lossless, per-field");
+    }
+    const app = readText(join(ROOT, "src/App.tsx"));
+    expect(app).toContain("MATRIX_ROWS.map");
+    expect(app).not.toContain("HEIC / AVIF / TIFF");
+    // Pointer lines: matrix note and read-only state.
+    expect(app.match(/The file formats/g)).toHaveLength(2);
+    expect(app).toContain('href="#/history"');
+  });
+
+  it("section sits after Layers, before What failed, neutral tokens", () => {
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    const layers = page.indexOf('id="history-alternatives"');
+    const formats = page.indexOf('id="history-formats"');
+    const warts = page.indexOf('id="history-warts"');
+    expect(layers).toBeGreaterThan(-1);
+    expect(formats).toBeGreaterThan(layers);
+    expect(warts).toBeGreaterThan(formats);
+    expect(page).toContain("footer: formatSupportFooter(entry)");
+    expect(page).toContain("checked against MDN 2026-12-31");
+    const css = readText(join(ROOT, "src/styles.css"));
+    const cardCss = [...css.matchAll(/\.catalog[^{]*\{[^}]*\}/g)]
+      .map((m) => m[0])
+      .join("\n");
+    expect(cardCss).toContain(".catalog-detail");
+    expect(cardCss).not.toMatch(/--tone-|--cat-|--risk-/);
+    expect(cardCss).not.toMatch(/max-width/);
   });
 });

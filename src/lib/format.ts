@@ -21,6 +21,10 @@ export function supportFor(format: ImageFormat): FormatSupport {
   return "read-only";
 }
 
+export const FORMAT_ORDER: ImageFormat[] = [
+  "jpeg", "png", "webp", "heic", "avif", "tiff", "gif",
+];
+
 export const FORMAT_LABELS: Record<ImageFormat, string> = {
   jpeg: "JPEG",
   png: "PNG",
@@ -33,7 +37,7 @@ export const FORMAT_LABELS: Record<ImageFormat, string> = {
 };
 
 
-const SUPPORT_ACTIONS: Record<FormatSupport, string> = {
+export const SUPPORT_ACTIONS: Record<FormatSupport, string> = {
   full: "view, edit, export",
   "strip-only": "view and strip",
   "read-only": "view only",
@@ -51,9 +55,9 @@ export const SUPPORT_PILLS: Array<{
   text: string;
 }> = (["full", "strip-only", "read-only"] as FormatSupport[]).map(
   (support) => {
-    const formats = (
-      ["jpeg", "png", "webp", "heic", "avif", "tiff", "gif"] as ImageFormat[]
-    ).filter((format) => supportFor(format) === support);
+    const formats = FORMAT_ORDER.filter(
+      (format) => supportFor(format) === support,
+    );
     return {
       support,
       formats,
@@ -114,3 +118,32 @@ export function extensionFor(format: ImageFormat): string {
       return "bin";
   }
 }
+
+/**
+ * Format matrix rows (tool view), derived from supportFor so the
+ * table cannot promise more than the tool delivers. The export
+ * wording names the container unit that is removed or rebuilt;
+ * the level itself always comes from supportFor. Guard-tested.
+ */
+const STRIP_EXPORT_TEXT: Partial<Record<ImageFormat, string>> = {
+  png: "Strip all metadata chunks",
+  webp: "Strip EXIF/XMP chunks",
+  gif: "Strip comment/XMP/application extensions",
+};
+
+export const MATRIX_ROWS = FORMAT_ORDER.map((format) => {
+  const support = supportFor(format);
+  return {
+    format,
+    label: FORMAT_LABELS[format],
+    support,
+    view: format === "webp" ? "Yes (EXIF + XMP)" : "Yes",
+    edit: support === "full" ? "Yes" : "No",
+    exportText:
+      support === "full"
+        ? "Lossless, per-field"
+        : support === "strip-only"
+          ? (STRIP_EXPORT_TEXT[format] ?? "Strip all metadata")
+          : "Read-only",
+  };
+});
