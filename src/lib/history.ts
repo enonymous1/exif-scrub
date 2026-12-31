@@ -403,7 +403,7 @@ export interface TimelineEra {
 /* Era separators adapted from the AdminLTE timeline date pills
    (audit 2026-12-30): four movements instead of feed days. */
 export const TIMELINE_ERAS: TimelineEra[] = [
-  { id: "1990s", label: "1990s: cameras", fromYear: 1990, toYear: 1999 },
+  { id: "1980s-1990s", label: "1980s and 1990s: containers and cameras", fromYear: 1980, toYear: 1999 },
   { id: "2000s", label: "2000s: layers and phones", fromYear: 2000, toYear: 2009 },
   { id: "2010s", label: "2010s: consequences", fromYear: 2010, toYear: 2019 },
   { id: "2020s", label: "2020s: provenance", fromYear: 2020, toYear: 2029 },
@@ -684,6 +684,56 @@ export function formatSupportFooter(entry: FormatEntry): string {
 }
 
 export { FORMAT_ORDER };
+
+/* Timeline format markers (v0.6.5, audit A): subordinate
+   signposts, not entries. Derived from FORMATS so the marker
+   set is exactly the seven formats this tool reads and cannot
+   drift from the cards. Year and label only: no carrier,
+   compression, or privacy claim, those stay on the cards.
+   Same-year rule: a marker sorts after that year's entries. */
+export interface TimelineFormatMarker {
+  format: ImageFormat;
+  year: number;
+  label: string;
+  text: string;
+  buttonLabel: string;
+}
+
+export const TIMELINE_FORMAT_MARKERS: TimelineFormatMarker[] = FORMATS.map(
+  (entry) => {
+    const label = FORMAT_LABELS[entry.format];
+    return {
+      format: entry.format,
+      year: entry.year,
+      label,
+      text: `${entry.year} · ${label} arrives (file format).`,
+      buttonLabel: `${label} details in The file formats`,
+    };
+  },
+).sort((a, b) => a.year - b.year);
+
+export type TimelineRow =
+  | { kind: "entry"; year: number; entry: TimelineEntry }
+  | { kind: "format"; year: number; marker: TimelineFormatMarker };
+
+export function timelineRowsByEra(): { era: TimelineEra; rows: TimelineRow[] }[] {
+  return TIMELINE_ERAS.map((era) => {
+    const rows: TimelineRow[] = [
+      ...TIMELINE.filter(
+        (entry) => entry.year >= era.fromYear && entry.year <= era.toYear,
+      ).map((entry): TimelineRow => ({ kind: "entry", year: entry.year, entry })),
+      ...TIMELINE_FORMAT_MARKERS.filter(
+        (marker) => marker.year >= era.fromYear && marker.year <= era.toYear,
+      ).map((marker): TimelineRow => ({ kind: "format", year: marker.year, marker })),
+    ];
+    rows.sort(
+      (a, b) =>
+        a.year - b.year ||
+        (a.kind === b.kind ? 0 : a.kind === "entry" ? -1 : 1),
+    );
+    return { era, rows };
+  });
+}
 
 /* What failed (v0.5.9): failure catalog cards. Consequence is a
    closed set carried by text, never color; the response line is

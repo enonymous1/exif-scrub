@@ -19,7 +19,9 @@ import {
   TIMELINE,
   TIMELINE_CATEGORIES,
   TIMELINE_ERAS,
+  TIMELINE_FORMAT_MARKERS,
   timelineByEra,
+  timelineRowsByEra,
   WARTS,
 } from "../src/lib/history";
 import { hashForView, parseRoute } from "../src/lib/route";
@@ -61,7 +63,7 @@ describe("history content guards", () => {
   it("era grouping covers all 13 entries exactly once, in range", () => {
     const grouped = timelineByEra();
     expect(grouped.map((group) => group.era.label)).toEqual([
-      "1990s: cameras",
+      "1980s and 1990s: containers and cameras",
       "2000s: layers and phones",
       "2010s: consequences",
       "2020s: provenance",
@@ -77,6 +79,58 @@ describe("history content guards", () => {
       }
     }
     expect(TIMELINE_ERAS).toHaveLength(4);
+  });
+
+  it("format markers derive from FORMATS, interleaved after same-year entries", () => {
+    expect(TIMELINE_FORMAT_MARKERS).toHaveLength(7);
+    expect(TIMELINE_FORMAT_MARKERS.map((m) => m.format).sort()).toEqual(
+      FORMATS.map((e) => e.format).sort(),
+    );
+    for (const marker of TIMELINE_FORMAT_MARKERS) {
+      const card = FORMATS.find((e) => e.format === marker.format)!;
+      expect(marker.year).toBe(card.year);
+      expect(marker.label).toBe(FORMAT_LABELS[marker.format]);
+      expect(marker.text).toBe(
+        `${card.year} \u00b7 ${FORMAT_LABELS[marker.format]} arrives (file format).`,
+      );
+      expect(marker.buttonLabel).toBe(
+        `${FORMAT_LABELS[marker.format]} details in The file formats`,
+      );
+      // No carrier, compression, or privacy claim in marker copy.
+      expect(`${marker.text} ${marker.buttonLabel}`).not.toMatch(
+        /chunk|segment|offset|GPS|privacy|lossy|lossless|palette|container/i,
+      );
+    }
+    expect(new Set(TIMELINE_FORMAT_MARKERS.map((m) => m.buttonLabel)).size).toBe(7);
+    const grouped = timelineRowsByEra();
+    const rows = grouped.flatMap((g) => g.rows);
+    expect(rows.filter((row) => row.kind === "entry")).toHaveLength(13);
+    expect(rows.filter((row) => row.kind === "format")).toHaveLength(7);
+    for (const { era, rows: eraRows } of grouped) {
+      const years = eraRows.map((row) => row.year);
+      expect(years).toEqual([...years].sort((a, b) => a - b));
+      for (const row of eraRows) {
+        expect(row.year).toBeGreaterThanOrEqual(era.fromYear);
+        expect(row.year).toBeLessThanOrEqual(era.toYear);
+      }
+    }
+    expect(TIMELINE_ERAS[0]!.fromYear).toBe(1980);
+    // Same-year rule: 2010 and 2019 markers follow that year's entries.
+    for (const year of [2010, 2019]) {
+      const sameYear = rows.filter((row) => row.year === year);
+      expect(sameYear[sameYear.length - 1]!.kind).toBe("format");
+      expect(sameYear.slice(0, -1).every((row) => row.kind === "entry")).toBe(true);
+    }
+    const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
+    expect(page).toContain("seven file formats this tool reads");
+    expect(page).toContain('jumpToSection("history-formats")');
+    expect(page).toContain('id="history-formats"');
+    const css = readText(join(ROOT, "src/styles.css"));
+    const markerCss = css.slice(
+      css.indexOf(".timeline-format-marker"),
+      css.indexOf(".source-refs {"),
+    );
+    expect(markerCss).not.toMatch(/--cat-|--tone-|--risk-/);
   });
 
   it("every entry has a known category; all three are used", () => {

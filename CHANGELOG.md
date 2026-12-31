@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.6.5 - 2026-12-31
+
+- File format markers join the history timeline (timeline
+  formats audit A). Seven one-line hollow markers, derived from
+  the Formats card data so they cannot drift, sit in
+  chronological position beside the 13 metadata entries:
+  TIFF 1986 and GIF 1987 before Exif, JPEG 1992, PNG 1996,
+  WebP 2010, HEIC/HEIF 2015, AVIF 2019. Each names its format
+  and jumps to The file formats section; no carrier or privacy
+  claim is repeated. First era relabeled "1980s and 1990s:
+  containers and cameras" (fromYear 1980); intro states the
+  markers are the seven formats this tool reads. Same-year
+  markers sort after that year's entries. Guards: derived set
+  equals the cards, interleaving and era coverage, entry and
+  category counts unchanged at 13 and 8/3/2, distinct button
+  names, no category color tokens in marker CSS. Screenshot
+  set stays 40, timeline shots refreshed.
+
 ## v0.6.4 - 2026-12-31
 
 - The file formats section joins Background and history after

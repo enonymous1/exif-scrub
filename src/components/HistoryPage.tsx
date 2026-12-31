@@ -32,7 +32,7 @@ import {
   SOURCES,
   STRATA_BANDS,
   TIMELINE_CATEGORIES,
-  timelineByEra,
+  timelineRowsByEra,
   WARTS,
   sourceById,
   type StrataBand,
@@ -1020,6 +1020,12 @@ function TimelineSection() {
   return (
     <section className="card history-section" aria-labelledby="history-timeline">
       <h2 id="history-timeline" tabIndex={-1}>Timeline</h2>
+      <p>
+        Filled nodes are metadata events. Hollow markers show when
+        the seven file formats this tool reads arrived, so the
+        containers appear in time order beside the layers that
+        live in them.
+      </p>
       <ul className="timeline-legend" aria-label="Timeline entry categories">
         {TIMELINE_CATEGORIES.map((category) => (
           <li key={category.id}>
@@ -1031,38 +1037,55 @@ function TimelineSection() {
         ))}
       </ul>
       <div className="timeline">
-        {timelineByEra().map(({ era, entries }) => (
+        {timelineRowsByEra().map(({ era, rows }) => (
           <div key={era.id} className="timeline-era">
             <h3 className="timeline-era-label">{era.label}</h3>
             <ol className="timeline-entries">
-              {entries.map((entry) => (
-                <li
-                  key={`${entry.year}-${entry.title}`}
-                  className="timeline-entry"
-                >
-                  <span
-                    className={`timeline-node timeline-node-${entry.category}`}
-                    aria-hidden="true"
+              {rows.map((row) =>
+                row.kind === "format" ? (
+                  <li
+                    key={`format-${row.marker.format}`}
+                    className="timeline-format-marker"
                   >
-                    <CategoryGlyph category={entry.category} />
-                  </span>
-                  <p className="timeline-date">{entry.dateLabel}</p>
-                  <div>
-                    <h4>
-                      <span className="visually-hidden">
-                        {TIMELINE_CATEGORIES.find(
-                          (category) => category.id === entry.category,
-                        )?.label}
-                        :{" "}
-                      </span>
-                      {entry.title}
-                    </h4>
-                    <p>
-                      {entry.body} <SourceRefs ids={entry.sourceIds} />
-                    </p>
-                  </div>
-                </li>
-              ))}
+                    <span className="timeline-marker-dot" aria-hidden="true" />
+                    <span>{row.marker.text}</span>{" "}
+                    <button
+                      type="button"
+                      className="timeline-marker-jump"
+                      onClick={() => jumpToSection("history-formats")}
+                    >
+                      {row.marker.buttonLabel}
+                    </button>
+                  </li>
+                ) : (
+                  <li
+                    key={`${row.entry.year}-${row.entry.title}`}
+                    className="timeline-entry"
+                  >
+                    <span
+                      className={`timeline-node timeline-node-${row.entry.category}`}
+                      aria-hidden="true"
+                    >
+                      <CategoryGlyph category={row.entry.category} />
+                    </span>
+                    <p className="timeline-date">{row.entry.dateLabel}</p>
+                    <div>
+                      <h4>
+                        <span className="visually-hidden">
+                          {TIMELINE_CATEGORIES.find(
+                            (category) => category.id === row.entry.category,
+                          )?.label}
+                          :{" "}
+                        </span>
+                        {row.entry.title}
+                      </h4>
+                      <p>
+                        {row.entry.body} <SourceRefs ids={row.entry.sourceIds} />
+                      </p>
+                    </div>
+                  </li>
+                ),
+              )}
             </ol>
           </div>
         ))}

@@ -126,7 +126,10 @@ the field categories in everyday words guard-tied to the tool's
 groups and risk tiers, why it matters both ways, and how to view
 metadata on Windows, macOS, iPhone, and Android, checked against
 vendor documentation 2026-12-30), then a timeline
-from Exif 1.0 (1995) through Exif 3.1 (2026), including the GPS,
+from Exif 1.0 (1995) through Exif 3.1 (2026), with hollow
+markers for the seven file formats this tool reads interleaved
+at their arrival years (TIFF 1986 to AVIF 2019, derived from
+the Formats cards), including the GPS,
 timezone, and UTF-8 gaps; a JPEG anatomy diagram tied to what the
 Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
 comparison, the file formats (seven containers, compression
