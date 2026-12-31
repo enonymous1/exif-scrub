@@ -240,36 +240,61 @@ describe("export count parity (diff line equals verification)", () => {
     }
   });
 
-  it("WebP and GIF strip: File facts counted on neither side", async () => {
-    for (const [file, format] of [
-      ["sample.webp", "webp"],
-      ["sample.gif", "gif"],
-    ] as const) {
-      const original = fixture(file);
-      const loaded = await readMetadata(original, format);
+  it("WebP full: every preset, diff equals verified, File facts excluded", async () => {
+    const original = fixture("sample.webp");
+    const loaded = await readMetadata(original, "webp");
+    expect(loaded.support).toBe("full");
+    const total = metadataFields(loaded.fields).length;
+    for (const preset of ["share-safe", "strip-all", "edit-only"] as const) {
+      const keep = keepSetForPreset(loaded.fields, preset);
       const diff = exportDiffSummary(
         loaded.fields,
-        keptPredicate(loaded.fields, new Set(), "strip-only"),
+        keptPredicate(loaded.fields, keep, "full"),
       );
-      const result = buildExport(original, format, loaded, new Set(), {});
+      const result = buildExport(original, "webp", loaded, keep, {});
       const verification = await verifyExport(
         original,
         result.bytes,
-        format,
+        "webp",
         loaded,
         result,
       );
-      expect(diff.removed, format).toBe(verification.removedVerified.length);
-      expect(diff.kept, format).toBe(verification.keptPresent.length);
-      expect(diff.kept, format).toBe(0);
-      expect(diff.removed + diff.kept, format).toBe(
-        metadataFields(loaded.fields).length,
-      );
+      expect(diff.removed, preset).toBe(result.removedIds.length);
+      expect(diff.kept, preset).toBe(result.keptIds.length);
+      expect(diff.removed, preset).toBe(verification.removedVerified.length);
+      expect(diff.kept, preset).toBe(verification.keptPresent.length);
+      expect(diff.removed + diff.kept, preset).toBe(total);
+      expect(verification.removedStillPresent, preset).toEqual([]);
+      expect(verification.keptMissing, preset).toEqual([]);
+      expect(verification.pixelIdentical, preset).toBe(true);
     }
+  });
+
+  it("GIF strip: File facts counted on neither side", async () => {
+    const original = fixture("sample.gif");
+    const loaded = await readMetadata(original, "gif");
+    const diff = exportDiffSummary(
+      loaded.fields,
+      keptPredicate(loaded.fields, new Set(), "strip-only"),
+    );
+    const result = buildExport(original, "gif", loaded, new Set(), {});
+    const verification = await verifyExport(
+      original,
+      result.bytes,
+      "gif",
+      loaded,
+      result,
+    );
+    expect(diff.removed).toBe(verification.removedVerified.length);
+    expect(diff.kept).toBe(verification.keptPresent.length);
+    expect(diff.kept).toBe(0);
+    expect(diff.removed + diff.kept).toBe(
+      metadataFields(loaded.fields).length,
+    );
   });
 });
 
-describe("PNG full and WebP strip exports", () => {
+describe("PNG and WebP full exports", () => {
   it("PNG: reads text fields, empty keep removes all, verifies", async () => {
     const original = fixture("sample.png");
     const loaded = await readMetadata(original, "png");
@@ -290,12 +315,13 @@ describe("PNG full and WebP strip exports", () => {
     );
   });
 
-  it("WebP: reads EXIF chunk fields, strips them, verifies", async () => {
+  it("WebP: reads EXIF fields, empty keep removes all, verifies", async () => {
     const original = fixture("sample.webp");
     const loaded = await readMetadata(original, "webp");
     const names = loaded.fields.map((field) => field.name);
     expect(names).toContain("Make");
-    expect(names).toContain("WebpExifChunk");
+    expect(names).toContain("XMPPacket");
+    expect(names).toContain("ICCProfile");
     const result = buildExport(original, "webp", loaded, new Set(), {});
     const verification = await verifyExport(
       original,
@@ -320,26 +346,14 @@ describe("PNG full and WebP strip exports", () => {
 });
 
 describe("ExifReader paths (v0.5.0)", () => {
-  it("displays WebP XMP contents, not just the chunk", async () => {
-    const original = fixture("sample.webp");
-    const xmp =
-      '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
-      '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
-      "<dc:creator><rdf:Seq><rdf:li>WebP Sample Creator</rdf:li></rdf:Seq></dc:creator>" +
-      "</rdf:Description></rdf:RDF></x:xmpmeta>";
-    const payload = new TextEncoder().encode(xmp);
-    const chunk = new Uint8Array(8 + payload.length + (payload.length % 2));
-    chunk.set(new TextEncoder().encode("XMP "), 0);
-    new DataView(chunk.buffer).setUint32(4, payload.length, true);
-    chunk.set(payload, 8);
-    const withXmp = new Uint8Array(original.length + chunk.length);
-    withXmp.set(original, 0);
-    withXmp.set(chunk, original.length);
-    new DataView(withXmp.buffer).setUint32(4, withXmp.length - 8, true);
-    const loaded = await readMetadata(withXmp, "webp");
+  it("displays WebP XMP contents under the parent field", async () => {
+    const loaded = await readMetadata(fixture("sample.webp"), "webp");
     const creator = loaded.fields.find((field) => field.name === "creator");
-    expect(creator?.value).toBe("WebP Sample Creator");
-    expect(loaded.fields.map((f) => f.name)).toContain("WebpXmpChunk");
+    expect(creator?.value).toBe("Sample Photographer");
+    expect(creator?.removal.kind).toBe("display");
+    const parent = loaded.fields.find((field) => field.name === "XMPPacket");
+    expect(parent?.removal.kind).toBe("chunk");
+    expect(creator?.parentId).toBe(parent?.id);
   });
 
   it("parses a GIF comment as a strip-only field", async () => {

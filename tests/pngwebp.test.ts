@@ -45,7 +45,7 @@ describe("PNG stripping", () => {
 });
 
 describe("WebP stripping", () => {
-  it("drops the EXIF chunk, clears VP8X flag, fixes RIFF size", () => {
+  it("drops EXIF/XMP, clears their flags, keeps ICCP and unknown", () => {
     const original = fixture("sample.webp");
     expect(webpChunkTypes(original)).toContain("EXIF");
     const out = stripWebpMetadata(original);
@@ -53,9 +53,15 @@ describe("WebP stripping", () => {
     expect(types).not.toContain("EXIF");
     expect(types).not.toContain("XMP ");
     expect(types).toContain("VP8 ");
+    // Old strip semantics: profile and unknown chunks survive;
+    // the full export presets decide those per field instead.
+    expect(types).toContain("ICCP");
+    expect(types).toContain("zzzz");
     const vp8x = parseWebpChunks(out).find((chunk) => chunk.type === "VP8X");
     expect(vp8x).toBeDefined();
     expect((out[vp8x!.dataStart] ?? 0) & 0x08).toBe(0);
+    expect((out[vp8x!.dataStart] ?? 0) & 0x04).toBe(0);
+    expect((out[vp8x!.dataStart] ?? 0) & 0x20).toBe(0x20);
     const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
     expect(view.getUint32(4, true)).toBe(out.length - 8);
     expect(bytesEqual(webpImageBytes(original), webpImageBytes(out))).toBe(true);

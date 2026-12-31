@@ -14,10 +14,10 @@ export type ImageFormat =
 export type FormatSupport = "full" | "strip-only" | "read-only";
 
 export function supportFor(format: ImageFormat): FormatSupport {
-  if (format === "jpeg" || format === "png") return "full";
-  if (format === "webp" || format === "gif") {
-    return "strip-only";
+  if (format === "jpeg" || format === "png" || format === "webp") {
+    return "full";
   }
+  if (format === "gif") return "strip-only";
   return "read-only";
 }
 
@@ -126,7 +126,6 @@ export function extensionFor(format: ImageFormat): string {
  * the level itself always comes from supportFor. Guard-tested.
  */
 const STRIP_EXPORT_TEXT: Partial<Record<ImageFormat, string>> = {
-  webp: "Strip EXIF/XMP chunks",
   gif: "Strip comment/XMP/application extensions",
 };
 

@@ -64,8 +64,10 @@ import {
   spliceJpeg,
 } from "./jpeg";
 import {
+  assertWebpStructure,
   buildPngChunk,
   buildPngTextChunk,
+  buildWebpChunk,
   inflatePngText,
   parsePngChunks,
   parsePngTextChunk,
@@ -75,9 +77,12 @@ import {
   pngFrameCount,
   pngImageBytes,
   rebuildPng,
-  stripWebpMetadata,
+  rebuildWebp,
+  webpChunkRole,
   webpImageBytes,
+  webpInfo,
   type PngChunk,
+  type WebpChunk,
 } from "./pngwebp";
 
 export interface LoadedMetadata {
@@ -91,7 +96,7 @@ export interface LoadedMetadata {
    */
   support: FormatSupport;
   supportReason: string | null;
-  /** Raw-entry EXIF parse for JPEG/PNG (null when no EXIF block). */
+  /** Raw-entry EXIF parse for JPEG/PNG/WebP (null when no EXIF block). */
   parsedExif: ParsedExif | null;
   unknownTags: Array<{ ifd: IfdName; tag: number }>;
 }
@@ -358,7 +363,7 @@ function segmentFields(
   return fields;
 }
 
-/** Display-only fields from a reader output (PNG/WebP/read-only formats). */
+/** Display-only fields from a reader output (read-only formats). */
 function displayFields(
   output: ReaderOutput,
   idPrefix: string,
@@ -863,6 +868,221 @@ async function pngFields(
   return { fields, parsedExif, unknownTags };
 }
 
+/**
+ * WebP fields from our own chunk parse (v0.6.7 full support):
+ * EXIF tags from the EXIF chunk bare-TIFF block exactly like
+ * JPEG and PNG, XMP and ICCP parents with display children,
+ * unknown chunks as medium-risk parents kept byte-for-byte under
+ * Edit only, and File facts (canvas dimensions, animation frame
+ * count and loop count). Structural chunks (VP8X, VP8/VP8L,
+ * ALPH, ANIM, ANMF) are never listed.
+ */
+function webpFields(
+  bytes: Uint8Array,
+  output: ReaderOutput,
+  warnings: string[],
+): {
+  fields: MetaField[];
+  parsedExif: ParsedExif | null;
+  unknownTags: LoadedMetadata["unknownTags"];
+} {
+  const chunks = parseWebpChunks(bytes);
+  const info = webpInfo(bytes);
+  const fields: MetaField[] = [];
+  let parsedExif: ParsedExif | null = null;
+  const unknownTags: LoadedMetadata["unknownTags"] = [];
+  const occurrences = new Map<string, number>();
+  const seenSingletons = new Set<string>();
+  const duplicateSingletons: string[] = [];
+
+  const fileFact = (name: string, label: string, value: string): MetaField => ({
+    id: `webp:file:${name}`,
+    group: "File",
+    name,
+    label,
+    value,
+    risk: "low",
+    riskReason: "Basic file facts.",
+    removal: { kind: "display" },
+  });
+  if (info.width !== null && info.height !== null) {
+    fields.push(
+      fileFact("WebpDimensions", "Dimensions", `${info.width} × ${info.height}`),
+    );
+  }
+  if (info.animated) {
+    fields.push(fileFact("WebpFrameCount", "Frame count", String(info.frameCount)));
+    if (info.loopCount !== null) {
+      fields.push(
+        fileFact(
+          "WebpLoopCount",
+          "Loop count",
+          info.loopCount === 0 ? "Forever" : String(info.loopCount),
+        ),
+      );
+    }
+  }
+
+  const chunkField = (
+    chunk: WebpChunk,
+    index: number,
+    identity: string,
+  ): { id: string; removal: MetaField["removal"] } => {
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    return {
+      id: `webp:chunk:${identity}:${occurrence}`,
+      removal: { kind: "chunk", chunkType: chunk.type, index, identity },
+    };
+  };
+
+  for (const [index, chunk] of chunks.entries()) {
+    const role = webpChunkRole(chunk.type);
+    if (role === "structural") continue;
+    // WebP allows one EXIF, XMP, and ICCP chunk; extras are
+    // invalid and are dropped on export, stated here instead of
+    // listed as keepable fields the export would not honor.
+    if (role === "exif" || role === "xmp" || role === "icc") {
+      if (seenSingletons.has(chunk.type)) {
+        duplicateSingletons.push(chunk.type.trim());
+        continue;
+      }
+      seenSingletons.add(chunk.type);
+    }
+    const size = formatBytes(chunk.dataEnd - chunk.dataStart);
+
+    if (role === "exif") {
+      try {
+        parsedExif = parseExifEntries(
+          bytes.subarray(chunk.dataStart, chunk.dataEnd),
+        );
+      } catch {
+        warnings.push(
+          "The EXIF chunk could not be parsed by the writer; it is listed as one high-risk field, kept byte-for-byte or removed whole.",
+        );
+        const { id, removal } = chunkField(chunk, index, "EXIF");
+        fields.push({
+          id,
+          group: "Other metadata",
+          name: "WebpExifChunk",
+          label: "WebP EXIF chunk (unparseable)",
+          value: `${size}; kept or removed as a whole`,
+          risk: "high",
+          riskReason:
+            "Unparseable EXIF block; its contents are unknown and may include location.",
+          removal,
+        });
+        continue;
+      }
+      for (const ifd of ["0th", "Exif", "GPS", "Interop"] as IfdName[]) {
+        for (const entry of parsedExif.ifds.get(ifd) ?? []) {
+          if (tagName(ifd, entry.tag) === undefined) {
+            unknownTags.push({ ifd, tag: entry.tag });
+          }
+        }
+      }
+      fields.push(...exifFields(parsedExif, output));
+      continue;
+    }
+
+    if (role === "xmp") {
+      const { id, removal } = chunkField(chunk, index, "XMP");
+      const children = childFields(output, ["xmp"], "XMP", id, 60);
+      const risk = children.some((child) => child.risk === "high")
+        ? "high"
+        : "medium";
+      fields.push({
+        id,
+        group: "XMP",
+        name: "XMPPacket",
+        label: "XMP packet",
+        value: `XMP chunk, ${size}; kept or removed as a whole`,
+        risk,
+        riskReason:
+          "Metadata block removed or kept as a whole; fields below show what is inside.",
+        removal,
+      });
+      fields.push(...children);
+      continue;
+    }
+
+    if (role === "icc") {
+      const { id, removal } = chunkField(chunk, index, "ICCP");
+      fields.push({
+        id,
+        group: "Color profile",
+        name: "ICCProfile",
+        label: "ICC color profile",
+        value: `${size}; kept or removed as a whole`,
+        risk: "low",
+        riskReason: "Color profile; removing it can shift colors.",
+        removal,
+      });
+      fields.push(...iccChildFields(output, id));
+      continue;
+    }
+
+    // Unknown chunk: listed, medium, byte-for-byte when kept.
+    // Edit only is truly lossless on WebP, not strip in disguise;
+    // Share-safe drops these.
+    const identity = chunk.type.trim() || chunk.type;
+    const { id, removal } = chunkField(chunk, index, identity);
+    const printable = /^[\x20-\x7e]+$/.test(identity);
+    const typeHex = [...chunk.type]
+      .map((char) => char.charCodeAt(0).toString(16).padStart(2, "0"))
+      .join("");
+    fields.push({
+      id,
+      group: "Other metadata",
+      name: printable ? `WebpChunk${identity}` : "WebpChunkUnknown",
+      label: printable
+        ? `WebP ${identity} chunk`
+        : `WebP chunk (type 0x${typeHex})`,
+      value: `${size}; kept byte-for-byte or removed as a whole`,
+      risk: "medium",
+      riskReason:
+        "Unrecognized chunk; its contents are unknown, so Share-safe removes it. Keeping it copies it byte-for-byte.",
+      removal,
+    });
+  }
+
+  if (unknownTags.length > 0) {
+    warnings.push(
+      `${unknownTags.length} EXIF tag(s) are not recognized. They are listed as medium-risk fields; Share-safe removes them, and keeping one preserves it byte-for-byte.`,
+    );
+  }
+  if (duplicateSingletons.length > 0) {
+    warnings.push(
+      `This WebP carries duplicate ${[...new Set(duplicateSingletons)].join(", ")} chunks, which the WebP spec does not allow. Export keeps the first and removes the duplicates.`,
+    );
+  }
+  if (
+    info.flags !== null &&
+    (info.flags & 0x3e) !== info.expectedFlags &&
+    // Animated alpha rides inside frames, so a set alpha flag
+    // with no ALPH chunk is expected there, not a lying header.
+    !(info.animated && (info.flags & ~0x10 & 0x3e) === info.expectedFlags)
+  ) {
+    warnings.push(
+      "The VP8X header flags do not match the chunks present. Export fixes the flags to match the chunks it emits.",
+    );
+  }
+  if (
+    !info.extended &&
+    chunks.some((chunk) => ["EXIF", "XMP ", "ICCP", "ALPH"].includes(chunk.type))
+  ) {
+    warnings.push(
+      "This simple WebP file carries metadata chunks without a VP8X header. Export adds a VP8X header so the flags can declare them.",
+    );
+  }
+  if (!info.extended && info.width === null) {
+    warnings.push(
+      "Canvas dimensions could not be read from the image header, so metadata cannot be added to this simple WebP file (a VP8X header cannot be synthesized). Removing metadata still works.",
+    );
+  }
+  return { fields, parsedExif, unknownTags };
+}
+
 export async function readMetadata(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -954,39 +1174,33 @@ export async function readMetadata(
   }
 
   if (format === "webp") {
-    // ExifReader parses WebP EXIF and XMP natively; chunk rows below
-    // name what the strip export removes.
     const output = await parseWithReader(bytes, format);
-    const fields: MetaField[] = displayFields(output, "webp");
-    const chunks = parseWebpChunks(bytes);
-    const exifChunk = chunks.find((chunk) => chunk.type === "EXIF");
-    if (exifChunk) {
-      fields.push({
-        id: "webp:chunk:EXIF",
-        group: "Other metadata",
-        name: "WebpExifChunk",
-        label: "WebP EXIF chunk",
-        value: `${formatBytes(exifChunk.dataEnd - exifChunk.dataStart)}; removed on export`,
-        risk: "high",
-        riskReason: "EXIF block removed by the strip export.",
-        removal: { kind: "display" },
-      });
+    try {
+      assertWebpStructure(bytes);
+      const { fields, parsedExif, unknownTags } = webpFields(
+        bytes,
+        output,
+        warnings,
+      );
+      return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif, unknownTags };
+    } catch (error) {
+      // Per-file downgrade, same as malformed GIF and PNG:
+      // viewable, read-only with the reason, never a corrupt export.
+      const reason =
+        error instanceof Error
+          ? error.message
+          : "The WebP chunk structure could not be parsed.";
+      warnings.push(`${reason} This file is read-only here.`);
+      return {
+        fields: displayFields(output, "webp"),
+        warnings,
+        support: "read-only",
+        supportReason: reason,
+        parsedExif: null,
+        unknownTags: [],
+      };
     }
-    if (chunks.some((chunk) => chunk.type === "XMP ")) {
-      fields.push({
-        id: "webp:chunk:XMP",
-        group: "XMP",
-        name: "WebpXmpChunk",
-        label: "WebP XMP chunk",
-        value: "Removed on export",
-        risk: "medium",
-        riskReason: "XMP block removed by the strip export.",
-        removal: { kind: "display" },
-      });
-    }
-    return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
   }
-
 
   if (format === "gif") {
     const output = await parseWithReader(bytes, format);
@@ -1093,15 +1307,14 @@ export function buildExport(
   }
   const editedKeys = [...exifEdits, ...textEdits].map(([key]) => key);
 
-  if (format === "webp" || format === "gif") {
+  if (format === "gif") {
     if (loaded.support === "read-only") {
       throw new Error(
         loaded.supportReason ??
           `${format.toUpperCase()} export is not supported (read-only).`,
       );
     }
-    const out =
-      format === "webp" ? stripWebpMetadata(bytes) : stripGifMetadata(bytes);
+    const out = stripGifMetadata(bytes);
     // Same predicate and same metadata-only field set as the diff
     // line: File facts are not counted on either side.
     const isKept = keptPredicate(loaded.fields, keep, "strip-only");
@@ -1109,6 +1322,88 @@ export function buildExport(
     const keptIds = meta.filter(isKept).map((field) => field.id);
     const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
     return { bytes: out, removedIds, keptIds, editedKeys: [], exifRewritten: false };
+  }
+
+  if (format === "webp") {
+    if (loaded.support === "read-only") {
+      throw new Error(
+        loaded.supportReason ?? "WebP export is not supported (read-only).",
+      );
+    }
+    const isKept = keptPredicate(loaded.fields, keep, "full");
+    const meta = metadataFields(loaded.fields);
+    const keptIds = meta.filter(isKept).map((field) => field.id);
+    const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
+
+    const chunks = parseWebpChunks(bytes);
+    const decisions = new Map<number, Uint8Array | null>();
+    // Duplicate singleton chunks (EXIF/XMP/ICCP) always go; the
+    // read side warned about them and listed only the first.
+    const seenSingletons = new Set<string>();
+    let exifIndex = -1;
+    chunks.forEach((chunk, index) => {
+      const role = webpChunkRole(chunk.type);
+      if (role !== "exif" && role !== "xmp" && role !== "icc") return;
+      if (seenSingletons.has(chunk.type)) decisions.set(index, null);
+      else {
+        seenSingletons.add(chunk.type);
+        if (role === "exif") exifIndex = index;
+      }
+    });
+
+    for (const field of loaded.fields) {
+      if (field.removal.kind !== "chunk") continue;
+      if (!isKept(field)) decisions.set(field.removal.index, null);
+    }
+
+    const exifChanged =
+      exifEdits.length > 0 ||
+      loaded.fields.some(
+        (field) =>
+          (field.removal.kind === "exif-tag" ||
+            field.removal.kind === "thumbnail") &&
+          !isKept(field),
+      );
+    let insertExif: Uint8Array | null = null;
+    let exifRewritten = false;
+    if (exifChanged) {
+      const unparseableKept = loaded.fields.some(
+        (field) =>
+          field.removal.kind === "chunk" &&
+          field.removal.chunkType === "EXIF" &&
+          isKept(field),
+      );
+      if (unparseableKept) {
+        throw new Error(
+          "The EXIF chunk could not be parsed, so EXIF edits cannot be applied while it is kept. Remove the EXIF chunk or clear the EXIF edits.",
+        );
+      }
+      const parsed = applyExifChanges(loaded, keep, exifEdits);
+      let bare: Uint8Array | null;
+      try {
+        bare = serializeExif(parsed, { bare: true, maxBytes: 0x7fffffff });
+      } catch (error) {
+        throw new Error(
+          `Could not rebuild the EXIF block: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      if (bare === null) {
+        if (exifIndex >= 0) decisions.set(exifIndex, null);
+      } else if (exifIndex >= 0) {
+        decisions.set(exifIndex, buildWebpChunk("EXIF", bare));
+      } else {
+        insertExif = buildWebpChunk("EXIF", bare);
+      }
+      exifRewritten = true;
+    }
+
+    return {
+      bytes: rebuildWebp(bytes, decisions, insertExif),
+      removedIds,
+      keptIds,
+      editedKeys,
+      exifRewritten,
+    };
   }
 
   if (format === "png") {
@@ -1316,7 +1611,7 @@ export async function verifyExport(
     return field ? presentNames.has(`${field.group}:${field.name}`) : false;
   };
 
-  // PNG chunk parents verify by identity count, not by id: with
+  // PNG/WebP chunk parents verify by identity count, not by id: with
   // duplicate keywords, removing one of two renumbers the survivor,
   // so presence is a multiset comparison per identity.
   const presentChunkCounts = new Map<string, number>();

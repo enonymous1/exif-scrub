@@ -62,9 +62,8 @@ describe("bare-TIFF serializer (phase 0)", () => {
 });
 
 describe("PNG full support (v0.6.6)", () => {
-  it("promotes PNG only; WebP and GIF stay strip-only", () => {
+  it("promotes PNG; GIF stays strip-only", () => {
     expect(supportFor("png")).toBe("full");
-    expect(supportFor("webp")).toBe("strip-only");
     expect(supportFor("gif")).toBe("strip-only");
   });
 

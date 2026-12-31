@@ -454,6 +454,123 @@ async function main() {
       console.error("FAIL png sample download check");
       failures += 1;
     }
+    // WebP full flow (v0.6.7): extended fixture loads with EXIF,
+    // XMP, ICCP, and unknown chunk fields; Share-safe download
+    // verifies, keeps the profile, drops the serial, and the
+    // exported bytes still decode in the browser.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.webp"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.webp") &&
+        document.body.textContent?.includes("FICTIONAL-0001") &&
+        document.body.textContent?.includes("WebP zzzz chunk"),
+      null,
+      { timeout: 15000 },
+    );
+    const webpDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download cleaned copy" }).click();
+    const webpDownload = await webpDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const webpPath = await webpDownload.path();
+    const webpBytes = webpPath ? readFileSync(webpPath) : Buffer.alloc(0);
+    const decodeImage = async (bytes, type) =>
+      page.evaluate(
+        async ({ base64, mimeType }) => {
+          const raw = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([raw], { type: mimeType }));
+          try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            return { width: img.naturalWidth, height: img.naturalHeight };
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        },
+        { base64: bytes.toString("base64"), mimeType: type },
+      );
+    const webpDecoded = await decodeImage(webpBytes, "image/webp");
+    manifest.checks.webp = {
+      downloadFilename: webpDownload.suggestedFilename(),
+      decoded: webpDecoded,
+      serialGone: !webpBytes.includes("FICTIONAL-0001"),
+      xmpGone: !webpBytes.includes("Sample City"),
+      iccpKept: webpBytes.includes("ICCP"),
+    };
+    console.log(`webp check: ${JSON.stringify(manifest.checks.webp)}`);
+    if (
+      webpDownload.suggestedFilename() !== "sample-clean.webp" ||
+      webpDecoded.width !== 400 ||
+      webpDecoded.height !== 300 ||
+      !manifest.checks.webp.serialGone ||
+      !manifest.checks.webp.xmpGone ||
+      !manifest.checks.webp.iccpKept
+    ) {
+      console.error("FAIL webp download/decode check");
+      failures += 1;
+    }
+    // Animated WebP flow: frames and loop survive Share-safe,
+    // exported bytes decode at canvas size.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample-animated.webp"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample-animated.webp") &&
+        document.body.textContent?.includes("Frame count"),
+      null,
+      { timeout: 15000 },
+    );
+    const animDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download cleaned copy" }).click();
+    const animDownload = await animDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const animPath = await animDownload.path();
+    const animBytes = animPath ? readFileSync(animPath) : Buffer.alloc(0);
+    const animDecoded = await decodeImage(animBytes, "image/webp");
+    const countChunks = (bytes, type) => {
+      let count = 0;
+      let pos = 12;
+      while (pos + 8 <= bytes.length) {
+        const length = bytes.readUInt32LE(pos + 4);
+        if (bytes.toString("ascii", pos, pos + 4) === type) count += 1;
+        pos += 8 + length + (length % 2);
+      }
+      return count;
+    };
+    manifest.checks.webpAnimated = {
+      downloadFilename: animDownload.suggestedFilename(),
+      decoded: animDecoded,
+      frames: countChunks(animBytes, "ANMF"),
+      animKept: countChunks(animBytes, "ANIM") === 1,
+      serialGone: !animBytes.includes("FICTIONAL-0001"),
+    };
+    console.log(
+      `webp animated check: ${JSON.stringify(manifest.checks.webpAnimated)}`,
+    );
+    if (
+      animDownload.suggestedFilename() !== "sample-animated-clean.webp" ||
+      animDecoded.width !== 120 ||
+      animDecoded.height !== 90 ||
+      manifest.checks.webpAnimated.frames !== 3 ||
+      !manifest.checks.webpAnimated.animKept ||
+      !manifest.checks.webpAnimated.serialGone
+    ) {
+      console.error("FAIL animated webp download/decode check");
+      failures += 1;
+    }
     // GIF strip flow (v0.6.3): animated fixture loads with comment,
     // XMP, and unknown application fields; strip download verifies
     // and the stripped bytes still decode in the browser at the

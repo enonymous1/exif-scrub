@@ -17,8 +17,8 @@ is cleaned without re-encoding and verified before it enters the
 ZIP. Read-only or unreadable files are left out with the reason
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
-what works per format up front (JPEG and PNG view, edit, export; WebP
-and GIF view and strip; HEIC/HEIF, AVIF, and TIFF view only) and
+what works per format up front (JPEG, PNG, and WebP view, edit,
+export; GIF view and strip; HEIC/HEIF, AVIF, and TIFF view only) and
 offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
@@ -191,13 +191,17 @@ loses a loaded photo, and each view restores its scroll position.
   image scan is copied byte for byte, never re-encoded. PNG
   exports rebuild only the eXIf chunk and drop deselected text,
   XMP, profile, time, and unknown ancillary chunks, with IDAT and
-  APNG frame data copied byte for byte. WebP exports remove
-  metadata chunks the same way, and GIF exports
+  APNG frame data copied byte for byte. WebP exports rebuild
+  only the EXIF chunk and drop deselected XMP, ICCP, and unknown
+  chunks, with VP8/VP8L, ALPH, and ANIM/ANMF animation data
+  copied byte for byte and VP8X flags tracking the chunks
+  emitted; adding a field to a simple VP8/VP8L file synthesizes
+  the VP8X header from the bitstream dimensions. GIF exports
   remove comment, plain-text, XMP, ICC, and unknown application
   extension blocks while image data, graphic control blocks (frame
   delays, disposal, transparency), and the loop-count block are
   copied byte for byte, so animation is preserved. A malformed
-  GIF or PNG whose structure cannot be parsed safely stays
+  GIF, PNG, or WebP whose structure cannot be parsed safely stays
   read-only for that file, with the reason shown. After building the
   file, the tool re-parses it and reports removed fields confirmed
   gone, kept fields confirmed present (expandable to the named
@@ -218,7 +222,7 @@ loses a loaded photo, and each view restores its scroll position.
 | --- | --- | --- | --- |
 | JPEG | Yes | Yes | Lossless, per-field |
 | PNG | Yes | Yes | Lossless, per-field |
-| WebP | Yes (EXIF + XMP) | No | Strip EXIF/XMP chunks |
+| WebP | Yes (EXIF + XMP) | Yes | Lossless, per-field |
 | GIF | Yes | No | Strip comment/XMP/application extensions |
 | HEIC/HEIF | Yes | No | Read-only |
 | AVIF | Yes | No | Read-only |
@@ -227,7 +231,7 @@ loses a loaded photo, and each view restores its scroll position.
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
 (EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
 lazy-loaded on first file read, MPL-2.0, see [NOTICE](NOTICE)).
-WebP EXIF and XMP contents are displayed and removed on export. HEIC/AVIF/TIFF are read-only
+HEIC/AVIF/TIFF are read-only
 because browsers cannot rewrite them losslessly, and HEIC previews
 depend on browser support. Pasted clipboard images are usually PNG
 screenshots with little or no EXIF, so "no metadata found" is a
@@ -246,14 +250,19 @@ first-class result.
 - **Segment-level XMP/IPTC/ICC.** Those blocks are kept or removed as
   a whole (their parsed fields are shown inside); individual XMP/IPTC
   fields cannot be edited. The same applies to the PNG XMP and iCCP
-  chunks.
-- **Unknown PNG chunks.** Ancillary chunks the tool cannot name are
+  chunks and the WebP XMP and ICCP chunks.
+- **Unknown PNG/WebP chunks.** Chunks the tool cannot name are
   listed as medium-risk fields; Share-safe removes them and Edit
   only keeps them byte-for-byte. Duplicate eXIf, tIME, or iCCP
-  chunks (not allowed by the PNG spec) are removed on export with a
-  warning, keeping the first.
-- WebP and GIF editing is not offered; both are strip-only.
-  HEIC/AVIF/TIFF remain read-only.
+  chunks (not allowed by the PNG spec) and duplicate EXIF, XMP,
+  or ICCP chunks (not allowed by the WebP spec) are removed on
+  export with a warning, keeping the first.
+- **Simple WebP files.** Adding metadata to a simple VP8/VP8L
+  file synthesizes a VP8X header from the bitstream dimensions.
+  When those dimensions cannot be read, the file says so and
+  adding is refused; removing metadata still works.
+- GIF editing is not offered; it is strip-only. HEIC/AVIF/TIFF
+  remain read-only.
 
 ## Development
 
@@ -275,7 +284,7 @@ npm run fixtures     # regenerate synthetic test fixtures (needs Python + Pillow
 ```
 
 Pure logic (risk classification, presets, JPEG segment splice,
-PNG chunk rebuild, WebP chunk stripping, field model, hash routing, history content) lives in framework-free modules
+PNG/WebP chunk rebuilds, field model, hash routing, history content) lives in framework-free modules
 under `src/lib/` and is unit-tested, including a round-trip test on
 the synthetic fixture: parse → Share-safe strip → re-parse asserts
 GPS/serial/artist gone, exposure kept, scan bytes identical. All

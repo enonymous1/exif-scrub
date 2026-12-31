@@ -25,7 +25,7 @@ export type Removal =
   | { kind: "segment"; segment: SegmentKind }
   | { kind: "extension"; extension: ExtensionKind }
   /**
-   * PNG chunk parent, kept or dropped as a whole. `index` is the
+   * PNG/WebP chunk parent, kept or dropped as a whole. `index` is the
    * chunk position in the loaded file; `identity` is the stable
    * re-parse key (type plus keyword) verification counts by, so
    * duplicate keywords stay separate fields without renumbering

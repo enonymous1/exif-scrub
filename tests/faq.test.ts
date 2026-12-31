@@ -60,7 +60,7 @@ describe("FAQ section (v0.5.13)", () => {
   it("format answer matches supportFor for every format", () => {
     expect(supportFor("jpeg")).toBe("full");
     expect(supportFor("png")).toBe("full");
-    expect(supportFor("webp")).toBe("strip-only");
+    expect(supportFor("webp")).toBe("full");
     expect(supportFor("gif")).toBe("strip-only");
     for (const format of ["heic", "avif", "tiff"] as const) {
       expect(supportFor(format)).toBe("read-only");

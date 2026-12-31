@@ -613,7 +613,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.6",
+      version: "0.6.7",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1358,7 +1358,7 @@ export default function App() {
                     {loaded.format === "gif"
                       ? ", animation timing and looping included"
                       : ""}
-                    . Per-field editing is available for JPEG and PNG.
+                    . Per-field editing is available for JPEG, PNG, and WebP.
                   </p>
                 )}
                 {support === "read-only" && (
@@ -1747,7 +1747,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.6
+          exif-scrub v0.6.7
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

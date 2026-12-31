@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.6.7 - 2026-12-31
+
+- WebP moves from strip-only to full (format coverage plan
+  phase 2, WebP half; GIF stays strip-only). Field listing comes
+  from the chunk parse: EXIF tags from the bare-TIFF EXIF chunk
+  exactly like JPEG and PNG (same ids, editable whitelist, GPS
+  folding, unknown tags byte-for-byte), XMP and ICCP parents with
+  display children, and unknown chunks as medium-risk fields.
+  Share-safe now keeps low-risk WebP fields and the ICCP profile
+  instead of stripping them; Edit only keeps unknown chunks
+  byte-for-byte and with no edits reproduces the file exactly.
+  VP8X flags track the chunks emitted in both directions (ICC,
+  alpha, EXIF, XMP, animation), RIFF size and odd-size padding
+  are exact, and adding a field to a simple VP8/VP8L file
+  synthesizes a VP8X header from the bitstream dimensions, with
+  a stated refusal when those dimensions cannot be read.
+  Animated WebP keeps ANIM/ANMF verbatim with frame count and
+  loop count as File facts; ALPH copies untouched. Export
+  verification re-parses and compares VP8/VP8L/ALPH/ANIM/ANMF
+  bytes, with duplicate-aware counts so the diff line and
+  verification panel agree. Duplicate EXIF/XMP/ICCP chunks warn
+  and export keeps the first; lying VP8X flags warn and are
+  fixed; a malformed WebP downgrades to read-only for that file
+  with the reason. Dropzone pills regroup to JPEG, PNG, WebP
+  view, edit, export; matrix, FAQ, structured data, batch, and
+  the Formats footer follow `supportFor`. Fixtures extended
+  synthetic only: extended sample with XMP, ICCP, and an
+  odd-length unknown chunk, a simple VP8L sample, and an
+  animated sample with EXIF and XMP. Screenshot set stays 40,
+  refreshed, with WebP and animated-WebP download and decode
+  checks in the capture script.
+
 ## v0.6.6 - 2026-12-31
 
 - PNG moves from strip-only to full (format coverage plan phase 2,

@@ -32,12 +32,16 @@ Always:
 - Fixtures and screenshots use fictional/sample photos only. Never commit
   a real photo or real metadata.
 - Preserve the disclosed limitations in UI and README: MakerNote
-  internal offsets may not line up after a rewrite. WebP EXIF and
-  XMP are both displayed (ExifReader since v0.5.0) and removed on
-  export; WebP and GIF stay strip-only. PNG is full since v0.6.6:
-  eXIf rebuilt as bare TIFF before IDAT, text/XMP/tIME/iCCP and
-  unknown ancillary chunks are per-field parents, kept chunks copy
-  byte-for-byte. Unknown EXIF tags are preserved byte-for-byte
+  internal offsets may not line up after a rewrite. PNG is full
+  since v0.6.6: eXIf rebuilt as bare TIFF before IDAT,
+  text/XMP/tIME/iCCP and unknown ancillary chunks are per-field
+  parents, kept chunks copy byte-for-byte. WebP is full since
+  v0.6.7: EXIF rebuilt as bare TIFF, XMP/ICCP/unknown chunks are
+  per-field parents kept byte-for-byte, VP8X flags track chunks
+  emitted in both directions, simple VP8/VP8L files get a
+  synthesized VP8X on Add (stated refusal when dimensions are
+  unreadable), ANIM/ANMF/ALPH copy verbatim. GIF stays
+  strip-only. Unknown EXIF tags are preserved byte-for-byte
   when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the
   `.view-stack` wrapper; `[hidden]` must keep winning over it.

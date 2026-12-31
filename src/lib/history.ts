@@ -616,7 +616,7 @@ export const FORMATS: FormatEntry[] = [
     carrier: "EXIF and XMP chunks, declared by VP8X flags",
     layers: ["EXIF", "XMP", "ICC profile"],
     browser: "Browsers: all current major browsers decode WebP.",
-    clause: "The RIFF size and VP8X flags are fixed up on export.",
+    clause: "EXIF is rebuilt as bare TIFF; the RIFF size and VP8X flags track the chunks emitted.",
     sourceIds: ["webp-rfc", "mdn-image-formats"],
   },
   {

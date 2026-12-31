@@ -3,7 +3,9 @@
  * Inject fictional metadata into the synthetic fixtures:
  *  - tests/fixtures/sample.jpg  EXIF (GPS at Null Island 0,0, fictional
  *    serials, artist, exposure) + XMP packet + JPEG comment + thumbnail
- *  - tests/fixtures/sample.webp EXIF chunk (VP8X flags fixed up)
+ *  - tests/fixtures/sample.webp EXIF + XMP + ICCP + unknown chunks
+ *    (VP8X flags fixed up)
+ *  - tests/fixtures/sample-animated.webp EXIF + XMP after the frames
  *  - tests/fixtures/sample.png  eXIf (bare TIFF), tIME, iCCP, and an
  *    unknown ancillary chunk before IDAT
  *  - tests/fixtures/sample-apng.png Author text + eXIf before IDAT
@@ -157,40 +159,91 @@ function makeSampleJpeg() {
   console.log(`sample.jpg ${out.length} B`);
 }
 
-function makeSampleWebp() {
-  const base = readFileSync(join(FIXTURES, "sample-base.webp"));
-  const exifPayload = fictionalExifPayload(null).subarray(6);
-  // Walk chunks; ensure a VP8X chunk exists to carry the EXIF flag.
+function buildWebpChunk(type, data) {
+  const payload = Buffer.from(data);
+  const out = Buffer.alloc(8 + payload.length + (payload.length % 2));
+  out.write(type, 0, "ascii");
+  out.writeUInt32LE(payload.length, 4);
+  payload.copy(out, 8);
+  return out;
+}
+
+function parseWebpChunks(webp) {
   const chunks = [];
   let pos = 12;
-  while (pos + 8 <= base.length) {
-    const length = base.readUInt32LE(pos + 4);
-    const end = Math.min(pos + 8 + length + (length % 2), base.length);
-    chunks.push({ type: base.toString("ascii", pos, pos + 4), raw: base.subarray(pos, end) });
+  while (pos + 8 <= webp.length) {
+    const length = webp.readUInt32LE(pos + 4);
+    const end = Math.min(pos + 8 + length + (length % 2), webp.length);
+    chunks.push({
+      type: webp.toString("ascii", pos, pos + 4),
+      start: pos,
+      end,
+      raw: webp.subarray(pos, end),
+    });
     pos = end;
   }
-  const image = chunks.find((c) => c.type === "VP8 " || c.type === "VP8L");
-  if (!image) throw new Error("base webp has no image chunk");
-  // Dimensions from the base file via VP8L/VP8 header are fiddly; the
-  // fixture is 400x300 by construction (make-fixtures.py).
-  const vp8x = Buffer.alloc(8 + 10);
-  vp8x.write("VP8X", 0, "ascii");
-  vp8x.writeUInt32LE(10, 4);
-  vp8x[8] = 0x08; // EXIF flag
-  vp8x.writeUIntLE(400 - 1, 12, 3);
-  vp8x.writeUIntLE(300 - 1, 15, 3);
-  const exifChunk = Buffer.alloc(8 + exifPayload.length + (exifPayload.length % 2));
-  exifChunk.write("EXIF", 0, "ascii");
-  exifChunk.writeUInt32LE(exifPayload.length, 4);
-  exifPayload.copy(exifChunk, 8);
-  const body = Buffer.concat([vp8x, image.raw, exifChunk]);
+  return chunks;
+}
+
+function assembleWebp(chunkBuffers) {
+  const body = Buffer.concat(chunkBuffers);
   const out = Buffer.alloc(12 + body.length);
   out.write("RIFF", 0, "ascii");
   out.writeUInt32LE(out.length - 8, 4);
   out.write("WEBP", 8, "ascii");
   body.copy(out, 12);
+  return out;
+}
+
+function makeSampleWebp() {
+  const base = readFileSync(join(FIXTURES, "sample-base.webp"));
+  const exifPayload = fictionalExifPayload(null).subarray(6);
+  const chunks = parseWebpChunks(base);
+  const image = chunks.find((c) => c.type === "VP8 " || c.type === "VP8L");
+  if (!image) throw new Error("base webp has no image chunk");
+  // Extended sample (v0.6.7 full support): VP8X with ICC, EXIF,
+  // and XMP flags, an ICCP profile before the image, EXIF and XMP
+  // after it, and an unknown chunk with an odd-length payload so
+  // padding is exercised. Dimensions are 400x300 by construction
+  // (make-fixtures.py).
+  const vp8xData = Buffer.alloc(10);
+  vp8xData[0] = 0x20 | 0x08 | 0x04; // ICC + EXIF + XMP
+  vp8xData.writeUIntLE(400 - 1, 4, 3);
+  vp8xData.writeUIntLE(300 - 1, 7, 3);
+  // Minimal fictional ICC profile: 128-byte header, no tags.
+  const profile = Buffer.alloc(132);
+  profile.writeUInt32BE(132, 0);
+  profile.write("acsp", 36, "ascii");
+  const out = assembleWebp([
+    buildWebpChunk("VP8X", vp8xData),
+    buildWebpChunk("ICCP", profile),
+    image.raw,
+    buildWebpChunk("EXIF", exifPayload),
+    buildWebpChunk("XMP ", Buffer.from(XMP_PACKET, "utf8")),
+    buildWebpChunk(
+      "zzzz",
+      Buffer.from("Fictional private chunk payload", "ascii"),
+    ),
+  ]);
   writeFileSync(join(FIXTURES, "sample.webp"), out);
   console.log(`sample.webp ${out.length} B`);
+}
+
+function makeAnimatedWebp() {
+  const base = readFileSync(join(FIXTURES, "sample-animated.webp"));
+  const exifPayload = fictionalExifPayload(null).subarray(6);
+  const chunks = parseWebpChunks(base);
+  const vp8x = chunks.find((c) => c.type === "VP8X");
+  if (!vp8x) throw new Error("animated webp has no VP8X chunk");
+  const fixedVp8x = Buffer.from(vp8x.raw);
+  fixedVp8x[8] |= 0x08 | 0x04; // EXIF + XMP, animation flag already set
+  const out = assembleWebp([
+    ...chunks.map((chunk) => (chunk === vp8x ? fixedVp8x : chunk.raw)),
+    buildWebpChunk("EXIF", exifPayload),
+    buildWebpChunk("XMP ", Buffer.from(XMP_PACKET, "utf8")),
+  ]);
+  writeFileSync(join(FIXTURES, "sample-animated.webp"), out);
+  console.log(`sample-animated.webp ${out.length} B`);
 }
 
 /* Local PNG chunk helpers: pngwebp.ts imports extensionless paths
@@ -322,5 +375,6 @@ function makeSampleApng() {
 
 makeSampleJpeg();
 makeSampleWebp();
+makeAnimatedWebp();
 makeSamplePng();
 makeSampleApng();

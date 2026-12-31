@@ -150,9 +150,35 @@ def main():
         loop=0,
     )
 
-    # WebP base; EXIF injected by the Node script (chunk surgery).
+    # WebP base; EXIF/XMP/ICCP/unknown chunks injected by the Node
+    # script (chunk surgery) for the extended sample.
     webp = draw_scene(400, 300)
     webp.save(FIXTURES / "sample-base.webp", quality=85)
+
+    # Simple lossless WebP (VP8L only, no VP8X, alpha used): the
+    # Add-a-field path must synthesize a VP8X header from the
+    # bitstream dimensions and set the alpha flag.
+    simple = draw_scene(160, 120).convert("RGBA")
+    simple.putalpha(200)
+    simple.save(FIXTURES / "sample-simple.webp", lossless=True)
+
+    # Animated WebP base; the Node script plants EXIF + XMP after
+    # the frames. Three frames, distinct durations, infinite loop.
+    frames = []
+    for index, color in enumerate([(70, 130, 200), (90, 160, 90), (220, 160, 80)]):
+        frame = Image.new("RGB", (120, 90), color)
+        draw = ImageDraw.Draw(frame)
+        draw.ellipse([20 + index * 20, 20, 60 + index * 20, 60],
+                     fill=(250, 214, 110))
+        draw.text((8, 70), "FICTIONAL", fill=(255, 255, 255))
+        frames.append(frame)
+    frames[0].save(
+        FIXTURES / "sample-animated.webp",
+        save_all=True,
+        append_images=frames[1:],
+        duration=[200, 300, 400],
+        loop=0,
+    )
 
     # A metadata-free JPEG (the pasted-screenshot case).
     plain = Image.new("RGB", (320, 240), (240, 240, 240))

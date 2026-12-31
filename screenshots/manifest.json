@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T09:45:47.678Z",
-  "commit": "a81f57f9a10959e4755c2a65282783e1b9f09cb3",
+  "generated": "2026-12-31T09:51:59.917Z",
+  "commit": "f360676965d0b21a7b0dabb0e77e07cf793ab5f0",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -736,6 +736,26 @@
     },
     "pngSample": {
       "downloadFilename": "sample-photo-clean.png"
+    },
+    "webp": {
+      "downloadFilename": "sample-clean.webp",
+      "decoded": {
+        "width": 400,
+        "height": 300
+      },
+      "serialGone": true,
+      "xmpGone": true,
+      "iccpKept": true
+    },
+    "webpAnimated": {
+      "downloadFilename": "sample-animated-clean.webp",
+      "decoded": {
+        "width": 120,
+        "height": 90
+      },
+      "frames": 3,
+      "animKept": true,
+      "serialGone": true
     },
     "gifStrip": {
       "downloadFilename": "sample-clean.gif",
