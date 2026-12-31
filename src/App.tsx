@@ -626,7 +626,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.10",
+      version: "0.6.11",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1362,9 +1362,8 @@ export default function App() {
                       {PRESET_DESCRIPTIONS[preset]}
                     </p>
                     <p className="export-note">
-                      Typing in a field&apos;s Edit box keeps that field.
-                      The compressed image data is copied byte for byte and
-                      never re-encoded, so quality does not change.
+                      Typing in an Edit box keeps that field. Image
+                      data copies byte for byte, never re-encoded.
                     </p>
                     {orientationWarning && (
                       <p className="warning">
@@ -1380,7 +1379,7 @@ export default function App() {
                     {loaded.format === "avif" || loaded.format === "heic"
                       ? `${FORMAT_LABELS[loaded.format]} export zeroes Exif, XMP, and thumbnail items in place, so file size, offsets, and image data do not move. Auxiliary images and the color profile are kept and disclosed above.${loaded.format === "heic" ? " Real-device Apple and Windows tolerance is unverified; keep your original until you have opened the cleaned copy on your device." : ""}`
                       : `${FORMAT_LABELS[loaded.format]} export removes all metadata extension blocks and copies the image data byte for byte, animation timing and looping included.`}{" "}
-                    Per-field editing is available for JPEG, PNG, and WebP.
+                    Per-field editing: JPEG, PNG, WebP, and TIFF.
                   </p>
                 )}
                 {support === "read-only" && (
@@ -1641,10 +1640,9 @@ export default function App() {
             </tbody>
           </table>
           <p className="export-note">
-            Exports never overwrite your original and never re-encode the
-            image: metadata segments, chunks, and extension blocks are removed or rebuilt and the
-            compressed pixel data is copied byte for byte, then verified
-            by re-parsing the result. Why the levels differ by format:{" "}
+            Exports never overwrite your original or re-encode:
+            metadata is removed or rebuilt, pixel data copied byte for
+            byte, then verified by re-parsing. Why levels differ:{" "}
             <a href="#/history">
               The file formats section in Background &amp; history
             </a>
@@ -1770,7 +1768,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.10
+          exif-scrub v0.6.11
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

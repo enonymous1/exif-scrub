@@ -64,7 +64,7 @@ describe("FAQ section (v0.5.13)", () => {
     expect(supportFor("gif")).toBe("strip-only");
     expect(supportFor("avif")).toBe("strip-only");
     expect(supportFor("heic")).toBe("strip-only");
-    expect(supportFor("tiff")).toBe("read-only");
+    expect(supportFor("tiff")).toBe("full");
     const answer = FAQ.find((entry) =>
       entry.question.includes("Which photo formats"),
     )!.answer;

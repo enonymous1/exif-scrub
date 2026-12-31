@@ -20,8 +20,8 @@ after a successful cleaned download or ZIP; report and single
 batch-row downloads do not clear. Read-only or unreadable files are left out with the reason
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
-what works per format up front (JPEG, PNG, and WebP view, edit,
-export; HEIC/HEIF, AVIF, and GIF view and strip; TIFF view only) and
+what works per format up front (JPEG, PNG, WebP, and TIFF view,
+edit, export; HEIC/HEIF, AVIF, and GIF view and strip) and
 offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
@@ -203,7 +203,19 @@ loses a loaded photo, and each view restores its scroll position.
   remove comment, plain-text, XMP, ICC, and unknown application
   extension blocks while image data, graphic control blocks (frame
   delays, disposal, transparency), and the loop-count block are
-  copied byte for byte, so animation is preserved. HEIC and
+  copied byte for byte, so animation is preserved. Classic
+  single-page TIFF exports rebuild the tag directories under a
+  strict structural-tag whitelist (the TIFF module is lazy-loaded
+  only for TIFF), copying strip or tile image extents and kept tag
+  values byte for byte in the file's own byte order and dropping
+  unreferenced bytes, so layout and size can change while pixels
+  do not; Edit only with no edits returns the original bytes.
+  Descriptive, GPS, and Exif tags are per-field, and XMP, IPTC,
+  Photoshop, Print Image Matching, and ICC tags are whole-tag
+  parents. BigTIFF (detected and labeled), multi-page, SubIFD,
+  DNG, old-style JPEG, and TIFFs with structural tags outside the
+  whitelist stay read-only for that file, with the reason shown.
+  HEIC and
   AVIF exports zero Exif, XMP, uri, iptc, and thumbnail item
   extents in place (the ISOBMFF parser is lazy-loaded only for
   those formats), so file size,
@@ -211,7 +223,7 @@ loses a loaded photo, and each view restores its scroll position.
   depth/gain-map/alpha images and an ICC profile are kept and
   disclosed, and sequences, fragmented files, and structures the
   parser cannot prove safe stay read-only for that file. A malformed
-  GIF, PNG, or WebP whose structure cannot be parsed safely stays
+  GIF, PNG, WebP, or TIFF whose structure cannot be parsed safely stays
   read-only for that file, with the reason shown. After building the
   file, the tool re-parses it and reports removed fields confirmed
   gone, kept fields confirmed present (expandable to the named
@@ -236,13 +248,16 @@ loses a loaded photo, and each view restores its scroll position.
 | GIF | Yes | No | Strip comment/XMP/application extensions |
 | HEIC/HEIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
 | AVIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
-| TIFF | Yes | No | Read-only |
+| TIFF | Yes | Yes | Lossless, per-field |
 
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
 (EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
 lazy-loaded on first file read, MPL-2.0, see [NOTICE](NOTICE)).
-TIFF is read-only because a lossless rewrite is not proven for
-it here yet. HEIC strip is proven against libheif and a public
+TIFF support is classic single-page only, proven on synthetic
+fixtures (strips, big-endian tiles, JPEG-compressed strips, XMP,
+IPTC, Photoshop, ICC, Exif, GPS, thumbnail) with Pillow/libtiff
+reopening exports pixel-identical; BigTIFF is detected, listed,
+and read-only. HEIC strip is proven against libheif and a public
 iPhone-shaped sample (grid tiles, thumbnail, Exif TIFF offset 6,
 dinf, irot, ICC) plus Android and auxiliary shapes, but
 real-device Apple and Windows tolerance of zeroed items is
@@ -266,7 +281,8 @@ first-class result.
 - **Segment-level XMP/IPTC/ICC.** Those blocks are kept or removed as
   a whole (their parsed fields are shown inside); individual XMP/IPTC
   fields cannot be edited. The same applies to the PNG XMP and iCCP
-  chunks and the WebP XMP and ICCP chunks.
+  chunks, the WebP XMP and ICCP chunks, and the TIFF XMP, IPTC,
+  Photoshop, and ICC tags.
 - **Unknown PNG/WebP chunks.** Chunks the tool cannot name are
   listed as medium-risk fields; Share-safe removes them and Edit
   only keeps them byte-for-byte. Duplicate eXIf, tIME, or iCCP
@@ -282,7 +298,17 @@ first-class result.
   are kept and disclosed; sequences, fragmented files, and
   unknown structures (for example Samsung sefd trailers or
   spatial-photo grpl and uuid camera properties) stay read-only
-  for that file. TIFF remains read-only.
+  for that file.
+- **TIFF scope.** Only classic single-page TIFF is rebuilt.
+  BigTIFF, multi-page and SubIFD files, DNG, old-style JPEG
+  compression, free-space pointers, JPEG table offset arrays, and
+  any image-directory tag outside the structural whitelist are
+  read-only for that file with the reason, rather than risking a
+  corrupt rebuild. Structural tags (dimensions, compression,
+  strip/tile layout, color map, predictor, and friends) are
+  always kept and never listed as removable fields. A rebuild
+  moves offsets and drops unreferenced bytes, so size and layout
+  change even when pixels do not.
 
 ## Development
 

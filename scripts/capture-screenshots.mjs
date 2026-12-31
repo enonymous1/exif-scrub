@@ -818,6 +818,50 @@ async function main() {
       console.error("FAIL heic strip download check");
       failures += 1;
     }
+    // TIFF full flow (v0.6.11): fictional classic fixture loads
+    // with per-field rows; Share-safe download verifies, drops
+    // the fictional artist and serial, and keeps the ICC profile.
+    // Chrome cannot decode TIFF, so no decode claim is made here;
+    // Pillow/libtiff decode is the trial witness.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.tif"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.tif") &&
+        document.body.textContent?.includes("Sample Photographer") &&
+        document.body.textContent?.includes("view, edit & export"),
+      null,
+      { timeout: 15000 },
+    );
+    const tiffDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download cleaned copy" }).click();
+    const tiffDownload = await tiffDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const tiffPath = await tiffDownload.path();
+    const tiffBytes = tiffPath ? readFileSync(tiffPath) : Buffer.alloc(0);
+    manifest.checks.tiff = {
+      downloadFilename: tiffDownload.suggestedFilename(),
+      artistGone: !tiffBytes.includes("Sample Photographer"),
+      serialGone: !tiffBytes.includes("FICTIONAL-0001"),
+      iccKept: tiffBytes.includes("acsp"),
+      chromeDecodeClaimed: false,
+    };
+    console.log(`tiff check: ${JSON.stringify(manifest.checks.tiff)}`);
+    if (
+      tiffDownload.suggestedFilename() !== "sample-clean.tif" ||
+      !manifest.checks.tiff.artistGone ||
+      !manifest.checks.tiff.serialGone ||
+      !manifest.checks.tiff.iccKept
+    ) {
+      console.error("FAIL tiff download check");
+      failures += 1;
+    }
     await context.close();
   } finally {
     await browser.close();

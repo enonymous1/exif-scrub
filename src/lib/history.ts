@@ -654,11 +654,11 @@ export const FORMATS: FormatEntry[] = [
     dateChip: "1986",
     compression: "Container",
     glyph: "tiff-tags",
-    body: "The archive and print master format from Aldus, later Adobe. There is no separate metadata block: the tags are the file structure, and tag values point at the image strips and tiles themselves, across one or many pages, with compression chosen per file. Removing tags safely means rebuilding that structure without breaking the pointers. Privacy shape: EXIF lives natively in its IFDs, GPS included, in originals people forget are originals.",
+    body: "The archive and print master format from Aldus, later Adobe. There is no separate metadata block: the tags are the file structure, and tag values point at the image strips and tiles themselves, across one or many pages, with compression chosen per file. Removing tags safely means rebuilding that structure without breaking the pointers, so the rebuild here is whitelist-only: an unclassifiable structural tag makes that file read-only. Privacy shape: native EXIF and GPS in originals people forget are originals.",
     carrier: "IFD tags, which also point at the image data",
     layers: ["EXIF", "IPTC", "XMP", "ICC profile"],
     browser: "Browsers: Safari decodes TIFF; Chrome and Firefox do not.",
-    clause: "There is no metadata block to drop; the tags are the structure.",
+    clause: "Classic single-page files rebuild around strips or tiles; BigTIFF, multi-page, and unwhitelisted files stay out.",
     sourceIds: ["tiff-spec", "mdn-image-formats"],
   },
   {

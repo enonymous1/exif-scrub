@@ -48,7 +48,16 @@ Always:
   kept and disclosed, sequences/fragmented/unknown structures
   downgrade per file. HEIC copy must keep disclosing that
   real-device Apple/Windows tolerance is unverified and Justin
-  iOS/Android originals are still needed. Unknown EXIF tags are preserved byte-for-byte
+  iOS/Android originals are still needed. Classic single-page
+  TIFF is full since v0.6.11: lazy-loaded rebuild under a strict
+  structural-tag whitelist, strip/tile extents and kept values
+  byte-for-byte in the file's byte order, offsets remapped,
+  unreferenced bytes dropped, Edit only exact. BigTIFF is
+  detected, listed, and read-only; multi-page, SubIFD, DNG,
+  old-style JPEG, and unwhitelisted image-directory tags
+  downgrade per file with the reason. Never widen the whitelist
+  to make a file pass; classify the tag honestly or refuse it.
+  Unknown EXIF tags are preserved byte-for-byte
   when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the
   `.view-stack` wrapper; `[hidden]` must keep winning over it.

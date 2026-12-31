@@ -17,6 +17,17 @@
  * Apple and Windows tolerance of zeroed items is unverified;
  * the UI copy says so.
  */
+import { formatBytes } from "./bytes";
+import {
+  classifyField,
+  groupFor,
+  labelFor,
+  type MetaField,
+} from "./fields";
+
+type ReaderOutput = Record<string, Record<string, string>> | undefined;
+
+
 
 export type IsobmffKind = "avif" | "heic";
 
@@ -799,3 +810,170 @@ export function avifMetadataZeroed(bytes: Uint8Array): boolean {
 export function heicMetadataZeroed(bytes: Uint8Array): boolean {
   return isobmffMetadataZeroed(bytes, "heic");
 }
+
+/**
+ * ISOBMFF fields (AVIF v0.6.8, HEIC v0.6.10, both strip-only):
+ * one parent per metadata item the export zeroes in place
+ * (Exif, XMP or other mime, uri, iptc, thumbnail), reader
+ * EXIF/XMP rows as display children, File facts for dimensions,
+ * and kept-residual disclosure for auxiliary images and an ICC
+ * profile, which the strip does not remove and therefore never
+ * counts as removed.
+ */
+export function isobmffFields(
+  bytes: Uint8Array,
+  output: ReaderOutput,
+  info: IsobmffInfo,
+  warnings: string[],
+  format: "avif" | "heic",
+): MetaField[] {
+  const label = format === "heic" ? "HEIC" : "AVIF";
+  const prefix = format === "heic" ? "Heic" : "Avif";
+  const fields: MetaField[] = [];
+  const fileFact = (name: string, labelText: string, value: string): MetaField => ({
+    id: `${format}:file:${name}`,
+    group: "File",
+    name,
+    label: labelText,
+    value,
+    risk: "low",
+    riskReason: "Basic file facts.",
+    removal: { kind: "display" },
+  });
+  if (info.width !== null && info.height !== null) {
+    fields.push(fileFact(`${prefix}Dimensions`, "Dimensions", `${info.width} × ${info.height}`));
+  }
+  for (const aux of info.auxiliaries) {
+    fields.push(
+      fileFact(
+        `${prefix}Auxiliary${aux.itemId}`,
+        "Auxiliary image (kept)",
+        `${aux.label}, item ${aux.itemId}; kept, it is part of how the photo renders`,
+      ),
+    );
+  }
+  if (info.auxiliaries.length > 0) {
+    warnings.push(
+      `This ${label} carries auxiliary images (depth, gain map, or alpha). They are kept because they are part of how the photo renders; the strip removes Exif, XMP, and thumbnail items, not auxiliary image data.`,
+    );
+  }
+  if (info.hasIccProfile) {
+    fields.push(
+      fileFact(`${prefix}IccProfile`, "ICC color profile (kept)", "Kept; removing it can shift colors"),
+    );
+  }
+
+  const targets = new Set(info.targetItemIds);
+  let exifParentId: string | null = null;
+  let xmpParentId: string | null = null;
+  for (const item of info.items) {
+    if (!targets.has(item.id)) continue;
+    if (!isobmffItemHasData(bytes, item)) continue;
+    const size = formatBytes(
+      item.extents.reduce((sum, extent) => sum + extent.length, 0),
+    );
+    const isThumbnail = info.thumbnailItemIds.includes(item.id);
+    const identity = isThumbnail ? "thumbnail" : item.type.trim();
+    const id = `${format}:item:${item.id}`;
+    const meta =
+      item.type === "Exif"
+        ? {
+            group: "Other metadata",
+            name: `${prefix}ExifItem`,
+            label: "EXIF item",
+            risk: "high" as const,
+            reason: "EXIF block; fields below show what is inside. Zeroed in place on export.",
+          }
+        : item.type === "mime" && item.contentType === "application/rdf+xml"
+          ? {
+              group: "XMP",
+              name: "XMPPacket",
+              label: "XMP packet",
+              risk: "medium" as const,
+              reason: "XMP can repeat creator, location, and document history; zeroed in place on export.",
+            }
+          : isThumbnail
+            ? {
+                group: "Thumbnail",
+                name: "Thumbnail",
+                label: "Embedded thumbnail",
+                risk: "high" as const,
+                reason: "The embedded preview can show the photo before it was cropped or edited. Zeroed in place on export.",
+              }
+            : {
+                group: "Other metadata",
+                name: `${prefix}MetadataItem`,
+                label: `${label} ${item.type.trim()} item`,
+                risk: "medium" as const,
+                reason: "Metadata item whose contents are not itemized; zeroed in place on export.",
+              };
+    if (item.type === "Exif" && exifParentId === null) exifParentId = id;
+    if (item.type === "mime" && item.contentType === "application/rdf+xml" && xmpParentId === null) {
+      xmpParentId = id;
+    }
+    fields.push({
+      id,
+      group: meta.group,
+      name: meta.name,
+      label: meta.label,
+      value: `${size}; zeroed in place on export, offsets unchanged`,
+      risk: meta.risk,
+      riskReason: meta.reason,
+      removal: { kind: "item", itemId: item.id, identity },
+    });
+  }
+  for (const box of info.metadataBoxes) {
+    if (!bytes.subarray(box.start, box.start + box.length).some((b) => b !== 0)) {
+      continue;
+    }
+    fields.push({
+      id: `${format}:box:${box.type}:${box.start}`,
+      group: "Other metadata",
+      name: `${prefix}MetadataBox`,
+      label: `${label} ${box.type} box`,
+      value: `${formatBytes(box.length)}; zeroed in place on export`,
+      risk: "medium",
+      riskReason: "Metadata box whose contents are not itemized; zeroed in place on export.",
+      removal: { kind: "item", itemId: -box.start, identity: box.type },
+    });
+  }
+  // Reader EXIF/XMP rows as children of their item parents. Other
+  // namespaces (ICC, file facts) are not listed: they are kept
+  // residuals disclosed above, never counted as removed.
+  if (output) {
+    for (const namespace of ["exif", "xmp"] as const) {
+      const parentId = namespace === "exif" ? exifParentId : xmpParentId;
+      if (!parentId) continue;
+      const record = output[namespace];
+      if (typeof record !== "object" || record === null) continue;
+      for (const [name, value] of Object.entries(record)) {
+        if (
+          name === "GPSLatitudeRef" ||
+          name === "GPSLongitudeRef" ||
+          name === "GPSAltitudeRef" ||
+          name === "Exif IFD Pointer" ||
+          name === "GPS Info IFD Pointer" ||
+          name === "Interoperability IFD Pointer" ||
+          name === "_raw"
+        ) {
+          continue;
+        }
+        const group = groupFor(name, name.startsWith("GPS") ? "GPS" : namespace === "xmp" ? "XMP" : "Other metadata");
+        const { risk, reason } = classifyField(name, group);
+        fields.push({
+          id: `${format}:${namespace}:${name}`,
+          group,
+          name,
+          label: labelFor(name),
+          value: name === "MakerNote" ? "(manufacturer-private data)" : value,
+          risk,
+          riskReason: reason,
+          removal: { kind: "display" },
+          parentId,
+        });
+      }
+    }
+  }
+  return fields;
+}
+

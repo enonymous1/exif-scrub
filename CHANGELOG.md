@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.6.11 - 2026-12-31
+
+- Classic single-page TIFF moves from read-only to full, and
+  BigTIFF is detected and labeled read-only with the reason (its
+  fields are listed; it is never rebuilt here). The lazy-loaded
+  TIFF module rebuilds the tag directories under a strict
+  structural-tag whitelist: structural tags are always kept and
+  never listed, descriptive/GPS/Exif tags are per-field rows with
+  the same ids and editable whitelist as JPEG (including adding
+  missing fields and creating Exif/GPS directories), XMP, IPTC,
+  Photoshop, Print Image Matching, and ICC tags are whole-tag
+  parents with reader children, and the JPEG thumbnail pair is
+  the Thumbnail field. Strip and tile image extents and kept tag
+  values copy byte for byte in the file's own byte order, offsets
+  are remapped, unreferenced bytes are dropped, and Edit only
+  with no edits returns the original bytes. Multi-page, SubIFD,
+  DNG, old-style JPEG, free-space pointers, JPEG table offset
+  arrays, unknown image-directory tags, geometry that does not
+  add up, and overlapping extents downgrade to read-only per
+  file with the reason, in the tool and in batch. Verification
+  re-parses and proves removed gone, kept present, and image
+  extents byte-identical, with diff, batch, and verification
+  counts from the one shared predicate. Synthetic fictional
+  fixtures only: classic strips with the full metadata spread,
+  big-endian tiles, JPEG-compressed strips, BigTIFF, and
+  multi-page; Pillow/libtiff reopened Share-safe, Strip
+  everything, and edited exports of raw, LZW, deflate, PackBits,
+  JPEG, gray, and palette variants pixel-identical. Pills regroup
+  to JPEG, PNG, WebP, TIFF view, edit, export, and matrix, FAQ,
+  structured data, batch, and the Formats footer follow
+  `supportFor`. Screenshot set stays 40 with a TIFF download
+  check (no Chrome decode claim; Chrome cannot decode TIFF).
+
 ## v0.6.10 - 2026-12-31
 
 - HEIC/HEIF moves from read-only to strip-only. The gate was a

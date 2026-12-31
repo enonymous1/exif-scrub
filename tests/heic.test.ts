@@ -100,7 +100,7 @@ describe("HEIC ISOBMFF parser (v0.6.10)", () => {
 describe("HEIC strip export (v0.6.10)", () => {
   it("HEIC is strip-only everywhere support is derived", async () => {
     expect(supportFor("heic")).toBe("strip-only");
-    expect(supportFor("tiff")).toBe("read-only");
+    expect(supportFor("tiff")).toBe("full");
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toContain(
       "HEIC/HEIF, AVIF, GIF: view and strip",
     );

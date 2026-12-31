@@ -26,6 +26,8 @@ export type Removal =
   | { kind: "extension"; extension: ExtensionKind }
   /** AVIF metadata item, zeroed in place as a whole (strip-only). */
   | { kind: "item"; itemId: number; identity: string }
+  /** TIFF parent blob tag (XMP/IPTC/ICC/Photoshop), whole-tag. */
+  | { kind: "tiff-tag"; tag: number }
   /**
    * PNG/WebP chunk parent, kept or dropped as a whole. `index` is the
    * chunk position in the loaded file; `identity` is the stable

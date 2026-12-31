@@ -14,7 +14,12 @@ export type ImageFormat =
 export type FormatSupport = "full" | "strip-only" | "read-only";
 
 export function supportFor(format: ImageFormat): FormatSupport {
-  if (format === "jpeg" || format === "png" || format === "webp") {
+  if (
+    format === "jpeg" ||
+    format === "png" ||
+    format === "webp" ||
+    format === "tiff"
+  ) {
     return "full";
   }
   if (format === "gif" || format === "avif" || format === "heic") {
@@ -55,8 +60,8 @@ export const SUPPORT_PILLS: Array<{
   support: FormatSupport;
   formats: ImageFormat[];
   text: string;
-}> = (["full", "strip-only", "read-only"] as FormatSupport[]).map(
-  (support) => {
+}> = (["full", "strip-only", "read-only"] as FormatSupport[])
+  .map((support) => {
     const formats = FORMAT_ORDER.filter(
       (format) => supportFor(format) === support,
     );
@@ -65,8 +70,8 @@ export const SUPPORT_PILLS: Array<{
       formats,
       text: `${formats.map((format) => FORMAT_LABELS[format]).join(", ")}: ${SUPPORT_ACTIONS[support]}`,
     };
-  },
-);
+  })
+  .filter((pill) => pill.formats.length > 0);
 
 /**
  * Detect format from magic bytes, never from the file name or MIME type
@@ -83,9 +88,13 @@ export function detectFormat(bytes: Uint8Array): ImageFormat {
   if (asciiAt(bytes, 0, 6) === "GIF87a" || asciiAt(bytes, 0, 6) === "GIF89a") {
     return "gif";
   }
+  // Classic TIFF magic 42 and BigTIFF magic 43, both byte orders.
+  // BigTIFF is labeled read-only per file in metadata.ts.
   if (
     startsWithBytes(bytes, [0x49, 0x49, 0x2a, 0x00]) ||
-    startsWithBytes(bytes, [0x4d, 0x4d, 0x00, 0x2a])
+    startsWithBytes(bytes, [0x4d, 0x4d, 0x00, 0x2a]) ||
+    startsWithBytes(bytes, [0x49, 0x49, 0x2b, 0x00]) ||
+    startsWithBytes(bytes, [0x4d, 0x4d, 0x00, 0x2b])
   ) {
     return "tiff";
   }

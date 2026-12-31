@@ -1406,9 +1406,10 @@ export function HistoryPage({
           chunks, or extension blocks, scrubbing is safe. Where
           metadata items are located by offset tables, scrubbing
           ships only when in-place zeroing is proven against real
-          decoders. Where that proof is missing, or the tags are
-          the file structure itself, the tool labels the format
-          instead of quietly re-encoding your photo. The layers
+          decoders. Where the tags are the file structure itself,
+          the rebuild is whitelist-only, and a file outside the
+          whitelist is labeled read-only instead of quietly
+          re-encoded. The layers
           above are what rides inside; these are the boxes.
         </p>
         <CatalogCards

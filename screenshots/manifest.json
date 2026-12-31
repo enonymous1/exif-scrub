@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T10:38:11.113Z",
-  "commit": "e66183951e8a5163bda30df9088720a9c941e80f",
+  "generated": "2026-12-31T10:52:25.731Z",
+  "commit": "b4fb7fb57864356f01db1bc96f574d62776fea77",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -789,6 +789,13 @@
       "artistGone": true,
       "iptcGone": true,
       "unverifiedWarningShown": true,
+      "chromeDecodeClaimed": false
+    },
+    "tiff": {
+      "downloadFilename": "sample-clean.tif",
+      "artistGone": true,
+      "serialGone": true,
+      "iccKept": true,
       "chromeDecodeClaimed": false
     }
   }
