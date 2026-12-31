@@ -27,6 +27,7 @@ import {
 import { hashForView, parseRoute } from "../src/lib/route";
 import { ANATOMY_IFDS, SAMPLE_SLICES } from "../src/lib/anatomy";
 import {
+  ALL_FORMAT_ORDER,
   FORMAT_LABELS,
   FORMAT_ORDER,
   MATRIX_ROWS,
@@ -122,7 +123,7 @@ describe("history content guards", () => {
       expect(sameYear.slice(0, -1).every((row) => row.kind === "entry")).toBe(true);
     }
     const page = readText(join(ROOT, "src/components/HistoryPage.tsx"));
-    expect(page).toContain("seven file formats this tool reads");
+    expect(page).toContain("seven photo file formats this tool reads");
     expect(page).toContain('jumpToSection("history-formats")');
     expect(page).toContain('id="history-formats"');
     const css = readText(join(ROOT, "src/styles.css"));
@@ -696,7 +697,7 @@ describe("the file formats (v0.6.4)", () => {
   });
 
   it("matrix rows derive from supportFor, one row per format", () => {
-    expect(MATRIX_ROWS.map((row) => row.format)).toEqual(FORMAT_ORDER);
+    expect(MATRIX_ROWS.map((row) => row.format)).toEqual(ALL_FORMAT_ORDER);
     for (const row of MATRIX_ROWS) {
       expect(row.support).toBe(supportFor(row.format));
       expect(row.edit).toBe(row.support === "full" ? "Yes" : "No");

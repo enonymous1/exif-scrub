@@ -1022,7 +1022,7 @@ function TimelineSection() {
       <h2 id="history-timeline" tabIndex={-1}>Timeline</h2>
       <p>
         Filled nodes are metadata events. Hollow markers show when
-        the seven file formats this tool reads arrived, so the
+        the seven photo file formats this tool reads arrived, so the
         containers appear in time order beside the layers that
         live in them.
       </p>
@@ -1397,7 +1397,7 @@ export function HistoryPage({
       <section className="card history-section" aria-labelledby="history-formats">
         <h2 id="history-formats" tabIndex={-1}>The file formats</h2>
         <p>
-          Seven containers, one honesty rule. The support levels on
+          Seven photo containers, one honesty rule. The support levels on
           the tool view are not a ranking of formats and not a to-do
           list order: they follow how each container stores metadata
           and whether that metadata can be rewritten without
@@ -1425,6 +1425,14 @@ export function HistoryPage({
             wide: entry.wide,
           }))}
         />
+        <p className="history-note">
+          MP4 and MOV are video, not photo formats, so they get no
+          card or timeline marker above. Dates and metadata boxes
+          are zeroed in place; size, media bytes, and chunk
+          offsets never move. Timed data is kept and disclosed;
+          fragmented, encrypted, and over-512 MB files are
+          inspect-only.
+        </p>
         <p className="history-note">
           Browser support checked against MDN 2026-12-31; support
           moves, most of all for AVIF and HEIC, so treat those lines

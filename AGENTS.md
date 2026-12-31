@@ -57,6 +57,19 @@ Always:
   old-style JPEG, and unwhitelisted image-directory tags
   downgrade per file with the reason. Never widen the whitelist
   to make a file pass; classify the tag honestly or refuse it.
+  MP4/MOV video is strip-only since v0.6.12 and is not a photo
+  format: no Formats card or timeline marker, the seven photo
+  formats stay the catalog. The lazy video module zeroes
+  mvhd/tkhd/mdhd dates and handler names in place and converts
+  udta/meta/uuid/XMP/unknown top-level and movie-level boxes
+  to free boxes of identical size; size, mdat bytes, and
+  stco/co64 offsets never move, and verification proves diffs
+  confined to neutralized ranges. Timed GPS/subtitle/chapter/
+  timecode sample data is kept and disclosed, never counted
+  as removed. Fragmented, encrypted, externally referenced,
+  unknown-track-structure, and over-512 MB files are
+  inspect-only with the reason. PDF is excluded entirely; do
+  not add it without a fresh pick.
   Unknown EXIF tags are preserved byte-for-byte
   when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the

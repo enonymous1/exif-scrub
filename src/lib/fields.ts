@@ -28,6 +28,8 @@ export type Removal =
   | { kind: "item"; itemId: number; identity: string }
   /** TIFF parent blob tag (XMP/IPTC/ICC/Photoshop), whole-tag. */
   | { kind: "tiff-tag"; tag: number }
+  /** MP4/MOV metadata box or date range, neutralized in place. */
+  | { kind: "box"; identity: string }
   /**
    * PNG/WebP chunk parent, kept or dropped as a whole. `index` is the
    * chunk position in the loaded file; `identity` is the stable

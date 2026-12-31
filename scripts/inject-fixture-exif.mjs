@@ -685,3 +685,51 @@ function makeSampleHeic() {
 }
 
 makeSampleHeic();
+
+/* MP4/MOV box surgery (v0.6.12 strip): sample-base.mp4 and
+   sample-base.mov are fictional testsrc clips encoded once with
+   ffmpeg/libx264, carrying planted title, artist, Null Island
+   location, QuickTime make/model keys (MOV), and a fixed
+   creation time. The injector inserts an XMP uuid box, an
+   unknown sefd box, and a prft box between mdat and moov, so
+   chunk offsets into mdat do not move. */
+function makeSampleVideo(baseName, outName) {
+  const base = readFileSync(join(FIXTURES, baseName));
+  const top = parseBmffBoxes(base, 0, base.length);
+  const moov = top.find((box) => box.type === "moov");
+  const mdat = top.find((box) => box.type === "mdat");
+  if (!moov || !mdat || mdat.start > moov.start) {
+    throw new Error(`${baseName} shape unexpected`);
+  }
+  const xmp = Buffer.from(
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">' +
+      '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" ' +
+      'xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+      "<dc:creator><rdf:Seq><rdf:li>Sample Photographer</rdf:li>" +
+      "</rdf:Seq></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>",
+    "utf8",
+  );
+  const xmpUuid = Buffer.from([
+    0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8,
+    0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac,
+  ]);
+  const prftPayload = Buffer.alloc(16);
+  prftPayload.writeUInt32BE(1, 4); // reference track id
+  prftPayload.writeBigUInt64BE(3980000000n, 8); // NTP timestamp
+  const planted = Buffer.concat([
+    bmffBox("uuid", Buffer.concat([xmpUuid, xmp])),
+    bmffBox("sefd", Buffer.from("Fictional unknown payload", "utf8")),
+    bmffFullBox("prft", 0, 0, prftPayload.subarray(4)),
+  ]);
+  const out = Buffer.concat([
+    base.subarray(0, moov.start),
+    planted,
+    base.subarray(moov.start),
+  ]);
+  writeFileSync(join(FIXTURES, outName), out);
+  console.log(`${outName} ${out.length} B`);
+}
+
+makeSampleVideo("sample-base.mp4", "sample.mp4");
+makeSampleVideo("sample-base.mov", "sample.mov");

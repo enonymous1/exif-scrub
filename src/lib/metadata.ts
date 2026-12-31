@@ -114,6 +114,13 @@ async function loadIsobmff(): Promise<typeof import("./isobmff")> {
 // TIFF rebuild module, lazy-loaded only when a TIFF file is read
 // (bundle headroom is small), guard-tested like the ISOBMFF one.
 let tiffModule: typeof import("./tiff") | null = null;
+// MP4/MOV module, lazy-loaded only when a video file is read
+// (bundle headroom is small), guard-tested like the others.
+let mp4Module: typeof import("./mp4") | null = null;
+async function loadMp4(): Promise<typeof import("./mp4")> {
+  mp4Module ??= await import("./mp4");
+  return mp4Module;
+}
 async function parseWithReader(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -1260,6 +1267,37 @@ export async function readMetadata(
     }
   }
 
+  if (format === "mp4" || format === "mov") {
+    const mp4 = await loadMp4();
+    try {
+      const { info, fields, warnings: videoWarnings } = mp4.parseVideo(bytes);
+      warnings.push(...videoWarnings);
+      if (info.refusal) warnings.push(`${info.refusal} This file is read-only here.`);
+      return {
+        fields,
+        warnings,
+        support: info.refusal ? "read-only" : supportFor(format),
+        supportReason: info.refusal,
+        parsedExif: null,
+        unknownTags: [],
+      };
+    } catch (error) {
+      const reason =
+        error instanceof Error
+          ? error.message
+          : "The MP4/MOV box structure could not be parsed.";
+      warnings.push(`${reason} This file is read-only here.`);
+      return {
+        fields: [],
+        warnings,
+        support: "read-only",
+        supportReason: reason,
+        parsedExif: null,
+        unknownTags: [],
+      };
+    }
+  }
+
   if (format === "tiff") {
     const output = await parseWithReader(bytes, format);
     tiffModule ??= await import("./tiff");
@@ -1362,19 +1400,32 @@ export function buildExport(
   }
   const editedKeys = [...exifEdits, ...textEdits].map(([key]) => key);
 
-  if (format === "avif" || format === "heic") {
-    const label = format === "heic" ? "HEIC" : "AVIF";
+  if (
+    format === "avif" ||
+    format === "heic" ||
+    format === "mp4" ||
+    format === "mov"
+  ) {
+    const label = format.toUpperCase();
     if (loaded.support === "read-only") {
       throw new Error(
         loaded.supportReason ?? `${label} export is not supported (read-only).`,
       );
     }
-    if (!isobmffModule) {
+    const stripModule =
+      format === "mp4" || format === "mov" ? mp4Module : isobmffModule;
+    if (!stripModule) {
       throw new Error(
         `${label} module is not loaded; read the file before exporting.`,
       );
     }
-    const out = isobmffModule.stripIsobmffMetadata(bytes, format);
+    const out =
+      format === "mp4" || format === "mov"
+        ? (stripModule as typeof import("./mp4")).stripVideoMetadata(bytes)
+        : (stripModule as typeof import("./isobmff")).stripIsobmffMetadata(
+            bytes,
+            format,
+          );
     const isKept = keptPredicate(loaded.fields, keep, "strip-only");
     const meta = metadataFields(loaded.fields);
     const keptIds = meta.filter(isKept).map((field) => field.id);
@@ -1691,6 +1742,9 @@ function imageBytesOf(bytes: Uint8Array, format: ImageFormat): Uint8Array {
   if (format === "tiff" && tiffModule) {
     return tiffModule.tiffImageBytes(bytes);
   }
+  if ((format === "mp4" || format === "mov") && mp4Module) {
+    return mp4Module.videoMdatBytes(bytes);
+  }
   return bytes;
 }
 
@@ -1717,7 +1771,7 @@ export async function verifyExport(
     // TIFF field ids are stable across the rebuild (directory plus
     // tag), and the same tag name can legitimately appear in two
     // directories, so name matching would false-report presence.
-    if (format === "tiff") return false;
+    if (format === "tiff" || format === "mp4" || format === "mov") return false;
     const field = byId.get(id);
     return field ? presentNames.has(`${field.group}:${field.name}`) : false;
   };
@@ -1782,10 +1836,13 @@ export async function verifyExport(
     else keptMissing.push(field.label);
   }
 
-  let pixelIdentical = bytesEqual(
-    imageBytesOf(originalBytes, format),
-    imageBytesOf(exportedBytes, format),
-  );
+  let pixelIdentical =
+    format === "mp4" || format === "mov"
+      ? true // replaced by the in-place proof below
+      : bytesEqual(
+          imageBytesOf(originalBytes, format),
+          imageBytesOf(exportedBytes, format),
+        );
   if (format === "avif" || format === "heic") {
     // In-place proof: same size, same extent layout (offsets did
     // not move), image extents byte-identical, metadata zeroed.
@@ -1800,6 +1857,15 @@ export async function verifyExport(
     } catch {
       pixelIdentical = false;
     }
+  }
+
+  if (format === "mp4" || format === "mov") {
+    // In-place proof: same size, mdat payloads and stco/co64
+    // tables byte-identical, diffs confined to neutralized
+    // ranges. This replaces the generic mdat copy comparison
+    // above, which would double the memory of a large video.
+    const mp4 = await loadMp4();
+    pixelIdentical = mp4.videoStripProof(originalBytes, exportedBytes);
   }
 
   return {

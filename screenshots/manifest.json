@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T10:52:25.731Z",
-  "commit": "b4fb7fb57864356f01db1bc96f574d62776fea77",
+  "generated": "2026-12-31T11:07:01.919Z",
+  "commit": "2a9cbe73e456624ea5d8562f125c0eb24a746cdc",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -797,6 +797,13 @@
       "serialGone": true,
       "iccKept": true,
       "chromeDecodeClaimed": false
+    },
+    "mp4Strip": {
+      "downloadFilename": "sample-clean.mp4",
+      "sizeUnchanged": true,
+      "titleGone": true,
+      "artistGone": true,
+      "playbackClaimed": false
     }
   }
 }

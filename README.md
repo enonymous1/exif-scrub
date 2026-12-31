@@ -21,7 +21,7 @@ batch-row downloads do not clear. Read-only or unreadable files are left out wit
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
 what works per format up front (JPEG, PNG, WebP, and TIFF view,
-edit, export; HEIC/HEIF, AVIF, and GIF view and strip) and
+edit, export; HEIC/HEIF, AVIF, GIF, MP4, and MOV view and strip) and
 offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
@@ -130,12 +130,12 @@ groups and risk tiers, why it matters both ways, and how to view
 metadata on Windows, macOS, iPhone, and Android, checked against
 vendor documentation 2026-12-30), then a timeline
 from Exif 1.0 (1995) through Exif 3.1 (2026), with hollow
-markers for the seven file formats this tool reads interleaved
+markers for the seven photo file formats this tool reads interleaved
 at their arrival years (TIFF 1986 to AVIF 2019, derived from
 the Formats cards), including the GPS,
 timezone, and UTF-8 gaps; a JPEG anatomy diagram tied to what the
 Share-safe preset removes, an EXIF/IPTC/XMP/ICC/PNG-text/C2PA
-comparison, the file formats (seven containers, compression
+comparison, the file formats (seven photo containers, compression
 class and year per card, browser support checked 2026-12-31,
 support line per card derived from the same `supportFor` that
 drives the pills and matrix), what failed (MakerNote, stale thumbnails, Orientation,
@@ -222,7 +222,24 @@ loses a loaded photo, and each view restores its scroll position.
   offset tables, and image item bytes do not move; auxiliary
   depth/gain-map/alpha images and an ICC profile are kept and
   disclosed, and sequences, fragmented files, and structures the
-  parser cannot prove safe stay read-only for that file. A malformed
+  parser cannot prove safe stay read-only for that file. MP4 and
+  MOV video (not a photo format, no Formats card) is strip-only:
+  header dates (mvhd/tkhd/mdhd), handler names, and metadata
+  boxes (udta/meta QuickTime keys for GPS, make, and model,
+  iTunes atoms, loci, XMP uuid, unknown top-level and
+  movie-level boxes, free-space payloads) are zeroed in place
+  or converted to free boxes of identical size (the video
+  module is lazy-loaded only for MP4/MOV), so file size, mdat
+  media bytes, and stco/co64 chunk offsets do not move;
+  verification re-parses and proves mdat and chunk tables
+  byte-identical with every differing byte confined to a
+  neutralized range. Timed GPS, subtitle, chapter, and timecode
+  sample data is kept and disclosed, never counted as removed.
+  Fragmented (moof/mvex/mfra/styp/sidx), encrypted (pssh/sinf),
+  externally referenced, and unknown-track-structure files are
+  inspect-only with the reason, as are files over 512 MB,
+  because the whole file is held in tab memory plus a cleaned
+  copy. A malformed
   GIF, PNG, WebP, or TIFF whose structure cannot be parsed safely stays
   read-only for that file, with the reason shown. After building the
   file, the tool re-parses it and reports removed fields confirmed
@@ -249,6 +266,8 @@ loses a loaded photo, and each view restores its scroll position.
 | HEIC/HEIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
 | AVIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
 | TIFF | Yes | Yes | Lossless, per-field |
+| MP4 | Yes (video) | No | Zero boxes/dates in place |
+| MOV | Yes (video) | No | Zero boxes/dates in place |
 
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
 (EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
@@ -293,8 +312,12 @@ first-class result.
   file synthesizes a VP8X header from the bitstream dimensions.
   When those dimensions cannot be read, the file says so and
   adding is refused; removing metadata still works.
-- GIF, HEIC, and AVIF editing are not offered; all three are
-  strip-only. HEIC and AVIF auxiliary images and ICC profiles
+- GIF, HEIC, AVIF, MP4, and MOV editing are not offered; all
+  five are strip-only. MP4/MOV timed GPS, subtitle, chapter,
+  and timecode sample data is kept and disclosed; fragmented,
+  encrypted, externally referenced, unknown-structure, and
+  over-512 MB video is inspect-only with the reason. Video is
+  inspected, not played, in the tool. HEIC and AVIF auxiliary images and ICC profiles
   are kept and disclosed; sequences, fragmented files, and
   unknown structures (for example Samsung sefd trailers or
   spatial-photo grpl and uuid camera properties) stay read-only

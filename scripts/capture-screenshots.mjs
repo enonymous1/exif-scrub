@@ -353,7 +353,7 @@ async function main() {
       });
       console.log(`shot ${file} (${spec.device}, ${spec.scheme})`);
       failures += await runAxe(page, spec.name, manifest.axe);
-      await context.close();
+    await context.close();
     }
 
     // Export flow check: download the cleaned sample and confirm the
@@ -860,6 +860,52 @@ async function main() {
       !manifest.checks.tiff.iccKept
     ) {
       console.error("FAIL tiff download check");
+      failures += 1;
+    }
+      // MP4 strip flow (v0.6.12): fictional fixture loads with
+    // title, artist, and location fields; strip download
+    // verifies, keeps the exact file size, and drops the
+    // fictional strings. Video is inspected, not played, so
+    // no playback claim is made here; ffprobe decode is the
+    // trial witness.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.mp4"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.mp4") &&
+        document.body.textContent?.includes("Fictional Sample Video") &&
+        document.body.textContent?.includes("view & strip-all export"),
+      null,
+      { timeout: 15000 },
+    );
+    const mp4DownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    const mp4Download = await mp4DownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const mp4Path = await mp4Download.path();
+    const mp4Bytes = mp4Path ? readFileSync(mp4Path) : Buffer.alloc(0);
+    const mp4Original = readFileSync(join(ROOT, "tests", "fixtures", "sample.mp4"));
+    manifest.checks.mp4Strip = {
+      downloadFilename: mp4Download.suggestedFilename(),
+      sizeUnchanged: mp4Bytes.length === mp4Original.length,
+      titleGone: !mp4Bytes.includes("Fictional Sample Video"),
+      artistGone: !mp4Bytes.includes("Sample Photographer"),
+      playbackClaimed: false,
+    };
+    console.log(`mp4 strip check: ${JSON.stringify(manifest.checks.mp4Strip)}`);
+    if (
+      mp4Download.suggestedFilename() !== "sample-clean.mp4" ||
+      !manifest.checks.mp4Strip.sizeUnchanged ||
+      !manifest.checks.mp4Strip.titleGone ||
+      !manifest.checks.mp4Strip.artistGone
+    ) {
+      console.error("FAIL mp4 strip download check");
       failures += 1;
     }
     await context.close();

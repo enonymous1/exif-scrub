@@ -38,6 +38,8 @@ import {
   SUPPORT_PILLS,
   detectFormat,
   extensionFor,
+  isVideoFormat,
+  mimeTypeFor,
   type ImageFormat,
 } from "./lib/format";
 import {
@@ -230,13 +232,13 @@ export default function App() {
       const format = detectFormat(bytes);
       if (format === "unknown") {
         throw new Error(
-          `${name} does not look like a supported image (JPEG, PNG, WebP, HEIC, AVIF, TIFF, or GIF). Nothing was loaded.`,
+          `${name} does not look like a supported photo or video. Nothing was loaded.`,
         );
       }
       const metadata = await readMetadata(bytes, format);
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       const blob = new Blob([bytes.buffer as ArrayBuffer], {
-        type: `image/${format === "jpeg" ? "jpeg" : format}`,
+        type: mimeTypeFor(format),
       });
       const previewUrl = URL.createObjectURL(blob);
       previewUrlRef.current = previewUrl;
@@ -292,14 +294,14 @@ export default function App() {
       if (format === "unknown") {
         return {
           id, name, bytes, format, metadata: null, previewUrl: null,
-          error: "Does not look like a supported image (JPEG, PNG, WebP, HEIC, AVIF, TIFF, or GIF), so it is left out of the ZIP.",
+          error: "Does not look like a supported photo or video, so it is left out of the ZIP.",
         };
       }
       try {
         const metadata = await readMetadata(bytes, format);
         const previewUrl = URL.createObjectURL(
           new Blob([bytes.buffer as ArrayBuffer], {
-            type: `image/${format === "jpeg" ? "jpeg" : format}`,
+            type: mimeTypeFor(format),
           }),
         );
         return { id, name, bytes, format, metadata, error: null, previewUrl };
@@ -603,7 +605,7 @@ export default function App() {
       const filename = `${base}${suffix}.${extensionFor(loaded.format)}`;
       downloadBlob(
         new Blob([result.bytes.buffer as ArrayBuffer], {
-          type: `image/${loaded.format === "jpeg" ? "jpeg" : loaded.format}`,
+          type: mimeTypeFor(loaded.format),
         }),
         filename,
       );
@@ -626,7 +628,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.11",
+      version: "0.6.12",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -714,7 +716,7 @@ export default function App() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     const previewUrl = URL.createObjectURL(
       new Blob([item.bytes.buffer as ArrayBuffer], {
-        type: `image/${item.format === "jpeg" ? "jpeg" : item.format}`,
+        type: mimeTypeFor(item.format),
       }),
     );
     previewUrlRef.current = previewUrl;
@@ -771,7 +773,7 @@ export default function App() {
       const filename = batchEntryName(item, result.removedIds.length, new Set());
       downloadBlob(
         new Blob([result.bytes.buffer as ArrayBuffer], {
-          type: `image/${item.format === "jpeg" ? "jpeg" : item.format}`,
+          type: mimeTypeFor(item.format),
         }),
         filename,
       );
@@ -1080,7 +1082,7 @@ export default function App() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.heic,.heif,.avif,.tif,.tiff"
+              accept="image/*,video/mp4,video/quicktime,.heic,.heif,.mp4,.mov,.m4v"
               className="visually-hidden"
               multiple
               tabIndex={-1}
@@ -1279,7 +1281,7 @@ export default function App() {
           <section className="workspace" aria-label="Photo metadata">
             <div className="preview-column" ref={previewColumnRef}>
               <div className="card preview-card">
-                {loaded.previewUrl && !previewFailed ? (
+                {!isVideoFormat(loaded.format) && loaded.previewUrl && !previewFailed ? (
                   <img
                     className="preview"
                     src={loaded.previewUrl}
@@ -1288,7 +1290,11 @@ export default function App() {
                   />
                 ) : (
                   <div className="preview-placeholder">
-                    <p>No preview: this browser cannot render {FORMAT_LABELS[loaded.format]}.</p>
+                    <p>
+                      {isVideoFormat(loaded.format)
+                        ? "No preview: video is inspected, not played."
+                        : `No preview: this browser cannot render ${FORMAT_LABELS[loaded.format]}.`}
+                    </p>
                     <p>Metadata below is still readable.</p>
                   </div>
                 )}
@@ -1376,7 +1382,9 @@ export default function App() {
                 )}
                 {support === "strip-only" && (
                   <p className="export-note">
-                    {loaded.format === "avif" || loaded.format === "heic"
+                    {isVideoFormat(loaded.format)
+                      ? `${FORMAT_LABELS[loaded.format]} export zeroes dates and metadata boxes in place, so size, media bytes, and chunk offsets do not move. Timed sample data is kept and disclosed above; fragmented, encrypted, and over-512 MB files are inspect-only.`
+                      : loaded.format === "avif" || loaded.format === "heic"
                       ? `${FORMAT_LABELS[loaded.format]} export zeroes Exif, XMP, and thumbnail items in place, so file size, offsets, and image data do not move. Auxiliary images and the color profile are kept and disclosed above.${loaded.format === "heic" ? " Real-device Apple and Windows tolerance is unverified; keep your original until you have opened the cleaned copy on your device." : ""}`
                       : `${FORMAT_LABELS[loaded.format]} export removes all metadata extension blocks and copies the image data byte for byte, animation timing and looping included.`}{" "}
                     Per-field editing: JPEG, PNG, WebP, and TIFF.
@@ -1388,7 +1396,9 @@ export default function App() {
                     {loaded.metadata.supportReason
                       ? `: ${loaded.metadata.supportReason}`
                       : ": the browser cannot rewrite it losslessly."}{" "}
-                    Convert to JPEG first if you need a cleaned copy.{" "}
+                    {isVideoFormat(loaded.format)
+                      ? "No cleaned copy is exported. "
+                      : "Convert to JPEG first if you need a cleaned copy. "}
                     <a href="#/history">
                       Why view only? See The file formats in Background
                       &amp; history
@@ -1768,7 +1778,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.11
+          exif-scrub v0.6.12
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

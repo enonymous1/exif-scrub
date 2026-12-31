@@ -236,7 +236,7 @@ describe("UI/UX audit guards", () => {
   it("unknown formats are rejected with a clear error", () => {
     const app = read("src/App.tsx");
     expect(app).toContain('format === "unknown"');
-    expect(app).toContain("does not look like a supported image");
+    expect(app).toContain("does not look like a supported photo or video");
   });
 
   it("reduced motion and source-ref target size are in CSS", () => {

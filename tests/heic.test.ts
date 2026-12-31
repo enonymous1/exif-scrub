@@ -102,7 +102,7 @@ describe("HEIC strip export (v0.6.10)", () => {
     expect(supportFor("heic")).toBe("strip-only");
     expect(supportFor("tiff")).toBe("full");
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toContain(
-      "HEIC/HEIF, AVIF, GIF: view and strip",
+      "HEIC/HEIF, AVIF, GIF, MP4, MOV: view and strip",
     );
     const row = MATRIX_ROWS.find((entry) => entry.format === "heic")!;
     expect(row.support).toBe("strip-only");

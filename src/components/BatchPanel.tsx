@@ -6,7 +6,7 @@ import {
   type BatchPreset,
 } from "../lib/batch";
 import { formatBytes } from "../lib/bytes";
-import { FORMAT_LABELS } from "../lib/format";
+import { FORMAT_LABELS, isVideoFormat } from "../lib/format";
 
 /**
  * Batch queue rows: one list item per file with predicted counts
@@ -81,7 +81,7 @@ export function BatchPanel({
             .join(" · ");
           return (
             <li key={item.id} className="batch-row">
-              {showThumbs && item.previewUrl ? (
+              {showThumbs && item.previewUrl && !isVideoFormat(item.format) ? (
                 <img
                   className="batch-thumb"
                   src={item.previewUrl}

@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.6.12 - 2026-12-31
+
+- MP4/MOV video inspect plus strip-only, the first non-photo
+  format: it has no Formats card or timeline marker (the seven
+  photo formats stay the catalog), while pills, matrix, FAQ,
+  structured data, and batch cover it. The lazy-loaded video
+  module lists header dates (mvhd/tkhd/mdhd), handler names,
+  udta/meta QuickTime keys (GPS, make, model, creation date),
+  iTunes atoms, loci, XMP uuid boxes, and unknown top-level
+  and movie-level boxes, then neutralizes in place: dates and
+  handler names zeroed, metadata boxes converted to free boxes
+  of identical size. File size, mdat media bytes, and
+  stco/co64 chunk offsets never move; verification re-parses
+  and proves mdat and chunk tables byte-identical with every
+  differing byte confined to a neutralized range. Timed GPS,
+  subtitle, chapter, and timecode sample data is kept and
+  disclosed, never counted as removed. Fragmented
+  (moof/mvex/mfra/styp/sidx), encrypted (pssh/sinf, enc*
+  sample entries), externally referenced, compressed or
+  reference movies, hint tracks, unknown track-structure
+  boxes, sample extents outside mdat, and files over 512 MB
+  (whole file held in tab memory plus a cleaned copy) are
+  inspect-only per file with the reason, in the tool and in
+  batch. Synthetic fictional fixtures only: ffmpeg/libx264
+  MP4 (title, artist, loci location) and MOV (QuickTime
+  make/model/location keys) bases plus box-surgery XMP uuid,
+  sefd, and prft; ffprobe showed every tag gone after strip
+  with decoded frame hashes identical, and real ffmpeg
+  fragmented, faststart, and subtitle-track shapes downgraded
+  or stripped as designed. Screenshot set stays 40 with an
+  MP4 download check (video is inspected, not played; no
+  playback claim). PDF remains excluded entirely.
+
 ## v0.6.11 - 2026-12-31
 
 - Classic single-page TIFF moves from read-only to full, and

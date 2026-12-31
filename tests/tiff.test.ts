@@ -129,7 +129,7 @@ describe("TIFF strip/edit export (v0.6.11)", () => {
     expect(supportFor("tiff")).toBe("full");
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toEqual([
       "JPEG, PNG, WebP, TIFF: view, edit, export",
-      "HEIC/HEIF, AVIF, GIF: view and strip",
+      "HEIC/HEIF, AVIF, GIF, MP4, MOV: view and strip",
     ]);
     const row = MATRIX_ROWS.find((entry) => entry.format === "tiff")!;
     expect(row.edit).toBe("Yes");

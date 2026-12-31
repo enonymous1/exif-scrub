@@ -34,11 +34,11 @@ describe("dropzone support pills (v0.6.2)", () => {
       }
     }
     expect(seen.sort()).toEqual(
-      ["avif", "gif", "heic", "jpeg", "png", "tiff", "webp"].sort(),
+      ["avif", "gif", "heic", "jpeg", "mov", "mp4", "png", "tiff", "webp"].sort(),
     );
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toEqual([
       "JPEG, PNG, WebP, TIFF: view, edit, export",
-      "HEIC/HEIF, AVIF, GIF: view and strip",
+      "HEIC/HEIF, AVIF, GIF, MP4, MOV: view and strip",
     ]);
   });
 

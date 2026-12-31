@@ -8,10 +8,16 @@ export type ImageFormat =
   | "heic"
   | "avif"
   | "tiff"
+  | "mp4"
+  | "mov"
   | "unknown";
 
 /** What exif-scrub can do with each format. Labeled honestly in the UI. */
 export type FormatSupport = "full" | "strip-only" | "read-only";
+
+export function isVideoFormat(format: ImageFormat): boolean {
+  return format === "mp4" || format === "mov";
+}
 
 export function supportFor(format: ImageFormat): FormatSupport {
   if (
@@ -22,14 +28,32 @@ export function supportFor(format: ImageFormat): FormatSupport {
   ) {
     return "full";
   }
-  if (format === "gif" || format === "avif" || format === "heic") {
+  if (
+    format === "gif" ||
+    format === "avif" ||
+    format === "heic" ||
+    format === "mp4" ||
+    format === "mov"
+  ) {
     return "strip-only";
   }
   return "read-only";
 }
 
+/**
+ * The seven photo formats, in catalog order. MP4/MOV is video,
+ * not a photo format: it has no Formats card or timeline marker
+ * and stays out of this list, while pills and the matrix cover
+ * every format the tool reads via ALL_FORMAT_ORDER.
+ */
 export const FORMAT_ORDER: ImageFormat[] = [
   "jpeg", "png", "webp", "heic", "avif", "tiff", "gif",
+];
+
+export const ALL_FORMAT_ORDER: ImageFormat[] = [
+  ...FORMAT_ORDER,
+  "mp4",
+  "mov",
 ];
 
 export const FORMAT_LABELS: Record<ImageFormat, string> = {
@@ -40,6 +64,8 @@ export const FORMAT_LABELS: Record<ImageFormat, string> = {
   heic: "HEIC/HEIF",
   avif: "AVIF",
   tiff: "TIFF",
+  mp4: "MP4",
+  mov: "MOV",
   unknown: "Unknown",
 };
 
@@ -53,8 +79,9 @@ export const SUPPORT_ACTIONS: Record<FormatSupport, string> = {
 /**
  * Dropzone support pills, grouped by what actually works per format.
  * Derived from supportFor so the pills cannot promise more than the
- * tool delivers; seven identical pills would imply seven equal
- * outcomes. Guard-tested against supportFor for every format.
+ * tool delivers; identical pills would imply equal outcomes.
+ * Guard-tested against supportFor for every format, video
+ * included.
  */
 export const SUPPORT_PILLS: Array<{
   support: FormatSupport;
@@ -62,7 +89,7 @@ export const SUPPORT_PILLS: Array<{
   text: string;
 }> = (["full", "strip-only", "read-only"] as FormatSupport[])
   .map((support) => {
-    const formats = FORMAT_ORDER.filter(
+    const formats = ALL_FORMAT_ORDER.filter(
       (format) => supportFor(format) === support,
     );
     return {
@@ -105,6 +132,13 @@ export function detectFormat(bytes: Uint8Array): ImageFormat {
       return "heic";
     }
     if (brand === "avif" || brand === "avis") return "avif";
+    if (brand === "qt  ") return "mov";
+    // MP4 major brands, packed 4 chars each (bundle headroom).
+    const brands =
+      "isomiso2iso3iso4iso5iso6iso8iso9avc1avc2avc3avc4mp41mp42" +
+      "mp4vmp4aM4V M4VHM4VPM4A M4B M4P dashav01";
+    const at = brands.indexOf(brand);
+    if (at >= 0 && at % 4 === 0) return "mp4";
   }
   return "unknown";
 }
@@ -125,6 +159,10 @@ export function extensionFor(format: ImageFormat): string {
       return "avif";
     case "tiff":
       return "tif";
+    case "mp4":
+      return "mp4";
+    case "mov":
+      return "mov";
     default:
       return "bin";
   }
@@ -140,15 +178,29 @@ const STRIP_EXPORT_TEXT: Partial<Record<ImageFormat, string>> = {
   gif: "Strip comment/XMP/application extensions",
   heic: "Zero Exif/XMP/thumbnail items in place",
   avif: "Zero Exif/XMP/thumbnail items in place",
+  mp4: "Zero boxes/dates in place",
+  mov: "Zero boxes/dates in place",
 };
 
-export const MATRIX_ROWS = FORMAT_ORDER.map((format) => {
+/** Blob MIME type for preview and download, by detected format. */
+export function mimeTypeFor(format: ImageFormat): string {
+  if (format === "mp4") return "video/mp4";
+  if (format === "mov") return "video/quicktime";
+  return `image/${format === "jpeg" ? "jpeg" : format}`;
+}
+
+export const MATRIX_ROWS = ALL_FORMAT_ORDER.map((format) => {
   const support = supportFor(format);
   return {
     format,
     label: FORMAT_LABELS[format],
     support,
-    view: format === "webp" ? "Yes (EXIF + XMP)" : "Yes",
+    view:
+      format === "webp"
+        ? "Yes (EXIF + XMP)"
+        : isVideoFormat(format)
+          ? "Yes (video)"
+          : "Yes",
     edit: support === "full" ? "Yes" : "No",
     exportText:
       support === "full"
