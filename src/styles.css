@@ -932,16 +932,12 @@ code {
   color: var(--muted);
   font-size: 0.9rem;
 }
-.faq-list {
-  display: grid;
-  gap: 0.35rem;
-}
-.faq-entry h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1rem;
+.faq-entry {
+  border-top: 1px solid var(--border);
 }
 .faq-entry p {
   margin: 0;
+  padding: 0 0.6rem 0.7rem;
   color: var(--muted);
 }
 .faq-credit {
@@ -2316,6 +2312,9 @@ a {
   min-width: 120px;
 }
 .faq-group-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 1.25rem 0 0.5rem;
   font-size: 0.85rem;
   letter-spacing: 0.06em;
@@ -2324,7 +2323,12 @@ a {
 }
 .faq-entry summary {
   min-height: 44px;
-  font-size: 1rem;
+  padding: 0 0.6rem;
+  border-radius: 8px;
+}
+.faq-entry summary:hover,
+.faq-entry[open] > summary {
+  background: var(--surface-muted);
 }
 .faq-entry h4 {
   margin: 0;

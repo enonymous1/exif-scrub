@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.18 - 2026-12-31
+
+- FAQ polish: summary hover and open-state background, answer
+  indent and entry dividers, Expand all / Collapse all seeded from
+  the basics/privacy defaults, group count pills derived from the
+  FAQ data. FAQ copy trimmed to hold the bundle budget.
+  Screenshots recaptured for the version footer.
+
 ## v0.6.17 - 2026-12-31
 
 - FAQ hybrid disclosure: per-question native details, The basics

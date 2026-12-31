@@ -167,10 +167,10 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.6.17");
+    expect(pkg.version).toBe("0.6.18");
     // Footer and report version strings move with the package.
-    expect(app).toContain("exif-scrub v0.6.17");
-    expect(app).toContain('version: "0.6.17"');
+    expect(app).toContain("exif-scrub v0.6.18");
+    expect(app).toContain('version: "0.6.18"');
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -188,7 +188,7 @@ describe("field-group disclosure chevron (v0.3.3)", () => {
   const css = readText(join(__dirname, "..", "src", "styles.css"));
 
   it("every field-group summary carries a decorative chevron", () => {
-    // Field-group summaries plus the FAQ entry summary (v0.6.17
+    // Field-group summaries plus the FAQ entry summary (v0.6.18
     // hybrid disclosure reuses the chevron): the verification panel
     // kept-fields summary (v0.5.2) stays a plain disclosure.
     const summaries = app.match(/<summary>\s*<h[24]>/g) ?? [];

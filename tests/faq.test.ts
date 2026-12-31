@@ -43,8 +43,16 @@ describe("FAQ section (v0.5.13)", () => {
     // and privacy open so trust answers stay click-free; formats
     // and presets start collapsed.
     expect(FAQ_DEFAULT_OPEN).toEqual(["The basics", "Privacy and proof"]);
-    expect(app).toContain("open={FAQ_DEFAULT_OPEN.includes(group)}");
-    expect(app).toContain('<details\n                    className="faq-entry"');
+    // Controlled open state seeded from the default-open groups,
+    // expand/collapse all, count pills derived from the data.
+    expect(app).toContain("FAQ_DEFAULT_OPEN.includes(e.group)");
+    expect(app).toContain("open={openFaq.has(entry.question)}");
+    expect(app).toContain("setOpenFaq(new Set(FAQ.map((e) => e.question)))");
+    expect(app).toContain("setOpenFaq(new Set())");
+    expect(app).toContain(
+      '<span className="group-count">{entries.length}</span>',
+    );
+    expect(app).toContain('<details\n                      className="faq-entry"');
     expect(app).toContain('className="group-chevron"');
     expect(FAQ[0]?.question).toBe("What is EXIF data?");
     expect(FAQ[1]?.question).toBe("How do I see the metadata in my photo?");

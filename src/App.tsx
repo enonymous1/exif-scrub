@@ -156,6 +156,17 @@ export default function App() {
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  /* FAQ open state seeded from the default-open groups (basics and
+     privacy, trust answers click-free); Expand all / Collapse all
+     and individual summaries stay in sync like field groups. */
+  const [openFaq, setOpenFaq] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        FAQ.filter((e) => FAQ_DEFAULT_OPEN.includes(e.group)).map(
+          (e) => e.question,
+        ),
+      ),
+  );
   /* Batch queue (v0.6.0): two or more files open the queue instead
      of the single-photo editor. The queue stays in memory while a
      row is open in the editor; Back to batch returns to it. */
@@ -638,7 +649,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.17",
+      version: "0.6.18",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1671,26 +1682,61 @@ export default function App() {
 
         <section className="card faq" aria-label="Frequently asked questions">
           <h2>Frequently asked questions</h2>
-          {FAQ_GROUPS.map((group) => (
-            <div className="faq-group" key={group}>
-              <h3 className="faq-group-label">{group}</h3>
-              <div className="faq-list">
-                {FAQ.filter((entry) => entry.group === group).map((entry) => (
-                  <details
-                    className="faq-entry"
-                    key={entry.question}
-                    open={FAQ_DEFAULT_OPEN.includes(group)}
-                  >
-                    <summary>
-                      <h4>{entry.question}</h4>
-                      <span className="group-chevron" aria-hidden="true" />
-                    </summary>
-                    <p>{entry.answer}</p>
-                  </details>
-                ))}
+          <div className="group-controls">
+            <button
+              type="button"
+              className="button secondary group-control"
+              disabled={openFaq.size === FAQ.length}
+              onClick={() =>
+                setOpenFaq(new Set(FAQ.map((e) => e.question)))
+              }
+            >
+              Expand all
+            </button>
+            <button
+              type="button"
+              className="button secondary group-control"
+              disabled={openFaq.size === 0}
+              onClick={() => setOpenFaq(new Set())}
+            >
+              Collapse all
+            </button>
+          </div>
+          {FAQ_GROUPS.map((group) => {
+            const entries = FAQ.filter((e) => e.group === group);
+            return (
+              <div className="faq-group" key={group}>
+                <h3 className="faq-group-label">
+                  {group}
+                  <span className="group-count">{entries.length}</span>
+                </h3>
+                <div className="faq-list">
+                  {entries.map((entry) => (
+                    <details
+                      className="faq-entry"
+                      key={entry.question}
+                      open={openFaq.has(entry.question)}
+                      onToggle={(event) => {
+                        const open = event.currentTarget.open;
+                        setOpenFaq((prev) => {
+                          const next = new Set(prev);
+                          if (open) next.add(entry.question);
+                          else next.delete(entry.question);
+                          return next;
+                        });
+                      }}
+                    >
+                      <summary>
+                        <h4>{entry.question}</h4>
+                        <span className="group-chevron" aria-hidden="true" />
+                      </summary>
+                      <p>{entry.answer}</p>
+                    </details>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           <p className="faq-stuck">
             Still stuck? The{" "}
             <a href="#/history">Background &amp; history</a> page goes
@@ -1794,7 +1840,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.17
+          exif-scrub v0.6.18
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab
