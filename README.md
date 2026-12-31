@@ -26,7 +26,7 @@ offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
 opening any network connection. There is no backend, no analytics, no
-external font or script. A fourteen-question FAQ under the tool, grouped as The basics,
+external font or script. A sixteen-question FAQ under the tool, grouped as The basics,
 Privacy and proof, Formats and editing, and Presets and quality, answers what EXIF is, how to see it on your device, the upload,
 quality, format, preset, GPS-duplication, batch, and offline
 questions, and

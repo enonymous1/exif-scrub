@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { FAQ, FAQ_GROUPS } from "../src/lib/faq";
 import { EDITABLE_FIELDS, PRESET_DESCRIPTIONS } from "../src/lib/fields";
 import { supportFor } from "../src/lib/format";
+import { BATCH_WARN_BYTES, BATCH_WARN_FILES } from "../src/lib/batch";
+import { VIDEO_MAX_BYTES } from "../src/lib/mp4";
+import { AUTO_CLEAR_STORAGE_KEY } from "../src/lib/ui";
 import { readText } from "./helpers";
 
 const ROOT = join(__dirname, "..");
@@ -28,7 +31,7 @@ describe("FAQ section (v0.5.13)", () => {
     const app = read("src/App.tsx");
     expect(app).toContain("Frequently asked questions");
     expect(app).toContain("FAQ_GROUPS.map");
-    expect(FAQ).toHaveLength(14);
+    expect(FAQ).toHaveLength(16);
     expect(FAQ_GROUPS).toEqual([
       "The basics",
       "Privacy and proof",
@@ -42,8 +45,8 @@ describe("FAQ section (v0.5.13)", () => {
     expect(FAQ[2]?.question).toBe("Is my photo uploaded anywhere?");
     expect(FAQ.map((entry) => entry.group)).toEqual([
       ...Array(2).fill("The basics"),
-      ...Array(5).fill("Privacy and proof"),
-      ...Array(5).fill("Formats and editing"),
+      ...Array(6).fill("Privacy and proof"),
+      ...Array(6).fill("Formats and editing"),
       ...Array(2).fill("Presets and quality"),
     ]);
     expect(app).toContain("Still stuck?");
@@ -65,10 +68,12 @@ describe("FAQ section (v0.5.13)", () => {
     expect(supportFor("avif")).toBe("strip-only");
     expect(supportFor("heic")).toBe("strip-only");
     expect(supportFor("tiff")).toBe("full");
+    expect(supportFor("mp4")).toBe("strip-only");
+    expect(supportFor("mov")).toBe("strip-only");
     const answer = FAQ.find((entry) =>
-      entry.question.includes("Which photo formats"),
+      entry.question.includes("Which file formats"),
     )!.answer;
-    for (const name of ["JPEG", "PNG", "WebP", "HEIC", "AVIF", "TIFF", "GIF"]) {
+    for (const name of ["JPEG", "PNG", "WebP", "HEIC", "AVIF", "TIFF", "GIF", "MP4", "MOV", "PDF"]) {
       expect(answer).toContain(name);
     }
     expect(answer).toContain("read-only");
@@ -116,6 +121,24 @@ describe("FAQ section (v0.5.13)", () => {
     expect(all).toContain("no offline cache");
     // GPS answer keeps the no-map stance.
     expect(all).toContain("never shows your coordinates on a map");
+  });
+
+  it("auto-clear, residuals, ceiling, and batch warnings match constants", () => {
+    const all = FAQ.map((entry) => entry.answer).join("\n");
+    expect(AUTO_CLEAR_STORAGE_KEY).toBe("exif-scrub-auto-clear");
+    expect(all).toContain("auto-clear choice, stored as 1 or 0");
+    expect(all).toContain("Never photo data or filenames");
+    expect(all).toContain("off by default");
+    expect(all).toContain("timed GPS");
+    expect(all).toContain("auxiliary images (depth, gain map, alpha)");
+    expect(all).toContain(`${VIDEO_MAX_BYTES / (1024 * 1024)} MB`);
+    expect(all).toContain(`${BATCH_WARN_FILES} files`);
+    expect(all).toContain(`${BATCH_WARN_BYTES / (1024 * 1024)} MB`);
+    const shareSafe = FAQ.find((entry) =>
+      entry.question.includes("Share-safe preset"),
+    )!.answer;
+    expect(shareSafe).toContain("Strip-only formats");
+    expect(shareSafe).toContain("have no preset and strip everything");
   });
 
   it("basics answers define EXIF and name every device route", () => {

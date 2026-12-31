@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.6.14 - 2026-12-31
+
+- FAQ update, fourteen to sixteen questions, open list kept: new
+  stored-preferences and auto-clear question, new residuals question
+  (HEIC/AVIF auxiliaries and ICC, MP4/MOV timed data, TIFF refusals,
+  HEIC real-device tolerance), format question renamed to file
+  formats and shortened with the PDF exclusion, Share-safe scoped to
+  full formats, batch warning thresholds named, quality answer
+  shortened. JSON-LD guard-matched exactly; net FAQ copy shorter, so
+  the bundle shrinks. Screenshots recaptured for the version footer.
+
 ## v0.6.13 - 2026-12-31
 
 - README gallery collapse: the Tool desktop and mobile dark/light
