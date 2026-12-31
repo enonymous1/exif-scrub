@@ -167,10 +167,10 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.6.12");
+    expect(pkg.version).toBe("0.6.13");
     // Footer and report version strings move with the package.
-    expect(app).toContain("exif-scrub v0.6.12");
-    expect(app).toContain('version: "0.6.12"');
+    expect(app).toContain("exif-scrub v0.6.13");
+    expect(app).toContain('version: "0.6.13"');
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",

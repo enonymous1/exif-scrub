@@ -197,6 +197,32 @@ describe("README gallery guard", () => {
     }
     expect(widths).toEqual(new Set(["260"]));
   });
+
+  it("keeps Tool pairs visible and collapses the other 36 shots", () => {
+    const readme = read("README.md");
+    const summary =
+      "<summary>More screenshots: basics, history, timeline, layers, " +
+      "failures, good uses, privacy, formats, batch queue (36)</summary>";
+    expect(readme.match(/<details>/g)).toHaveLength(1);
+    expect(readme.match(/<\/details>/g)).toHaveLength(1);
+    expect(readme).toContain(`<details>\n${summary}\n\n| Basics, desktop`);
+    expect(readme).toContain("\n\n</details>\n\nScreenshots use");
+    const detailsAt = readme.indexOf("<details>");
+    for (const shot of [
+      "screenshots/desktop-dark.png",
+      "screenshots/desktop-light.png",
+      "screenshots/mobile-dark.png",
+      "screenshots/mobile-light.png",
+    ]) {
+      expect(readme.indexOf(shot)).toBeLessThan(detailsAt);
+    }
+    expect(readme.indexOf("screenshots/basics-desktop-dark.png")).toBeGreaterThan(
+      detailsAt,
+    );
+    expect(readme.indexOf("screenshots/batch-mobile-light.png")).toBeLessThan(
+      readme.indexOf("</details>"),
+    );
+  });
 });
 
 describe("privacy architecture guard", () => {

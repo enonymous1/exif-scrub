@@ -41,6 +41,9 @@ guard-tested to match the visible answers.
 | --- | --- |
 | <img src="screenshots/mobile-dark.png" alt="Tool mobile dark" width="260"> | <img src="screenshots/mobile-light.png" alt="Tool mobile light" width="260"> |
 
+<details>
+<summary>More screenshots: basics, history, timeline, layers, failures, good uses, privacy, formats, batch queue (36)</summary>
+
 | Basics, desktop (dark) | Basics, desktop (light) |
 | --- | --- |
 | ![Basics desktop dark](screenshots/basics-desktop-dark.png) | ![Basics desktop light](screenshots/basics-desktop-light.png) |
@@ -112,6 +115,8 @@ guard-tested to match the visible answers.
 | Batch queue, mobile (dark) | Batch queue, mobile (light) |
 | --- | --- |
 | <img src="screenshots/batch-mobile-dark.png" alt="Batch mobile dark" width="260"> | <img src="screenshots/batch-mobile-light.png" alt="Batch mobile light" width="260"> |
+
+</details>
 
 Screenshots use the built-in fictional sample photos (drawn in the
 browser; JPEG with GPS at Null Island 0,0 and serial

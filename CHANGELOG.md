@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.13 - 2026-12-31
+
+- README gallery collapse: the Tool desktop and mobile dark/light
+  pairs stay visible, and the remaining 36 screenshots sit in one
+  expandable details section. All 40 shots, their order, pairing,
+  proportional sizes, alt text, and full-size opening are preserved,
+  with a guard test for the single details block and blank-line
+  Markdown rule. No app behavior change; screenshots recaptured for the version footer.
+
 ## v0.6.12 - 2026-12-31
 
 - MP4/MOV video inspect plus strip-only, the first non-photo
