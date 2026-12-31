@@ -1,8 +1,32 @@
 /**
- * Pure UI-state helpers for the mobile sticky export bar. Kept
- * framework-free so the visibility rules are unit-testable; the
- * IntersectionObserver wiring lives in App.
+ * Pure UI-state helpers. Kept framework-free so the rules are
+ * unit-testable; the wiring lives in App.
  */
+
+export const AUTO_CLEAR_STORAGE_KEY = "exif-scrub-auto-clear";
+
+/** Opt-in only: anything but the stored "1" means off. The stored
+ * value is this preference alone, never photo data or filenames. */
+export function readStoredAutoClear(
+  storage: Pick<Storage, "getItem"> | null | undefined,
+): boolean {
+  try {
+    return storage?.getItem(AUTO_CLEAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function storeAutoClear(
+  storage: Pick<Storage, "setItem"> | null | undefined,
+  enabled: boolean,
+): void {
+  try {
+    storage?.setItem(AUTO_CLEAR_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // Private mode: the choice still applies for the session.
+  }
+}
 
 export interface ExportBarState {
   /** A photo is loaded. */

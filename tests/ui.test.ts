@@ -9,7 +9,13 @@ import {
   type MetaField,
   type Preset,
 } from "../src/lib/fields";
-import { shouldShowExportBar, type ExportBarState } from "../src/lib/ui";
+import {
+  AUTO_CLEAR_STORAGE_KEY,
+  readStoredAutoClear,
+  shouldShowExportBar,
+  storeAutoClear,
+  type ExportBarState,
+} from "../src/lib/ui";
 
 function field(id: string, extra: Partial<MetaField> = {}): MetaField {
   return {
@@ -151,20 +157,20 @@ describe("nav, brand link, and clear (v0.3.2)", () => {
   it("clear button shows when loaded and resets to empty state", () => {
     expect(app).toContain("{(loaded || batchItems) && (");
     expect(app).toContain("Clear photo");
-    expect(app).toContain("onClick={clearPhoto}");
+    expect(app).toContain("onClick={() => clearPhoto()}");
     expect(app).toContain("URL.revokeObjectURL(previewUrlRef.current)");
-    expect(app).toContain('setStatus("Photo cleared. Nothing is loaded.")');
-    expect(app).toContain("chooseButtonRef.current?.focus()");
+    expect(app).toContain('message = "Photo cleared. Nothing is loaded."');
+    expect(app).toContain("requestAnimationFrame(() => chooseButtonRef.current?.focus())");
   });
 
   it("dependency versions match the Dependabot PR #2 set", () => {
     const pkg = JSON.parse(
       readText(join(__dirname, "..", "package.json")),
     ) as { version: string; devDependencies: Record<string, string> };
-    expect(pkg.version).toBe("0.6.8");
+    expect(pkg.version).toBe("0.6.9");
     // Footer and report version strings move with the package.
-    expect(app).toContain("exif-scrub v0.6.8");
-    expect(app).toContain('version: "0.6.8"');
+    expect(app).toContain("exif-scrub v0.6.9");
+    expect(app).toContain('version: "0.6.9"');
     expect(pkg.devDependencies).toMatchObject({
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
@@ -489,5 +495,55 @@ describe("GPS coordinate copy line (v0.5.2)", () => {
       "Copy failed. Select the coordinates and copy them manually.",
     );
     expect(app).not.toMatch(/google\.com\/maps|openstreetmap|maps\.apple/);
+  });
+});
+
+describe("optional auto-clear after download (v0.6.9)", () => {
+  const app = readText(join(__dirname, "..", "src", "App.tsx"));
+
+  it("defaults off and only a stored 1 opts in", () => {
+    expect(readStoredAutoClear(null)).toBe(false);
+    expect(readStoredAutoClear({ getItem: () => null })).toBe(false);
+    expect(readStoredAutoClear({ getItem: () => "0" })).toBe(false);
+    expect(readStoredAutoClear({ getItem: () => "yes" })).toBe(false);
+    expect(readStoredAutoClear({ getItem: () => "1" })).toBe(true);
+    expect(
+      readStoredAutoClear({
+        getItem: () => {
+          throw new Error("blocked");
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("persists the preference alone, never photo data", () => {
+    const stored = new Map<string, string>();
+    const storage = {
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    };
+    storeAutoClear(storage, true);
+    expect([...stored]).toEqual([[AUTO_CLEAR_STORAGE_KEY, "1"]]);
+    storeAutoClear(storage, false);
+    expect([...stored]).toEqual([[AUTO_CLEAR_STORAGE_KEY, "0"]]);
+  });
+
+  it("toggle sits in both export cards, hidden for read-only single files", () => {
+    expect(app).toContain("Auto-clear after download");
+    expect(app.match(/\{autoClearToggle\}/g)).toHaveLength(1);
+    expect(app).toContain("{support !== \"read-only\" && autoClearToggle}");
+    expect(app).toContain("readStoredAutoClear(window.localStorage)");
+  });
+
+  it("clears only on single and batch ZIP success", () => {
+    expect(app.match(/if \(autoClear\) clearPhoto/g)).toHaveLength(2);
+    const report = app.slice(app.indexOf("const exportReport"), app.indexOf("const batchSummaries"));
+    const row = app.slice(app.indexOf("const downloadBatchItem"), app.indexOf("const autoClearToggle"));
+    const batch = app.slice(app.indexOf("const downloadBatch"), app.indexOf("const openBatchItem"));
+    expect(report).not.toContain("autoClear");
+    expect(row).not.toContain("autoClear");
+    // Cancel and empty outcomes precede the only batch clear, which
+    // sits in the downloaded-ZIP branch.
+    expect(batch.indexOf("outcome.cancelled")).toBeLessThan(batch.indexOf("clearPhoto"));
+    expect(batch.indexOf("outcome.parts")).toBeLessThan(batch.indexOf("clearPhoto"));
   });
 });

@@ -14,7 +14,10 @@ keep, edit a whitelisted set of fields, and export a cleaned copy.
 Two or more photos open a batch queue instead: one preset for every
 file, per-file predicted counts, and a ZIP download where each file
 is cleaned without re-encoding and verified before it enters the
-ZIP. Read-only or unreadable files are left out with the reason
+ZIP. An opt-in Auto-clear after download toggle (off by default,
+remembered as that preference only) clears the photo or queue
+after a successful cleaned download or ZIP; report and single
+batch-row downloads do not clear. Read-only or unreadable files are left out with the reason
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
 what works per format up front (JPEG, PNG, and WebP view, edit,

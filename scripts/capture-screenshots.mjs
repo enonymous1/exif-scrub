@@ -681,6 +681,94 @@ async function main() {
       console.error("FAIL avif strip download/decode check");
       failures += 1;
     }
+    // Auto-clear flow (v0.6.9): opt in on the loaded AVIF, prove a
+    // JSON report download does not clear, then the stripped
+    // download clears with status and focus on Choose photos. The
+    // preference persists across reload; a batch row download does
+    // not clear the queue, the ZIP does.
+    await page.getByLabel("Auto-clear after download").check();
+    const reportPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "JSON report" }).click();
+    await reportPromise;
+    const keptAfterReport = await page.evaluate(() =>
+      document.body.textContent?.includes("sample.avif"),
+    );
+    const clearPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    await clearPromise;
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".status")?.textContent?.includes("Photo cleared") &&
+        document.activeElement?.textContent?.trim() === "Choose photos",
+      null,
+      { timeout: 15000 },
+    );
+    const singleCleared = await page.evaluate(
+      () => !document.querySelector(".workspace"),
+    );
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /JPEG sample/ }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".workspace .field-row"),
+      null,
+      { timeout: 15000 },
+    );
+    const persisted = await page
+      .getByLabel("Auto-clear after download")
+      .isChecked();
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles([
+        join(ROOT, "tests", "fixtures", "sample.jpg"),
+        join(ROOT, "tests", "fixtures", "sample.png"),
+      ]);
+    await page.waitForFunction(
+      () => document.querySelectorAll(".batch-row").length === 2,
+      null,
+      { timeout: 15000 },
+    );
+    const rowPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page
+      .getByRole("button", { name: /Download cleaned copy of/ })
+      .first()
+      .click();
+    await rowPromise;
+    const keptAfterRow = await page.evaluate(
+      () => document.querySelectorAll(".batch-row").length === 2,
+    );
+    const zipPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: /Download ZIP/ }).click();
+    const zipDownload = await zipPromise;
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".status")?.textContent?.includes("Batch cleared") &&
+        document.activeElement?.textContent?.trim() === "Choose photos",
+      null,
+      { timeout: 15000 },
+    );
+    const batchCleared = await page.evaluate(
+      () => !document.querySelector(".batch-row"),
+    );
+    manifest.checks.autoClear = {
+      keptAfterReport,
+      singleCleared,
+      persisted,
+      keptAfterRow,
+      zipFilename: zipDownload.suggestedFilename(),
+      batchCleared,
+    };
+    console.log(`auto-clear check: ${JSON.stringify(manifest.checks.autoClear)}`);
+    if (
+      !keptAfterReport ||
+      !singleCleared ||
+      !persisted ||
+      !keptAfterRow ||
+      !batchCleared
+    ) {
+      console.error("FAIL auto-clear flow check");
+      failures += 1;
+    }
     await context.close();
   } finally {
     await browser.close();

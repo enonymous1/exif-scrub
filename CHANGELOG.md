@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.9 - 2026-12-31
+
+- Optional auto-clear after download: an off-by-default toggle in
+  the single and batch export cards, remembered in local storage
+  as that preference only (no photo data or filenames). A
+  successful cleaned download clears the photo, edits, and
+  verification; a successful batch ZIP clears the queue. JSON
+  report and individual batch-row downloads do not clear, and
+  cancelled or failed exports leave everything loaded. The
+  aria-live status keeps the export summary plus the cleared
+  note, and focus hands off to Choose photos.
+
 ## v0.6.8 - 2026-12-31
 
 - AVIF moves from read-only to strip-only (format coverage plan

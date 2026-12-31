@@ -64,7 +64,11 @@ import {
   type BatchItem,
   type BatchPreset,
 } from "./lib/batch";
-import { shouldShowExportBar } from "./lib/ui";
+import {
+  readStoredAutoClear,
+  shouldShowExportBar,
+  storeAutoClear,
+} from "./lib/ui";
 import {
   readStoredThemeMode,
   resolveTheme,
@@ -162,6 +166,9 @@ export default function App() {
     name: string;
   } | null>(null);
   const [includeManifest, setIncludeManifest] = useState(true);
+  const [autoClear, setAutoClear] = useState(() =>
+    readStoredAutoClear(window.localStorage),
+  );
   const batchCancelRef = useRef(false);
   const batchIdRef = useRef(1);
   const [addFieldOpen, setAddFieldOpen] = useState(false);
@@ -182,6 +189,10 @@ export default function App() {
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [themeMode]);
+
+  useEffect(() => {
+    storeAutoClear(window.localStorage, autoClear);
+  }, [autoClear]);
 
   /* Hash routing: #/history vs the tool. Tool stays mounted (hidden)
      so a loaded photo and selections survive view switches. */
@@ -433,7 +444,7 @@ export default function App() {
 
   /* Clear returns to the exact empty state, whichever way the photo
      arrived (sample, picker, drop, paste). */
-  const clearPhoto = useCallback(() => {
+  const clearPhoto = useCallback((message = "Photo cleared. Nothing is loaded.") => {
     for (const item of batchItemsRef.current ?? []) {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     }
@@ -453,8 +464,10 @@ export default function App() {
     setVerification(null);
     setError(null);
     setPreviewFailed(false);
-    setStatus("Photo cleared. Nothing is loaded.");
-    chooseButtonRef.current?.focus();
+    setStatus(message);
+    // Deferred: after a download the export button that had focus is
+    // unmounting and Choose is still disabled until busy clears.
+    requestAnimationFrame(() => chooseButtonRef.current?.focus());
   }, []);
 
   const batchPreset: BatchPreset = preset === "custom" ? "share-safe" : preset;
@@ -594,9 +607,9 @@ export default function App() {
         }),
         filename,
       );
-      setStatus(
-        `Exported ${filename}. ${report.removedVerified.length} removed fields verified gone; pixel data ${report.pixelIdentical ? "byte-identical" : "changed"}.`,
-      );
+      const message = `Exported ${filename}. ${report.removedVerified.length} removed fields verified gone; pixel data ${report.pixelIdentical ? "byte-identical" : "changed"}.`;
+      if (autoClear) clearPhoto(`${message} Photo cleared.`);
+      else setStatus(message);
     } catch (exportError) {
       setError(
         exportError instanceof Error
@@ -613,7 +626,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.8",
+      version: "0.6.9",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -680,9 +693,9 @@ export default function App() {
           new Blob(outcome.parts as BlobPart[], { type: "application/zip" }),
           filename,
         );
-        setStatus(
-          `Downloaded ${filename}: ${outcome.included} files, ${outcome.totalRemoved} fields removed, all verified, pixels byte-identical${outcome.excluded ? `; ${outcome.excluded} skipped` : ""}${outcome.failed ? `; ${outcome.failed} failed verification and were left out` : ""}.`,
-        );
+        const message = `Downloaded ${filename}: ${outcome.included} files, ${outcome.totalRemoved} fields removed, all verified, pixels byte-identical${outcome.excluded ? `; ${outcome.excluded} skipped` : ""}${outcome.failed ? `; ${outcome.failed} failed verification and were left out` : ""}.`;
+        if (autoClear) clearPhoto(`${message} Batch cleared.`);
+        else setStatus(message);
       } else {
         setError("No file in this batch could be cleaned, so no ZIP was created. See the row reasons.");
         setStatus("Batch finished with nothing to download.");
@@ -769,6 +782,17 @@ export default function App() {
       setBusy(false);
     }
   };
+
+  const autoClearToggle = (
+    <label className="batch-manifest-toggle">
+      <input
+        type="checkbox"
+        checked={autoClear}
+        onChange={(event) => setAutoClear(event.target.checked)}
+      />
+      Auto-clear after download
+    </label>
+  );
 
   const groupedFields = useMemo(() => {
     const groups = new Map<string, MetaField[]>();
@@ -1118,7 +1142,7 @@ export default function App() {
                   </span>
                 </button>
                 {(loaded || batchItems) && (
-                  <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
+                  <button type="button" className="button secondary" onClick={() => clearPhoto()} disabled={busy}>
                     {batchItems && !loaded ? "Clear all" : "Clear photo"}
                   </button>
                 )}
@@ -1193,6 +1217,7 @@ export default function App() {
                   />
                   Include report (field labels only, no values)
                 </label>
+                {autoClearToggle}
                 <p className="export-diff">
                   {batchItems.length} files, {batchIncluded} to clean,{" "}
                   {batchSkipped} skipped, {batchRemovedTotal} fields removed
@@ -1230,7 +1255,7 @@ export default function App() {
                   >
                     Download ZIP ({batchIncluded})
                   </button>
-                  <button type="button" className="button secondary" onClick={clearPhoto} disabled={busy}>
+                  <button type="button" className="button secondary" onClick={() => clearPhoto()} disabled={busy}>
                     Clear all
                   </button>
                 </div>
@@ -1417,6 +1442,7 @@ export default function App() {
                 {support !== "read-only" && metadataCount > 0 && (
                   <p className="export-diff">{exportDiff.label}</p>
                 )}
+                {support !== "read-only" && autoClearToggle}
                 <div className="export-actions">
                   <button
                     type="button"
@@ -1744,7 +1770,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.8
+          exif-scrub v0.6.9
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

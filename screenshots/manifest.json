@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T10:04:54.212Z",
-  "commit": "3ebb2b8213f3920fc8be0824a93d7cde8ddd60a1",
+  "generated": "2026-12-31T10:20:59.659Z",
+  "commit": "7c1bbe3b595c8b1685330f918316862190ac3cee",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -774,6 +774,14 @@
       },
       "sizeUnchanged": true,
       "artistGone": true
+    },
+    "autoClear": {
+      "keptAfterReport": true,
+      "singleCleared": true,
+      "persisted": true,
+      "keptAfterRow": true,
+      "zipFilename": "exif-scrub-cleaned-2026-12-31.zip",
+      "batchCleared": true
     }
   }
 }
