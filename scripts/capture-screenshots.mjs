@@ -446,6 +446,61 @@ async function main() {
       console.error("FAIL png sample download check");
       failures += 1;
     }
+    // GIF strip flow (v0.6.3): animated fixture loads with comment,
+    // XMP, and unknown application fields; strip download verifies
+    // and the stripped bytes still decode in the browser at the
+    // same dimensions.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.gif"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.gif") &&
+        document.body.textContent?.includes("Fictional GIF comment") &&
+        document.body.textContent?.includes("FICTIONAL01"),
+      null,
+      { timeout: 15000 },
+    );
+    const gifDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    const gifDownload = await gifDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const gifPath = await gifDownload.path();
+    const gifBytes = gifPath ? readFileSync(gifPath) : Buffer.alloc(0);
+    const gifDecoded = await page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return { width: img.naturalWidth, height: img.naturalHeight };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }, gifBytes.toString("base64"));
+    manifest.checks.gifStrip = {
+      downloadFilename: gifDownload.suggestedFilename(),
+      decoded: gifDecoded,
+      commentGone: !gifBytes.includes("Fictional GIF comment"),
+      loopKept: gifBytes.includes("NETSCAPE2.0"),
+    };
+    console.log(`gif strip check: ${JSON.stringify(manifest.checks.gifStrip)}`);
+    if (
+      gifDownload.suggestedFilename() !== "sample-clean.gif" ||
+      gifDecoded.width !== 120 ||
+      gifDecoded.height !== 90 ||
+      !manifest.checks.gifStrip.commentGone ||
+      !manifest.checks.gifStrip.loopKept
+    ) {
+      console.error("FAIL gif strip download/decode check");
+      failures += 1;
+    }
     await context.close();
   } finally {
     await browser.close();

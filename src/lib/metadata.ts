@@ -39,11 +39,22 @@ import {
   metadataFields,
   segmentFieldId,
   validateEdit,
+  type ExtensionKind,
   type IfdName,
   type MetaField,
   type SegmentKind,
 } from "./fields";
-import type { ImageFormat } from "./format";
+import {
+  supportFor,
+  type FormatSupport,
+  type ImageFormat,
+} from "./format";
+import {
+  gifImageBytes,
+  parseGif,
+  stripGifMetadata,
+  type GifBlock,
+} from "./gif";
 import {
   exifPayloadOf,
   jpegScanBytes,
@@ -62,6 +73,14 @@ import {
 export interface LoadedMetadata {
   fields: MetaField[];
   warnings: string[];
+  /**
+   * Per-file capability: the format level, downgraded when this
+   * file's structure cannot be rewritten safely (a malformed GIF
+   * stays read-only with the reason, instead of the format label
+   * overpromising). Phase 0 of the format coverage plan.
+   */
+  support: FormatSupport;
+  supportReason: string | null;
   /** Raw-entry EXIF parse for JPEG (null when no EXIF segment). */
   parsedExif: ParsedExif | null;
   unknownTags: Array<{ ifd: IfdName; tag: number }>;
@@ -354,10 +373,12 @@ function displayFields(
         continue;
       }
       const group =
-        namespace === "ihdr" &&
-        ["ImageWidth", "ImageHeight", "BitDepth", "ColorType", "Compression", "Filter", "Interlace"].includes(name)
+        namespace === "gif"
           ? "File"
-          : groupFor(name, name.startsWith("GPS") ? "GPS" : baseGroup);
+          : namespace === "ihdr" &&
+              ["ImageWidth", "ImageHeight", "BitDepth", "ColorType", "Compression", "Filter", "Interlace"].includes(name)
+            ? "File"
+            : groupFor(name, name.startsWith("GPS") ? "GPS" : baseGroup);
       const { risk, reason } = classifyField(name, group);
       fields.push({
         id: `${idPrefix}:${namespace}:${name}`,
@@ -375,6 +396,164 @@ function displayFields(
         removal: { kind: "display" },
       });
     }
+  }
+  return fields;
+}
+
+const GIF_EXTENSION_META: Record<
+  ExtensionKind,
+  { label: string; group: string; name: string; risk: MetaField["risk"]; reason: string }
+> = {
+  comment: {
+    label: "GIF comment",
+    group: "Description & rights",
+    name: "GifComment",
+    risk: "medium",
+    reason: "Free-text comment stored in the file.",
+  },
+  "plain-text": {
+    label: "GIF plain text",
+    group: "Description & rights",
+    name: "GifPlainText",
+    risk: "medium",
+    reason: "Free-text block stored in the file.",
+  },
+  xmp: {
+    label: "XMP packet",
+    group: "XMP",
+    name: "GifXmpPacket",
+    risk: "medium",
+    reason:
+      "XMP can repeat creator, location, and document history; removed as a whole.",
+  },
+  icc: {
+    label: "ICC color profile",
+    group: "Color profile",
+    name: "GifIccProfile",
+    risk: "low",
+    reason: "Color profile; removing it can shift colors.",
+  },
+  "unknown-application": {
+    label: "Unknown application extension",
+    group: "Other metadata",
+    name: "GifUnknownApplication",
+    risk: "medium",
+    reason:
+      "Unrecognized application data; its contents are unknown, so the strip export removes it.",
+  },
+  "unknown-extension": {
+    label: "Unknown extension block",
+    group: "Other metadata",
+    name: "GifUnknownExtension",
+    risk: "medium",
+    reason:
+      "Unrecognized extension block; its contents are unknown, so the strip export removes it.",
+  },
+};
+
+function gifText(payload: Uint8Array | undefined): string {
+  if (!payload) return "";
+  const text = new TextDecoder("utf-8", { fatal: false })
+    .decode(payload)
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .trim();
+  return text.length > 160 ? `${text.slice(0, 160)}…` : text;
+}
+
+/**
+ * GIF fields from our own block parse (ExifReader only reports the
+ * version): one parent field per metadata extension kind, removed
+ * as a whole like a JPEG segment, plus File facts for the
+ * animation structure the strip export preserves.
+ */
+function gifFields(bytes: Uint8Array): MetaField[] {
+  const info = parseGif(bytes);
+  const fields: MetaField[] = [
+    {
+      id: "gif:file:dimensions",
+      group: "File",
+      name: "GifDimensions",
+      label: "Dimensions",
+      value: `${info.width} × ${info.height}`,
+      risk: "low",
+      riskReason: "Basic file facts.",
+      removal: { kind: "display" },
+    },
+    {
+      id: "gif:file:frames",
+      group: "File",
+      name: "GifFrameCount",
+      label: "Frame count",
+      value: String(info.frameCount),
+      risk: "low",
+      riskReason: "Basic file facts.",
+      removal: { kind: "display" },
+    },
+  ];
+  if (info.delaysCs.length > 0) {
+    fields.push({
+      id: "gif:file:delays",
+      group: "File",
+      name: "GifFrameDelays",
+      label: "Frame delays",
+      value: info.delaysCs.map((delay) => `${delay * 10} ms`).join(", "),
+      risk: "low",
+      riskReason: "Animation timing, preserved byte for byte on export.",
+      removal: { kind: "display" },
+    });
+  }
+  if (info.loopCount !== null) {
+    fields.push({
+      id: "gif:file:loop",
+      group: "File",
+      name: "GifLoopCount",
+      label: "Loop count",
+      value: info.loopCount === 0 ? "Forever" : String(info.loopCount),
+      risk: "low",
+      riskReason: "Animation looping, preserved byte for byte on export.",
+      removal: { kind: "display" },
+    });
+  }
+  const byKind = new Map<ExtensionKind, GifBlock[]>();
+  for (const block of info.blocks) {
+    if (block.kind !== "metadata" || !block.extension) continue;
+    const list = byKind.get(block.extension) ?? [];
+    list.push(block);
+    byKind.set(block.extension, list);
+  }
+  for (const [kind, blocks] of byKind) {
+    const meta = GIF_EXTENSION_META[kind];
+    const totalBytes = blocks.reduce(
+      (sum, block) => sum + (block.end - block.start),
+      0,
+    );
+    let detail = `${blocks.length} block${blocks.length === 1 ? "" : "s"}, ${formatBytes(totalBytes)}; removed on export`;
+    if (kind === "comment" || kind === "plain-text") {
+      const text = blocks.map((block) => gifText(block.payload)).filter(Boolean).join(" / ");
+      if (text) detail = text;
+    }
+    if (kind === "unknown-application") {
+      const identifiers = [...new Set(blocks.map((block) => block.identifier ?? ""))]
+        .filter(Boolean)
+        .join(", ");
+      if (identifiers) detail = `${identifiers}; ${detail}`;
+    }
+    if (kind === "unknown-extension") {
+      const labels = [...new Set(blocks.map((block) => block.label ?? 0))]
+        .map((label) => `0x${label.toString(16).toUpperCase().padStart(2, "0")}`)
+        .join(", ");
+      detail = `Label ${labels}; ${detail}`;
+    }
+    fields.push({
+      id: `gif:extension:${kind}`,
+      group: meta.group,
+      name: meta.name,
+      label: meta.label,
+      value: detail,
+      risk: meta.risk,
+      riskReason: meta.reason,
+      removal: { kind: "extension", extension: kind },
+    });
   }
   return fields;
 }
@@ -428,7 +607,7 @@ export async function readMetadata(
       ...(parsedExif ? jpegExifFields(parsedExif, output) : []),
       ...segments,
     ];
-    return { fields, warnings, parsedExif, unknownTags };
+    return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif, unknownTags };
   }
 
   if (format === "png") {
@@ -450,7 +629,7 @@ export async function readMetadata(
         removal: { kind: "display" },
       });
     }
-    return { fields, warnings, parsedExif: null, unknownTags: [] };
+    return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
   }
 
   if (format === "webp") {
@@ -484,13 +663,29 @@ export async function readMetadata(
         removal: { kind: "display" },
       });
     }
-    return { fields, warnings, parsedExif: null, unknownTags: [] };
+    return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
   }
 
-  // HEIC / AVIF / TIFF / GIF / unknown: read-only display.
+
+  if (format === "gif") {
+    const output = await parseWithReader(bytes, format);
+    const readerFields = displayFields(output, "gif");
+    try {
+      const fields = [...readerFields, ...gifFields(bytes)];
+      return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
+    } catch (error) {
+      // Per-file downgrade: a malformed GIF stays viewable but
+      // read-only, with the parser's reason, never a corrupt export.
+      const reason = error instanceof Error ? error.message : "The GIF block structure could not be parsed.";
+      warnings.push(`${reason} This file is read-only here.`);
+      return { fields: readerFields, warnings, support: "read-only", supportReason: reason, parsedExif: null, unknownTags: [] };
+    }
+  }
+
+  // HEIC / AVIF / TIFF / unknown: read-only display.
   const output = await parseWithReader(bytes, format);
   const fields = displayFields(output, format);
-  return { fields, warnings, parsedExif: null, unknownTags: [] };
+  return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -523,8 +718,19 @@ export function buildExport(
     }
   }
 
-  if (format === "png" || format === "webp") {
-    const out = format === "png" ? stripPngMetadata(bytes) : stripWebpMetadata(bytes);
+  if (format === "png" || format === "webp" || format === "gif") {
+    if (loaded.support === "read-only") {
+      throw new Error(
+        loaded.supportReason ??
+          `${format.toUpperCase()} export is not supported (read-only).`,
+      );
+    }
+    const out =
+      format === "png"
+        ? stripPngMetadata(bytes)
+        : format === "webp"
+          ? stripWebpMetadata(bytes)
+          : stripGifMetadata(bytes);
     // Same predicate and same metadata-only field set as the diff
     // line: File facts are not counted on either side.
     const isKept = keptPredicate(loaded.fields, keep, "strip-only");
@@ -639,6 +845,7 @@ function imageBytesOf(bytes: Uint8Array, format: ImageFormat): Uint8Array {
   if (format === "jpeg") return jpegScanBytes(bytes);
   if (format === "png") return pngImageBytes(bytes);
   if (format === "webp") return webpImageBytes(bytes);
+  if (format === "gif") return gifImageBytes(bytes);
   return bytes;
 }
 

@@ -18,7 +18,7 @@ ZIP. Read-only or unreadable files are left out with the reason
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
 what works per format up front (JPEG view, edit, export; PNG and
-WebP view and strip; HEIC/HEIF, AVIF, TIFF, and GIF view only) and
+WebP and GIF view and strip; HEIC/HEIF, AVIF, and TIFF view only) and
 offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
@@ -175,7 +175,13 @@ loses a loaded photo, and each view restores its scroll position.
   APP1 segment (via the project's own raw-entry EXIF writer)
   and drop deselected XMP/IPTC/ICC/comment segments; the compressed
   image scan is copied byte for byte, never re-encoded. PNG/WebP
-  exports remove metadata chunks the same way. After building the
+  exports remove metadata chunks the same way, and GIF exports
+  remove comment, plain-text, XMP, ICC, and unknown application
+  extension blocks while image data, graphic control blocks (frame
+  delays, disposal, transparency), and the loop-count block are
+  copied byte for byte, so animation is preserved. A malformed GIF
+  whose block structure cannot be parsed safely stays read-only
+  for that file, with the reason shown. After building the
   file, the tool re-parses it and reports removed fields confirmed
   gone, kept fields confirmed present (expandable to the named
   list), and whether pixel data is byte-identical. A JSON metadata report can be downloaded too.
@@ -192,6 +198,7 @@ loses a loaded photo, and each view restores its scroll position.
 | JPEG | Yes | Yes | Lossless, per-field |
 | PNG | Yes | No | Strip all metadata chunks |
 | WebP | Yes (EXIF + XMP) | No | Strip EXIF/XMP chunks |
+| GIF | Yes | No | Strip comment/XMP/application extensions |
 | HEIC / AVIF / TIFF | Yes | No | Read-only |
 
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
@@ -216,7 +223,8 @@ first-class result.
 - **Segment-level XMP/IPTC/ICC.** Those blocks are kept or removed as
   a whole (their parsed fields are shown inside); individual XMP/IPTC
   fields cannot be edited.
-- One photo at a time; batch/ZIP export is future work.
+- GIF editing is not offered; GIF is strip-only. HEIC/AVIF/TIFF
+  remain read-only.
 
 ## Development
 
@@ -229,7 +237,7 @@ Auto is the default and follows the OS live.
 npm ci
 npm run dev          # next-available-port dev server
 npm run typecheck
-npm test             # 115 Vitest tests
+npm test             # 238 Vitest tests
 npm run build
 npm run check:site   # CSP + external-URL privacy guard on dist/
 npm run check:bundle # bundle budget guard

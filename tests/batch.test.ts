@@ -132,7 +132,7 @@ describe("batch naming", () => {
 });
 
 describe("prediction parity", () => {
-  const fixtures = ["sample.jpg", "plain.jpg", "sample.png", "sample.webp"];
+  const fixtures = ["sample.jpg", "plain.jpg", "sample.png", "sample.webp", "sample.gif"];
   const presets: BatchPreset[] = ["share-safe", "strip-all", "edit-only"];
   for (const name of fixtures) {
     for (const preset of presets) {
@@ -155,7 +155,7 @@ describe("prediction parity", () => {
 });
 
 describe("exclusion honesty and processing", () => {
-  it("read-only and corrupt rows never enter the ZIP; no-metadata copies do", async () => {
+  it("GIF enters cleaned; malformed and corrupt rows never enter the ZIP", async () => {
     const gif = new Uint8Array([
       ...new TextEncoder().encode("GIF89a"),
       1, 0, 1, 0, 0, 0, 0, 0x3b,
@@ -163,7 +163,8 @@ describe("exclusion honesty and processing", () => {
     const items = [
       await item("sample.jpg", fixture("sample.jpg")),
       await item("plain.jpg", fixture("plain.jpg")),
-      await item("anim.gif", gif),
+      await item("anim.gif", fixture("sample.gif")),
+      await item("broken.gif", gif),
       await item("junk.bin", new Uint8Array([1, 2, 3, 4])),
     ];
     const outcome = await processBatch(items, "share-safe", {
@@ -171,14 +172,15 @@ describe("exclusion honesty and processing", () => {
       yieldControl: async () => {},
     });
     expect(outcome.cancelled).toBe(false);
-    expect(outcome.included).toBe(2);
+    expect(outcome.included).toBe(3);
     expect(outcome.excluded).toBe(2);
     expect(outcome.parts).not.toBeNull();
     const names = parseZip(concat(outcome.parts as Uint8Array[])).map((e) => e.name);
     expect(names).toContain("sample-clean.jpg");
     expect(names).toContain("plain-copy.jpg");
     expect(names).toContain("exif-scrub-report.json");
-    expect(names.some((name) => name.includes("anim"))).toBe(false);
+    expect(names).toContain("anim-clean.gif");
+    expect(names.some((name) => name.includes("broken"))).toBe(false);
     expect(names.some((name) => name.includes("junk"))).toBe(false);
     const excluded = outcome.results.filter((r) => r.status === "excluded");
     expect(excluded.every((r) => r.reason)).toBe(true);

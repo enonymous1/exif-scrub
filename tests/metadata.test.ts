@@ -210,10 +210,11 @@ describe("export count parity (diff line equals verification)", () => {
     );
   });
 
-  it("PNG and WebP strip: File facts counted on neither side", async () => {
+  it("PNG, WebP, and GIF strip: File facts counted on neither side", async () => {
     for (const [file, format] of [
       ["sample.png", "png"],
       ["sample.webp", "webp"],
+      ["sample.gif", "gif"],
     ] as const) {
       const original = fixture(file);
       const loaded = await readMetadata(original, format);
@@ -312,7 +313,7 @@ describe("ExifReader paths (v0.5.0)", () => {
     expect(loaded.fields.map((f) => f.name)).toContain("WebpXmpChunk");
   });
 
-  it("parses a GIF read-only", async () => {
+  it("parses a GIF comment as a strip-only field", async () => {
     const comment = new TextEncoder().encode("Fictional GIF comment");
     const gif = new Uint8Array([
       ...new TextEncoder().encode("GIF89a"),
@@ -320,7 +321,10 @@ describe("ExifReader paths (v0.5.0)", () => {
       0x21, 0xfe, comment.length, ...comment, 0x00, 0x3b,
     ]);
     const loaded = await readMetadata(gif, "gif");
-    expect(loaded.fields.length).toBeGreaterThan(0);
+    // No image descriptor: per-file downgrade to read-only, the
+    // reader version row still shows, export refuses with reason.
+    expect(loaded.support).toBe("read-only");
+    expect(loaded.supportReason).toMatch(/no image/);
     expect(
       loaded.fields.some((field) => field.name === "GIF Version"),
     ).toBe(true);

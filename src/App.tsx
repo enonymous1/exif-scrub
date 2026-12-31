@@ -35,7 +35,6 @@ import {
   SUPPORT_PILLS,
   detectFormat,
   extensionFor,
-  supportFor,
   type ImageFormat,
 } from "./lib/format";
 import {
@@ -237,7 +236,7 @@ export default function App() {
       setCollapsedGroups(new Set());
       setAddFieldOpen(false);
       const count = metadataFields(metadata.fields).length;
-      const support = supportFor(format);
+      const support = metadata.support;
       setStatus(
         count === 0
           ? `${name} loaded. No metadata found in this file.`
@@ -457,7 +456,7 @@ export default function App() {
 
   const batchPreset: BatchPreset = preset === "custom" ? "share-safe" : preset;
   const fields = loaded?.metadata.fields ?? [];
-  const support = loaded ? supportFor(loaded.format) : null;
+  const support = loaded ? loaded.metadata.support : null;
 
   /* The one kept/removed predicate every count shares: rows, group
      pills, diff line, mobile bar, JSON report, and (inside
@@ -596,7 +595,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.2",
+      version: "0.6.3",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1336,15 +1335,21 @@ export default function App() {
                 {support === "strip-only" && (
                   <p className="export-note">
                     {FORMAT_LABELS[loaded.format]} export removes all
-                    metadata chunks and copies the image data byte for
-                    byte. Per-field editing is JPEG-only.
+                    metadata {loaded.format === "gif" ? "extension blocks" : "chunks"}{" "}
+                    and copies the image data byte for byte
+                    {loaded.format === "gif"
+                      ? ", animation timing and looping included"
+                      : ""}
+                    . Per-field editing is JPEG-only.
                   </p>
                 )}
                 {support === "read-only" && (
                   <p className="export-note">
-                    {FORMAT_LABELS[loaded.format]} is read-only here: the
-                    browser cannot rewrite it losslessly. Convert to JPEG
-                    first if you need a cleaned copy.
+                    {FORMAT_LABELS[loaded.format]} is read-only here
+                    {loaded.metadata.supportReason
+                      ? `: ${loaded.metadata.supportReason}`
+                      : ": the browser cannot rewrite it losslessly."}{" "}
+                    Convert to JPEG first if you need a cleaned copy.
                   </p>
                 )}
                 {verification && (
@@ -1598,7 +1603,13 @@ export default function App() {
                 <td>Strip EXIF/XMP chunks</td>
               </tr>
               <tr>
-                <td>HEIC / AVIF / TIFF / GIF</td>
+                <td>GIF</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Strip comment/XMP/application extensions</td>
+              </tr>
+              <tr>
+                <td>HEIC / AVIF / TIFF</td>
                 <td>Yes</td>
                 <td>No</td>
                 <td>Read-only</td>
@@ -1607,7 +1618,7 @@ export default function App() {
           </table>
           <p className="export-note">
             Exports never overwrite your original and never re-encode the
-            image: metadata segments/chunks are removed or rebuilt and the
+            image: metadata segments, chunks, and extension blocks are removed or rebuilt and the
             compressed pixel data is copied byte for byte, then verified
             by re-parsing the result.
           </p>
@@ -1731,7 +1742,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.2
+          exif-scrub v0.6.3
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

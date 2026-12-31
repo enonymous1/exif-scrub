@@ -42,6 +42,65 @@ def draw_scene(width=800, height=600):
     return img
 
 
+def sub_blocks(payload):
+    """GIF data sub-blocks: 255-byte length-prefixed runs, 0 ends."""
+    out = bytearray()
+    for start in range(0, len(payload), 255):
+        chunk = payload[start:start + 255]
+        out.append(len(chunk))
+        out.extend(chunk)
+    out.append(0)
+    return bytes(out)
+
+
+def application_extension(identifier, payload):
+    """GIF application extension: 11-byte identifier, then payload."""
+    assert len(identifier) == 11
+    return b"\x21\xff" + sub_blocks(identifier)[:-1] + sub_blocks(payload)
+
+
+def make_sample_gif():
+    """Animated fictional GIF with planted metadata extensions.
+
+    Three frames with distinct delays and an infinite NETSCAPE loop
+    (structural, must survive stripping), a comment extension from
+    Pillow, plus XMP and unknown application extensions spliced in
+    before the trailer (metadata, must be stripped).
+    """
+    frames = []
+    for index, color in enumerate([(70, 130, 200), (90, 160, 90), (220, 160, 80)]):
+        frame = Image.new("RGB", (120, 90), color)
+        draw = ImageDraw.Draw(frame)
+        draw.ellipse([20 + index * 20, 20, 60 + index * 20, 60],
+                     fill=(250, 214, 110))
+        draw.text((8, 70), "FICTIONAL", fill=(255, 255, 255))
+        frames.append(frame)
+    path = FIXTURES / "sample.gif"
+    frames[0].save(
+        path,
+        save_all=True,
+        append_images=frames[1:],
+        duration=[200, 300, 400],
+        loop=0,
+        comment=b"Fictional GIF comment",
+    )
+    data = path.read_bytes()
+    assert data[-1:] == b"\x3b"
+    xmp = (
+        b'<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        b'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        b'<rdf:Description rdf:about="" '
+        b'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        b"<dc:creator><rdf:Seq><rdf:li>Sample Photographer</rdf:li>"
+        b"</rdf:Seq></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>"
+    )
+    planted = (
+        application_extension(b"XMP DataXMP", xmp)
+        + application_extension(b"FICTIONAL01", b"Fictional unknown payload")
+    )
+    path.write_bytes(data[:-1] + planted + data[-1:])
+
+
 def main():
     scene = draw_scene()
     scene.save(FIXTURES / "sample-base.jpg", quality=90)
@@ -65,6 +124,8 @@ def main():
     # A metadata-free JPEG (the pasted-screenshot case).
     plain = Image.new("RGB", (320, 240), (240, 240, 240))
     plain.save(FIXTURES / "plain.jpg", quality=90)
+
+    make_sample_gif()
 
     print("fixtures written to", FIXTURES)
 

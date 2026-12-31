@@ -15,7 +15,9 @@ export type FormatSupport = "full" | "strip-only" | "read-only";
 
 export function supportFor(format: ImageFormat): FormatSupport {
   if (format === "jpeg") return "full";
-  if (format === "png" || format === "webp") return "strip-only";
+  if (format === "png" || format === "webp" || format === "gif") {
+    return "strip-only";
+  }
   return "read-only";
 }
 

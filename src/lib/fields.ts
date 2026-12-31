@@ -10,10 +10,20 @@ export type IfdName = "0th" | "Exif" | "GPS" | "Interop" | "1st";
 /** JPEG metadata segments that are kept or dropped as a whole. */
 export type SegmentKind = "xmp" | "iptc" | "icc" | "comment" | "other-app";
 
+/** GIF metadata extension blocks, kept or dropped as a whole. */
+export type ExtensionKind =
+  | "comment"
+  | "plain-text"
+  | "xmp"
+  | "icc"
+  | "unknown-application"
+  | "unknown-extension";
+
 export type Removal =
   | { kind: "exif-tag"; ifd: IfdName; tag: number; extraTags?: number[] }
   | { kind: "thumbnail" }
   | { kind: "segment"; segment: SegmentKind }
+  | { kind: "extension"; extension: ExtensionKind }
   /** Display-only row; its keep state mirrors the parent field. */
   | { kind: "display" };
 

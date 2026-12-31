@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-30T20:58:52.987Z",
-  "commit": "0929fb1fef530a2c7dd64c8290ccf216557807ab",
+  "generated": "2026-12-31T07:49:57.534Z",
+  "commit": "88037b1e2f1d3ac935c02a41e8e9927b8c0ab9a8",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -664,6 +664,15 @@
     },
     "pngSample": {
       "downloadFilename": "sample-photo-clean.png"
+    },
+    "gifStrip": {
+      "downloadFilename": "sample-clean.gif",
+      "decoded": {
+        "width": 120,
+        "height": 90
+      },
+      "commentGone": true,
+      "loopKept": true
     }
   }
 }

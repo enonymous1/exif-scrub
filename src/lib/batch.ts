@@ -16,7 +16,6 @@ import {
 import {
   FORMAT_LABELS,
   extensionFor,
-  supportFor,
   type FormatSupport,
   type ImageFormat,
 } from "./format";
@@ -89,7 +88,7 @@ export function summarizeBatchItem(
       orientationLoss: false,
     };
   }
-  const support = supportFor(item.format);
+  const support = item.metadata.support;
   const fields = item.metadata.fields;
   const meta = metadataFields(fields);
   const keep = keepSetForPreset(fields, preset);
@@ -110,7 +109,9 @@ export function summarizeBatchItem(
       kept: meta.length,
       risks,
       excluded: true,
-      excludeReason: `${FORMAT_LABELS[item.format]} is read-only here, so it is left out of the ZIP rather than included uncleaned.`,
+      excludeReason: item.metadata.supportReason
+        ? `${item.metadata.supportReason} This file is read-only here, so it is left out of the ZIP rather than included uncleaned.`
+        : `${FORMAT_LABELS[item.format]} is read-only here, so it is left out of the ZIP rather than included uncleaned.`,
       orientationLoss: false,
     };
   }
@@ -227,7 +228,7 @@ export function buildManifest(
     files: items.map((item) => {
       const result = byId.get(item.id);
       const fields = item.metadata ? metadataFields(item.metadata.fields) : [];
-      const support = item.metadata ? supportFor(item.format) : null;
+      const support = item.metadata ? item.metadata.support : null;
       const keep = keepSetForPreset(item.metadata?.fields ?? [], preset);
       const isKept = keptPredicate(item.metadata?.fields ?? [], keep, support ?? "full");
       return {

@@ -73,13 +73,13 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "Which photo formats can exif-scrub clean?",
     answer:
-      "JPEG gets the full treatment: view every field, choose what to keep, edit selected fields, and export. PNG and WebP can be viewed and exported with all metadata chunks stripped. HEIC, AVIF, TIFF, and GIF can be viewed but not exported: the tool has no lossless way to rewrite those containers in the browser, so it labels them read-only instead of quietly re-encoding your photo.",
+      "JPEG gets the full treatment: view every field, choose what to keep, edit selected fields, and export. PNG, WebP, and GIF can be viewed and exported with all metadata stripped: chunks for PNG and WebP, comment, XMP, and application extension blocks for GIF, with animation frames, delays, and looping preserved. HEIC, AVIF, and TIFF can be viewed but not exported: the tool has no lossless way to rewrite those containers in the browser, so it labels them read-only instead of quietly re-encoding your photo.",
   },
   {
     group: "Formats and editing",
     question: "Can I edit metadata instead of only removing it?",
     answer:
-      "Yes, for JPEG. Any field can be deleted, and a checked set of fields can be edited or added when missing: artist, copyright, image description, camera make and model, software, the three date/time fields, and GPS latitude and longitude. Values are validated before export. PNG and WebP are strip-only, and HEIC, AVIF, TIFF, and GIF are read-only.",
+      "Yes, for JPEG. Any field can be deleted, and a checked set of fields can be edited or added when missing: artist, copyright, image description, camera make and model, software, the three date/time fields, and GPS latitude and longitude. Values are validated before export. PNG, WebP, and GIF are strip-only, and HEIC, AVIF, and TIFF are read-only.",
   },
   {
     group: "Formats and editing",
@@ -97,7 +97,7 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "Why was a file left out of my batch ZIP?",
     answer:
-      "Because including it would have been dishonest. HEIC, AVIF, TIFF, and GIF are read-only here, unreadable files cannot be cleaned, and a file whose verification fails is not proven clean, so those rows are excluded with the reason shown instead of being slipped into a ZIP named cleaned as uncleaned originals. Files with no metadata are included as verified copies, so your set does not silently shrink.",
+      "Because including it would have been dishonest. HEIC, AVIF, and TIFF are read-only here, a malformed GIF whose block structure cannot be parsed safely is read-only for that file, unreadable files cannot be cleaned, and a file whose verification fails is not proven clean, so those rows are excluded with the reason shown instead of being slipped into a ZIP named cleaned as uncleaned originals. Files with no metadata are included as verified copies, so your set does not silently shrink.",
   },
   {
     group: "Presets and quality",
@@ -109,6 +109,6 @@ export const FAQ: FaqEntry[] = [
     group: "Presets and quality",
     question: "Does removing metadata reduce photo quality?",
     answer:
-      "No, because nothing is re-encoded. For JPEG, metadata segments are removed or rebuilt and the compressed pixel data is copied byte for byte. For PNG and WebP, metadata chunks are removed and the image data is untouched. After every export the tool re-parses the result and checks that removed fields are gone, kept fields are present, and the pixel data is identical to the original.",
+      "No, because nothing is re-encoded. For JPEG, metadata segments are removed or rebuilt and the compressed pixel data is copied byte for byte. For PNG and WebP, metadata chunks are removed and the image data is untouched. For GIF, metadata extension blocks are removed and the image data, frame delays, and loop count are untouched. After every export the tool re-parses the result and checks that removed fields are gone, kept fields are present, and the pixel data is identical to the original.",
   },
 ];

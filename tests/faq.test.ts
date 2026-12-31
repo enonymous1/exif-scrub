@@ -61,7 +61,8 @@ describe("FAQ section (v0.5.13)", () => {
     expect(supportFor("jpeg")).toBe("full");
     expect(supportFor("png")).toBe("strip-only");
     expect(supportFor("webp")).toBe("strip-only");
-    for (const format of ["heic", "avif", "tiff", "gif"] as const) {
+    expect(supportFor("gif")).toBe("strip-only");
+    for (const format of ["heic", "avif", "tiff"] as const) {
       expect(supportFor(format)).toBe("read-only");
     }
     const answer = FAQ.find((entry) =>
@@ -72,7 +73,8 @@ describe("FAQ section (v0.5.13)", () => {
     }
     expect(answer).toContain("read-only");
     // The visible matrix tells the same story, GIF included.
-    expect(read("src/App.tsx")).toContain("HEIC / AVIF / TIFF / GIF");
+    expect(read("src/App.tsx")).toContain("HEIC / AVIF / TIFF");
+    expect(read("src/App.tsx")).toContain("Strip comment/XMP/application extensions");
   });
 
   it("preset and edit answers match shipped presets and editable fields", () => {
