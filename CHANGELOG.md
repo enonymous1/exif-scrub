@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.6.6 - 2026-12-31
+
+- PNG moves from strip-only to full (format coverage plan phase 2,
+  PNG half; WebP and GIF stay strip-only). The EXIF writer gains a
+  bare-TIFF serialize option with a caller-set size limit; the
+  JPEG path is byte-identical. PNG field listing comes from the
+  chunk parse: eXIf tags exactly like JPEG (same ids, editable
+  whitelist, GPS folding, unknown tags byte-for-byte), one parent
+  field per text chunk keyed by keyword with duplicates listed
+  separately, XMP iTXt and iCCP parents with display children,
+  tIME, and unknown ancillary chunks as medium-risk fields.
+  Share-safe now keeps low-risk PNG fields and the iCCP profile
+  instead of stripping them; Edit only keeps unknown chunks
+  byte-for-byte and with no edits reproduces the file exactly.
+  zTXt and compressed iTXt values inflate for display via
+  DecompressionStream with a chunk-present fallback; kept chunks
+  are never recompressed, and only tEXt/iTXt Author, Copyright,
+  Description, Software, and Creation Time keywords are editable,
+  validated like the EXIF whitelist (Latin-1 limit stated for
+  tEXt). APNG acTL/fcTL/fdAT stay structural with the frame count
+  as a File fact. Export keeps a single eXIf before IDAT, CRCs
+  valid, IDAT/fdAT byte-identical, verified by re-parsing with
+  duplicate-aware counts so the diff line and verification panel
+  agree. Duplicate eXIf/tIME/iCCP chunks warn and export keeps
+  the first; a malformed PNG downgrades to read-only for that
+  file with the reason. The PNG sample now plants bare-TIFF eXIf
+  (it previously carried a JPEG-style prefix) and demonstrates
+  the full path. Dropzone pills regroup to JPEG, PNG view, edit,
+  export; matrix, FAQ, structured data, batch, and the Formats
+  footer follow `supportFor`. Fixtures extended synthetic only:
+  duplicate Author, zTXt, iTXt Description and XMP, tIME, iCCP,
+  unknown ancillary, eXIf with GPS and exposure, plus an APNG
+  variant. Screenshot set stays 40, refreshed.
+
 ## v0.6.5 - 2026-12-31
 
 - File format markers join the history timeline (timeline

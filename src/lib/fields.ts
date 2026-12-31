@@ -24,6 +24,20 @@ export type Removal =
   | { kind: "thumbnail" }
   | { kind: "segment"; segment: SegmentKind }
   | { kind: "extension"; extension: ExtensionKind }
+  /**
+   * PNG chunk parent, kept or dropped as a whole. `index` is the
+   * chunk position in the loaded file; `identity` is the stable
+   * re-parse key (type plus keyword) verification counts by, so
+   * duplicate keywords stay separate fields without renumbering
+   * breaking the removed/kept counts.
+   */
+  | {
+      kind: "chunk";
+      chunkType: string;
+      index: number;
+      identity: string;
+      keyword?: string;
+    }
   /** Display-only row; its keep state mirrors the parent field. */
   | { kind: "display" };
 
@@ -266,11 +280,11 @@ export function groupFor(name: string, sourceGroup: string): string {
   ) {
     return "Camera & identity";
   }
-  if (/^(DateTime|CreateDate|ModifyDate)/.test(name) || ["Software", "ProcessingSoftware"].includes(name)) {
+  if (/^(DateTime|CreateDate|ModifyDate)/.test(name) || ["Software", "ProcessingSoftware", "Creation Time"].includes(name)) {
     return "Dates & software";
   }
   if (
-    ["ImageDescription", "UserComment", "DocumentName", "XPComment", "XPTitle", "XPSubject", "XPKeywords", "parameters", "Comment", "Description"].includes(name)
+    ["ImageDescription", "UserComment", "DocumentName", "XPComment", "XPTitle", "XPSubject", "XPKeywords", "parameters", "Comment", "Description", "Title", "Subject", "Keywords"].includes(name)
   ) {
     return "Description & rights";
   }
@@ -517,8 +531,43 @@ export function editableDefForKey(key: string): EditableDef | undefined {
   return EDITABLE_FIELDS.find((def) => def.key === key);
 }
 
+/**
+ * PNG text keywords that may be edited, mapped explicitly (never
+ * name-guessed) to the same validation kinds as the EXIF whitelist.
+ * Only tEXt and iTXt chunks are editable; zTXt stays keep-or-drop
+ * so a kept compressed chunk is never recompressed.
+ */
+export interface TextEditDef {
+  keyword: string;
+  label: string;
+  kind: EditableKind;
+  hint: string;
+}
+
+export const PNG_TEXT_EDITABLE: Record<string, TextEditDef> = {
+  Author: { keyword: "Author", label: "Author", kind: "text", hint: "Photographer name" },
+  Copyright: { keyword: "Copyright", label: "Copyright", kind: "text", hint: "Copyright notice" },
+  Description: { keyword: "Description", label: "Description", kind: "text", hint: "Caption stored in the file" },
+  Software: { keyword: "Software", label: "Software", kind: "text", hint: "Editing software" },
+  "Creation Time": {
+    keyword: "Creation Time",
+    label: "Creation Time",
+    kind: "datetime",
+    hint: "YYYY:MM:DD HH:MM:SS",
+  },
+};
+
+export function textEditDefForKeyword(
+  keyword: string | undefined,
+): TextEditDef | undefined {
+  return keyword ? PNG_TEXT_EDITABLE[keyword] : undefined;
+}
+
 /** Validate one edited value. Returns an error message or null. */
-export function validateEdit(def: EditableDef, value: string): string | null {
+export function validateEdit(
+  def: Pick<EditableDef, "kind">,
+  value: string,
+): string | null {
   const trimmed = value.trim();
   if (trimmed === "") return null; // empty edit = no change / clear pending add
   if (def.kind === "text") {
@@ -548,6 +597,23 @@ export function validateEdit(def: EditableDef, value: string): string | null {
   if (!Number.isFinite(num)) return "Enter a decimal number.";
   if (def.kind === "latitude" && (num < -90 || num > 90)) return "Latitude runs -90 to 90.";
   if (def.kind === "longitude" && (num < -180 || num > 180)) return "Longitude runs -180 to 180.";
+  return null;
+}
+
+/**
+ * Validate a PNG text edit: the shared kind rules plus the tEXt
+ * Latin-1 limit (iTXt is UTF-8 and has no such limit).
+ */
+export function validateTextEdit(
+  def: TextEditDef,
+  chunkType: string,
+  value: string,
+): string | null {
+  const error = validateEdit(def, value);
+  if (error) return error;
+  if (chunkType === "tEXt" && /[^\u0000-\u00ff]/.test(value.trim())) {
+    return "This tEXt chunk is Latin-1 and cannot hold that character.";
+  }
   return null;
 }
 

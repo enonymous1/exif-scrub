@@ -108,14 +108,47 @@ def main():
     thumb = draw_scene(160, 120)
     thumb.save(FIXTURES / "sample-thumb.jpg", quality=80)
 
-    # PNG with text chunks (author/software/comment) to strip.
+    # PNG with the full metadata spread (v0.6.6): duplicate Author
+    # text chunks, editable iTXt Description, compressed zTXt, and
+    # an XMP iTXt packet. The Node injector adds eXIf, tIME, iCCP,
+    # and an unknown ancillary chunk.
     png = draw_scene(400, 300)
     info = PngImagePlugin.PngInfo()
     info.add_text("Author", "Sample Photographer")
+    info.add_text("Author", "Second Sample Author")
     info.add_text("Software", "Sample Editor 1.0")
     info.add_text("Comment", "Fictional PNG comment")
     info.add_text("Creation Time", "2026:01:02 03:04:05")
+    info.add_itxt("Description", "Fictional PNG description")
+    info.add_text("Warning", "Fictional compressed warning", zip=True)
+    info.add_itxt(
+        "XML:com.adobe.xmp",
+        "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
+        "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+        "<rdf:Description rdf:about=\"\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:creator><rdf:Seq><rdf:li>Sample Photographer</rdf:li>"
+        "</rdf:Seq></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta>",
+    )
     png.save(FIXTURES / "sample.png", pnginfo=info)
+
+    # APNG variant: three frames, structural acTL/fcTL/fdAT chunks
+    # the export must preserve; injector plants Author text + eXIf.
+    frames = []
+    for index, color in enumerate([(70, 130, 200), (90, 160, 90), (220, 160, 80)]):
+        frame = Image.new("RGB", (120, 90), color)
+        draw = ImageDraw.Draw(frame)
+        draw.ellipse([20 + index * 20, 20, 60 + index * 20, 60],
+                     fill=(250, 214, 110))
+        draw.text((8, 70), "FICTIONAL", fill=(255, 255, 255))
+        frames.append(frame)
+    frames[0].save(
+        FIXTURES / "sample-apng.png",
+        save_all=True,
+        append_images=frames[1:],
+        duration=[200, 300, 400],
+        loop=0,
+    )
 
     # WebP base; EXIF injected by the Node script (chunk surgery).
     webp = draw_scene(400, 300)

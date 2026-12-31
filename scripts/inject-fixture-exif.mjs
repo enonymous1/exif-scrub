@@ -4,10 +4,14 @@
  *  - tests/fixtures/sample.jpg  EXIF (GPS at Null Island 0,0, fictional
  *    serials, artist, exposure) + XMP packet + JPEG comment + thumbnail
  *  - tests/fixtures/sample.webp EXIF chunk (VP8X flags fixed up)
+ *  - tests/fixtures/sample.png  eXIf (bare TIFF), tIME, iCCP, and an
+ *    unknown ancillary chunk before IDAT
+ *  - tests/fixtures/sample-apng.png Author text + eXIf before IDAT
  *
  * Every value is obviously fictional. Run via: npm run fixtures
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 // The in-repo writer is TypeScript; Node >= 22.18 strips types on
@@ -189,5 +193,134 @@ function makeSampleWebp() {
   console.log(`sample.webp ${out.length} B`);
 }
 
+/* Local PNG chunk helpers: pngwebp.ts imports extensionless paths
+   Node type-stripping cannot resolve, so the fixture script keeps
+   its own minimal builder (CRC via node:zlib). */
+function buildPngChunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, "ascii");
+  Buffer.from(data).copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)) >>> 0, 8 + data.length);
+  return out;
+}
+
+function parsePngChunks(png) {
+  const chunks = [];
+  let pos = 8;
+  while (pos + 8 <= png.length) {
+    const length = png.readUInt32BE(pos);
+    const type = png.toString("ascii", pos + 4, pos + 8);
+    chunks.push({ type, start: pos, end: pos + 12 + length });
+    pos += 12 + length;
+    if (type === "IEND") break;
+  }
+  return chunks;
+}
+
+/** Small fictional EXIF for PNG eXIf: identity + GPS + low-risk exposure. */
+function fictionalPngExif() {
+  const parsed = {
+    ifds: new Map([
+      [
+        "0th",
+        [
+          asciiEntry(271, "SampleCam"),
+          asciiEntry(315, "Sample Photographer"),
+          asciiEntry(306, "2026:01:02 03:04:05"),
+          shortEntry(274, 1),
+        ],
+      ],
+      [
+        "Exif",
+        [
+          asciiEntry(36867, "2026:01:02 03:04:05"),
+          rationalEntry(33434, [1, 125]),
+          rationalEntry(33437, [28, 10]),
+          shortEntry(34855, 200),
+        ],
+      ],
+      [
+        "GPS",
+        [
+          byteEntry(0, [2, 3, 0, 0]),
+          asciiEntry(1, "N"),
+          rationalEntry(2, [[0, 1], [0, 1], [0, 1]]),
+          asciiEntry(3, "E"),
+          rationalEntry(4, [[0, 1], [0, 1], [0, 1]]),
+        ],
+      ],
+    ]),
+    thumbnail: null,
+  };
+  // PNG eXIf holds bare TIFF, no "Exif\0\0" prefix.
+  const payload = serializeExif(parsed, { bare: true });
+  if (!payload) throw new Error("fixture PNG EXIF serialization failed");
+  return payload;
+}
+
+function insertBeforeIdat(png, planted) {
+  const chunks = parsePngChunks(png);
+  const idat = chunks.find((chunk) => chunk.type === "IDAT");
+  if (!idat) throw new Error("PNG fixture has no IDAT chunk");
+  return Buffer.concat([
+    png.subarray(0, idat.start),
+    ...planted.map((chunk) => Buffer.from(chunk)),
+    png.subarray(idat.start),
+  ]);
+}
+
+function makeSamplePng() {
+  const base = readFileSync(join(FIXTURES, "sample.png"));
+  const encoder = new TextEncoder();
+  // Minimal fictional ICC profile: 128-byte header, no tags.
+  const profile = Buffer.alloc(132);
+  profile.writeUInt32BE(132, 0);
+  profile.write("acsp", 36, "ascii");
+  const iccp = buildPngChunk(
+    "iCCP",
+    Buffer.concat([
+      Buffer.from("Fictional sRGB\0\0", "latin1"),
+      deflateSync(profile),
+    ]),
+  );
+  const time = buildPngChunk(
+    "tIME",
+    new Uint8Array([0x07, 0xea, 1, 2, 3, 4, 5]),
+  );
+  const unknown = buildPngChunk(
+    "prVt",
+    encoder.encode("Fictional private chunk payload"),
+  );
+  const out = insertBeforeIdat(base, [
+    buildPngChunk("eXIf", fictionalPngExif()),
+    iccp,
+    time,
+    unknown,
+  ]);
+  writeFileSync(join(FIXTURES, "sample.png"), out);
+  console.log(`sample.png ${out.length} B`);
+}
+
+function makeSampleApng() {
+  const base = readFileSync(join(FIXTURES, "sample-apng.png"));
+  const encoder = new TextEncoder();
+  const author = buildPngChunk(
+    "tEXt",
+    Buffer.concat([
+      Buffer.from("Author\0", "latin1"),
+      encoder.encode("Sample Photographer"),
+    ]),
+  );
+  const out = insertBeforeIdat(base, [
+    author,
+    buildPngChunk("eXIf", fictionalPngExif()),
+  ]);
+  writeFileSync(join(FIXTURES, "sample-apng.png"), out);
+  console.log(`sample-apng.png ${out.length} B`);
+}
+
 makeSampleJpeg();
 makeSampleWebp();
+makeSamplePng();
+makeSampleApng();

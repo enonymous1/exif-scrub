@@ -1000,7 +1000,7 @@ export const CONCERNS: Concern[] = [
     body: "Image generators commonly write the full prompt and settings into PNG text chunks or EXIF user comments. Sharing the file shares the prompt, including anything personal typed into it.",
     risk: "Medium risk",
     glyph: "prompt",
-    mitigation: "PNG strip-all export removes text and eXIf chunks losslessly.",
+    mitigation: "Share-safe and Strip everything remove PNG text and eXIf chunks losslessly, per field.",
     sourceIds: ["png-spec"],
   },
   {

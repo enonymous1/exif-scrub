@@ -22,10 +22,12 @@ import {
   groupRemovalSummary,
   editableDefForKey,
   keepSetForPreset,
+  textEditDefForKeyword,
   keptPredicate,
   metadataFields,
   riskCounts,
   validateEdit,
+  validateTextEdit,
   type MetaField,
   type Preset,
   type Risk,
@@ -479,13 +481,28 @@ export default function App() {
   const editErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     for (const [key, value] of Object.entries(edits)) {
+      if (value.trim() === "") continue;
       const def = editableDefForKey(key);
-      if (!def || value.trim() === "") continue;
-      const error = validateEdit(def, value);
-      if (error) errors[key] = error;
+      if (def) {
+        const error = validateEdit(def, value);
+        if (error) errors[key] = error;
+        continue;
+      }
+      const field = fields.find((candidate) => candidate.id === key);
+      if (field?.removal.kind === "chunk") {
+        const textDef = textEditDefForKeyword(field.removal.keyword);
+        if (textDef) {
+          const error = validateTextEdit(
+            textDef,
+            field.removal.chunkType,
+            value,
+          );
+          if (error) errors[key] = error;
+        }
+      }
     }
     return errors;
-  }, [edits]);
+  }, [edits, fields]);
 
   const orientationField = fields.find((field) => field.name === "Orientation");
   const orientationWarning =
@@ -596,7 +613,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.5",
+      version: "0.6.6",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1097,7 +1114,7 @@ export default function App() {
                   )}
                   <span className="sample-button-text">
                     <strong>PNG sample</strong>
-                    <span>view and strip</span>
+                    <span>view, edit, export</span>
                   </span>
                 </button>
                 {(loaded || batchItems) && (
@@ -1276,7 +1293,7 @@ export default function App() {
                       {metadataCount} metadata fields · {counts.high} high ·{" "}
                       {counts.medium} medium · {counts.low} low risk
                       {support === "full" && detailRowCount > 0
-                        ? ` · ${detailRowCount} detail rows under segment parents`
+                        ? ` · ${detailRowCount} detail rows under parent blocks`
                         : ""}
                     </dd>
                   </div>
@@ -1341,7 +1358,7 @@ export default function App() {
                     {loaded.format === "gif"
                       ? ", animation timing and looping included"
                       : ""}
-                    . Per-field editing is JPEG-only.
+                    . Per-field editing is available for JPEG and PNG.
                   </p>
                 )}
                 {support === "read-only" && (
@@ -1646,7 +1663,7 @@ export default function App() {
             <a href="https://github.com/mattiasw/ExifReader" target="_blank" rel="noopener noreferrer">
               ExifReader
             </a>{" "}
-            for reading; JPEG EXIF writing is done by the project&apos;s
+            for reading; EXIF writing is done by the project&apos;s
             own raw-entry writer. Source on{" "}
             <a href="https://github.com/enonymous1/exif-scrub" target="_blank" rel="noopener noreferrer">
               GitHub
@@ -1730,7 +1747,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.5
+          exif-scrub v0.6.6
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab
@@ -1816,7 +1833,12 @@ function FieldRow({
   onToggle: () => void;
   onEdit: (value: string) => void;
 }) {
-  const def = field.editableKey ? editableDefForKey(field.editableKey) : undefined;
+  const def = field.editableKey
+    ? (editableDefForKey(field.editableKey) ??
+      (field.removal.kind === "chunk"
+        ? textEditDefForKeyword(field.removal.keyword)
+        : undefined))
+    : undefined;
   const isDisplay = field.removal.kind === "display";
   return (
     <li className={kept ? "field-row" : "field-row removed"}>

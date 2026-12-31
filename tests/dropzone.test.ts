@@ -37,8 +37,8 @@ describe("dropzone support pills (v0.6.2)", () => {
       ["avif", "gif", "heic", "jpeg", "png", "tiff", "webp"].sort(),
     );
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toEqual([
-      "JPEG: view, edit, export",
-      "PNG, WebP, GIF: view and strip",
+      "JPEG, PNG: view, edit, export",
+      "WebP, GIF: view and strip",
       "HEIC/HEIF, AVIF, TIFF: view only",
     ]);
   });
@@ -78,7 +78,7 @@ describe("dropzone support pills (v0.6.2)", () => {
   });
 });
 
-describe("PNG sample (v0.6.2)", () => {
+describe("PNG sample (v0.6.2, full since v0.6.6)", () => {
   it("buildPngChunk writes length, type, data, and a valid CRC", () => {
     const chunk = buildPngChunk("tEXt", new TextEncoder().encode("Author\0Sample"));
     const parsed = parsePngChunks(
@@ -95,7 +95,7 @@ describe("PNG sample (v0.6.2)", () => {
     expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
   });
 
-  it("plants text chunks and eXIf that read, strip, and verify", async () => {
+  it("plants text chunks and bare-TIFF eXIf that read, export, and verify", async () => {
     const base = fixture("sample.png");
     const sample = injectPngSampleMetadata(base);
     const types = pngChunkTypes(sample);

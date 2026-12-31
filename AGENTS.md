@@ -34,7 +34,10 @@ Always:
 - Preserve the disclosed limitations in UI and README: MakerNote
   internal offsets may not line up after a rewrite. WebP EXIF and
   XMP are both displayed (ExifReader since v0.5.0) and removed on
-  export. Unknown EXIF tags are preserved byte-for-byte
+  export; WebP and GIF stay strip-only. PNG is full since v0.6.6:
+  eXIf rebuilt as bare TIFF before IDAT, text/XMP/tIME/iCCP and
+  unknown ancillary chunks are per-field parents, kept chunks copy
+  byte-for-byte. Unknown EXIF tags are preserved byte-for-byte
   when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the
   `.view-stack` wrapper; `[hidden]` must keep winning over it.

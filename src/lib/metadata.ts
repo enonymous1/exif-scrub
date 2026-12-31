@@ -38,7 +38,9 @@ import {
   labelFor,
   metadataFields,
   segmentFieldId,
+  textEditDefForKeyword,
   validateEdit,
+  validateTextEdit,
   type ExtensionKind,
   type IfdName,
   type MetaField,
@@ -62,12 +64,20 @@ import {
   spliceJpeg,
 } from "./jpeg";
 import {
+  buildPngChunk,
+  buildPngTextChunk,
+  inflatePngText,
   parsePngChunks,
+  parsePngTextChunk,
   parseWebpChunks,
+  pngChunkCrcValid,
+  pngChunkRole,
+  pngFrameCount,
   pngImageBytes,
-  stripPngMetadata,
+  rebuildPng,
   stripWebpMetadata,
   webpImageBytes,
+  type PngChunk,
 } from "./pngwebp";
 
 export interface LoadedMetadata {
@@ -81,7 +91,7 @@ export interface LoadedMetadata {
    */
   support: FormatSupport;
   supportReason: string | null;
-  /** Raw-entry EXIF parse for JPEG (null when no EXIF segment). */
+  /** Raw-entry EXIF parse for JPEG/PNG (null when no EXIF block). */
   parsedExif: ParsedExif | null;
   unknownTags: Array<{ ifd: IfdName; tag: number }>;
 }
@@ -113,7 +123,7 @@ const POINTER_TAGS = new Set([34665, 34853, 40965]);
 /** GPS ref tags folded into their coordinate/altitude fields. */
 const FOLDED_GPS_TAGS: Record<number, number> = { 1: 2, 3: 4, 5: 6 };
 
-function jpegExifFields(
+function exifFields(
   parsed: ParsedExif,
   output: ReaderOutput,
 ): MetaField[] {
@@ -246,6 +256,38 @@ function childFields(
   return fields;
 }
 
+/** Human-meaningful ICC children plus a summary row for the rest. */
+function iccChildFields(output: ReaderOutput, parentId: string): MetaField[] {
+  const all = childFields(output, ["icc"], "Color profile", parentId, 200);
+  const children = all
+    .filter((child) =>
+      [
+        "ICC Description",
+        "ICC Copyright",
+        "ICC Device Model Description",
+        "ICC Device Manufacturer for Display",
+        "ICC Viewing Conditions Description",
+        "Technology",
+        "Profile/Device class",
+      ].includes(child.name),
+    )
+    .slice(0, 8);
+  if (all.length > children.length) {
+    children.push({
+      id: `${parentId}:summary`,
+      group: "Color profile",
+      name: "ICCProfileTags",
+      label: "Other profile tags",
+      value: `${all.length - children.length} color curve/matrix tags`,
+      risk: "low",
+      riskReason: "Color profile internals; removing the profile can shift colors.",
+      removal: { kind: "display" },
+      parentId,
+    });
+  }
+  return children;
+}
+
 function segmentFields(
   bytes: Uint8Array,
   output: ReaderOutput,
@@ -266,36 +308,7 @@ function segmentFields(
     let children: MetaField[] = [];
     if (kind === "xmp") children = childFields(output, ["xmp"], "XMP", parentId, 60);
     if (kind === "iptc") children = childFields(output, ["iptc"], "IPTC", parentId, 60);
-    if (kind === "icc") {
-      // ICC profiles carry dozens of curve/matrix tags; show the
-      // human-meaningful ones and summarize the rest.
-      const all = childFields(output, ["icc"], "Color profile", parentId, 200);
-      const interesting = all.filter((child) =>
-        [
-          "ICC Description",
-          "ICC Copyright",
-          "ICC Device Model Description",
-          "ICC Device Manufacturer for Display",
-          "ICC Viewing Conditions Description",
-          "Technology",
-          "Profile/Device class",
-        ].includes(child.name),
-      );
-      children = interesting.slice(0, 8);
-      if (all.length > children.length) {
-        children.push({
-          id: `${parentId}:summary`,
-          group: "Color profile",
-          name: "ICCProfileTags",
-          label: "Other profile tags",
-          value: `${all.length - children.length} color curve/matrix tags`,
-          risk: "low",
-          riskReason: "Color profile internals; removing the profile can shift colors.",
-          removal: { kind: "display" },
-          parentId,
-        });
-      }
-    }
+    if (kind === "icc") children = iccChildFields(output, parentId);
     if (kind === "comment") {
       const text = matching
         .map((segment) =>
@@ -558,6 +571,298 @@ function gifFields(bytes: Uint8Array): MetaField[] {
   return fields;
 }
 
+const PNG_COLOR_TYPES: Record<number, string> = {
+  0: "Grayscale",
+  2: "RGB",
+  3: "Palette",
+  4: "Grayscale with alpha",
+  6: "RGB with alpha",
+};
+
+/**
+ * PNG fields from our own chunk parse (v0.6.6 full support): EXIF
+ * tags from the eXIf bare-TIFF block exactly like JPEG, one parent
+ * field per text/tIME/iCCP/unknown ancillary chunk (duplicates
+ * listed separately), XMP and ICC display children under their
+ * parents, and File facts including the APNG frame count.
+ * Structural and rendering chunks are never listed.
+ */
+async function pngFields(
+  bytes: Uint8Array,
+  output: ReaderOutput,
+  warnings: string[],
+): Promise<{
+  fields: MetaField[];
+  parsedExif: ParsedExif | null;
+  unknownTags: LoadedMetadata["unknownTags"];
+}> {
+  const chunks = parsePngChunks(bytes);
+  const fields: MetaField[] = [];
+  let parsedExif: ParsedExif | null = null;
+  const unknownTags: LoadedMetadata["unknownTags"] = [];
+  const occurrences = new Map<string, number>();
+  const seenSingletons = new Set<string>();
+  const duplicateSingletons: string[] = [];
+  const badCrc: string[] = [];
+
+  const ihdr = chunks[0];
+  if (ihdr && ihdr.type === "IHDR" && ihdr.dataEnd - ihdr.dataStart >= 10) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const fileFact = (name: string, label: string, value: string): MetaField => ({
+      id: `png:file:${name}`,
+      group: "File",
+      name,
+      label,
+      value,
+      risk: "low",
+      riskReason: "Basic file facts.",
+      removal: { kind: "display" },
+    });
+    fields.push(
+      fileFact(
+        "PngDimensions",
+        "Dimensions",
+        `${view.getUint32(ihdr.dataStart, false)} × ${view.getUint32(ihdr.dataStart + 4, false)}`,
+      ),
+      fileFact("PngBitDepth", "Bit depth", String(bytes[ihdr.dataStart + 8] ?? "")),
+      fileFact(
+        "PngColorType",
+        "Color type",
+        PNG_COLOR_TYPES[bytes[ihdr.dataStart + 9] ?? -1] ??
+          String(bytes[ihdr.dataStart + 9] ?? ""),
+      ),
+    );
+    const frames = pngFrameCount(bytes);
+    if (frames !== null) {
+      fields.push(fileFact("PngFrameCount", "Frame count", String(frames)));
+    }
+  }
+
+  const chunkField = (
+    chunk: PngChunk,
+    index: number,
+    identity: string,
+    keyword: string | undefined,
+  ): { id: string; removal: MetaField["removal"] } => {
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    return {
+      id: `png:chunk:${identity}:${occurrence}`,
+      removal: {
+        kind: "chunk",
+        chunkType: chunk.type,
+        index,
+        identity,
+        ...(keyword !== undefined ? { keyword } : {}),
+      },
+    };
+  };
+
+  for (const [index, chunk] of chunks.entries()) {
+    const role = pngChunkRole(chunk.type);
+    if (role === "structural") continue;
+    if (!pngChunkCrcValid(bytes, chunk) && !badCrc.includes(chunk.type)) {
+      badCrc.push(chunk.type);
+    }
+    // PNG allows one eXIf, tIME, and iCCP; extras are invalid and
+    // are dropped on export, stated here instead of listed as
+    // keepable fields the export would not honor.
+    if (role === "exif" || role === "time" || role === "icc") {
+      if (seenSingletons.has(chunk.type)) {
+        duplicateSingletons.push(chunk.type);
+        continue;
+      }
+      seenSingletons.add(chunk.type);
+    }
+    const size = formatBytes(chunk.dataEnd - chunk.dataStart);
+
+    if (role === "exif") {
+      try {
+        parsedExif = parseExifEntries(
+          bytes.subarray(chunk.dataStart, chunk.dataEnd),
+        );
+      } catch {
+        warnings.push(
+          "The eXIf chunk could not be parsed by the writer; it is listed as one high-risk field, kept byte-for-byte or removed whole.",
+        );
+        const { id, removal } = chunkField(chunk, index, "eXIf", undefined);
+        fields.push({
+          id,
+          group: "Other metadata",
+          name: "PngExifChunk",
+          label: "PNG eXIf chunk (unparseable)",
+          value: `${size}; kept or removed as a whole`,
+          risk: "high",
+          riskReason:
+            "Unparseable EXIF block; its contents are unknown and may include location.",
+          removal,
+        });
+        continue;
+      }
+      for (const ifd of ["0th", "Exif", "GPS", "Interop"] as IfdName[]) {
+        for (const entry of parsedExif.ifds.get(ifd) ?? []) {
+          if (tagName(ifd, entry.tag) === undefined) {
+            unknownTags.push({ ifd, tag: entry.tag });
+          }
+        }
+      }
+      fields.push(...exifFields(parsedExif, output));
+      continue;
+    }
+
+    if (role === "text") {
+      const text = parsePngTextChunk(bytes, chunk);
+      if (!text) {
+        const { id, removal } = chunkField(
+          chunk,
+          index,
+          `${chunk.type}:malformed`,
+          undefined,
+        );
+        fields.push({
+          id,
+          group: "Other metadata",
+          name: `PngChunk${chunk.type}`,
+          label: `PNG ${chunk.type} chunk (malformed)`,
+          value: `${size}; kept or removed as a whole`,
+          risk: "medium",
+          riskReason: "Malformed text chunk; its contents are unknown.",
+          removal,
+        });
+        continue;
+      }
+      const identity = `${chunk.type}:${text.keyword}`;
+      const { id, removal } = chunkField(chunk, index, identity, text.keyword);
+      if (text.keyword === "XML:com.adobe.xmp") {
+        const children = childFields(output, ["xmp"], "XMP", id, 60);
+        const risk = children.some((child) => child.risk === "high")
+          ? "high"
+          : "medium";
+        fields.push({
+          id,
+          group: "XMP",
+          name: "XMPPacket",
+          label: "XMP packet",
+          value: `${chunk.type} chunk, ${size}; kept or removed as a whole`,
+          risk,
+          riskReason:
+            "Metadata block removed or kept as a whole; fields below show what is inside.",
+          removal,
+        });
+        fields.push(...children);
+        continue;
+      }
+      let value = text.value;
+      if (value === null) value = await inflatePngText(bytes, chunk);
+      const display =
+        value === null
+          ? "(compressed text chunk; value not shown in this browser)"
+          : value.length > 240
+            ? `${value.slice(0, 240)}…`
+            : value;
+      const group = groupFor(text.keyword, "ihdr");
+      const { risk, reason } = classifyField(text.keyword, group);
+      const field: MetaField = {
+        id,
+        group,
+        name: text.keyword,
+        label: text.keyword,
+        value: display,
+        risk,
+        riskReason: reason,
+        removal,
+      };
+      if (
+        textEditDefForKeyword(text.keyword) &&
+        (chunk.type === "tEXt" || chunk.type === "iTXt")
+      ) {
+        field.editableKey = id;
+      }
+      fields.push(field);
+      continue;
+    }
+
+    if (role === "time") {
+      const { id, removal } = chunkField(chunk, index, "tIME", undefined);
+      const d = bytes.subarray(chunk.dataStart, chunk.dataEnd);
+      const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+      const value =
+        d.length >= 7
+          ? `${view.getUint16(0, false)}-${String(d[2]).padStart(2, "0")}-${String(d[3]).padStart(2, "0")} ${String(d[4]).padStart(2, "0")}:${String(d[5]).padStart(2, "0")}:${String(d[6]).padStart(2, "0")} UTC`
+          : size;
+      fields.push({
+        id,
+        group: "Dates & software",
+        name: "PngTime",
+        label: "PNG modification time",
+        value,
+        risk: "medium",
+        riskReason: "Exact timestamps reveal when you were somewhere.",
+        removal,
+      });
+      continue;
+    }
+
+    if (role === "icc") {
+      const { id, removal } = chunkField(chunk, index, "iCCP", undefined);
+      const data = bytes.subarray(chunk.dataStart, chunk.dataEnd);
+      const nul = data.indexOf(0);
+      const profileName =
+        nul > 0
+          ? new TextDecoder("utf-8", { fatal: false }).decode(data.subarray(0, nul))
+          : "";
+      fields.push({
+        id,
+        group: "Color profile",
+        name: "ICCProfile",
+        label: "ICC color profile",
+        value: `${profileName ? `${profileName}, ` : ""}${size}; kept or removed as a whole`,
+        risk: "low",
+        riskReason: "Color profile; removing it can shift colors.",
+        removal,
+      });
+      fields.push(...iccChildFields(output, id));
+      continue;
+    }
+
+    // Unknown ancillary chunk: listed, medium, byte-for-byte when
+    // kept. Edit only is truly lossless on PNG, not strip in
+    // disguise; Share-safe drops these.
+    const { id, removal } = chunkField(chunk, index, chunk.type, undefined);
+    fields.push({
+      id,
+      group: "Other metadata",
+      name: `PngChunk${chunk.type}`,
+      label:
+        chunk.type === "caBX"
+          ? "PNG caBX chunk (C2PA)"
+          : `PNG ${chunk.type} chunk`,
+      value: `${size}; kept byte-for-byte or removed as a whole`,
+      risk: "medium",
+      riskReason:
+        "Unrecognized ancillary chunk; its contents are unknown, so Share-safe removes it. Keeping it copies it byte-for-byte.",
+      removal,
+    });
+  }
+
+  if (unknownTags.length > 0) {
+    warnings.push(
+      `${unknownTags.length} EXIF tag(s) are not recognized. They are listed as medium-risk fields; Share-safe removes them, and keeping one preserves it byte-for-byte.`,
+    );
+  }
+  if (duplicateSingletons.length > 0) {
+    warnings.push(
+      `This PNG carries duplicate ${[...new Set(duplicateSingletons)].join(", ")} chunks, which the PNG spec does not allow. Export keeps the first and removes the duplicates.`,
+    );
+  }
+  if (badCrc.length > 0) {
+    warnings.push(
+      `Chunk CRC check failed for: ${badCrc.join(", ")}. Kept chunks copy byte-for-byte, CRC included; rebuilt chunks get a fresh CRC.`,
+    );
+  }
+  return { fields, parsedExif, unknownTags };
+}
+
 export async function readMetadata(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -604,7 +909,7 @@ export async function readMetadata(
       warnings.push("The JPEG segment structure is corrupt; segment metadata could not be listed.");
     }
     const fields = [
-      ...(parsedExif ? jpegExifFields(parsedExif, output) : []),
+      ...(parsedExif ? exifFields(parsedExif, output) : []),
       ...segments,
     ];
     return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif, unknownTags };
@@ -612,24 +917,40 @@ export async function readMetadata(
 
   if (format === "png") {
     const output = await parseWithReader(bytes, format);
-    const fields = displayFields(output, "png");
-    const chunkTypes = parsePngChunks(bytes).map((chunk) => chunk.type);
-    const metadataChunks = [...new Set(chunkTypes)].filter((type) =>
-      ["tEXt", "zTXt", "iTXt", "eXIf", "tIME", "caBX"].includes(type),
-    );
-    for (const type of metadataChunks) {
-      fields.push({
-        id: `png:chunk:${type}`,
-        group: "Other metadata",
-        name: `PngChunk${type}`,
-        label: `PNG ${type} chunk`,
-        value: "Removed on export",
-        risk: type === "eXIf" ? "high" : "medium",
-        riskReason: "Metadata chunk removed by the strip export.",
-        removal: { kind: "display" },
-      });
+    try {
+      const chunks = parsePngChunks(bytes);
+      const sane =
+        chunks[0]?.type === "IHDR" &&
+        chunks.some((chunk) => chunk.type === "IDAT") &&
+        chunks[chunks.length - 1]?.type === "IEND";
+      if (!sane) {
+        throw new Error(
+          "The PNG chunk structure is incomplete (missing IHDR, IDAT, or IEND).",
+        );
+      }
+      const { fields, parsedExif, unknownTags } = await pngFields(
+        bytes,
+        output,
+        warnings,
+      );
+      return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif, unknownTags };
+    } catch (error) {
+      // Per-file downgrade, same as malformed GIF: viewable,
+      // read-only with the reason, never a corrupt export.
+      const reason =
+        error instanceof Error
+          ? error.message
+          : "The PNG chunk structure could not be parsed.";
+      warnings.push(`${reason} This file is read-only here.`);
+      return {
+        fields: displayFields(output, "png"),
+        warnings,
+        support: "read-only",
+        supportReason: reason,
+        parsedExif: null,
+        unknownTags: [],
+      };
     }
-    return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
   }
 
   if (format === "webp") {
@@ -700,6 +1021,47 @@ export interface ExportResult {
   exifRewritten: boolean;
 }
 
+/** Apply kept/removed EXIF fields plus whitelisted edits to a clone. */
+function applyExifChanges(
+  loaded: LoadedMetadata,
+  keep: ReadonlySet<string>,
+  exifEdits: Array<[string, string]>,
+): ParsedExif {
+  const parsed = loaded.parsedExif
+    ? cloneParsedExif(loaded.parsedExif)
+    : emptyParsedExif();
+  for (const field of loaded.fields) {
+    if (keep.has(field.id)) continue;
+    if (field.removal.kind === "exif-tag") {
+      deleteEntry(parsed, field.removal.ifd, field.removal.tag);
+      for (const extra of field.removal.extraTags ?? []) {
+        deleteEntry(parsed, field.removal.ifd, extra);
+      }
+    }
+    if (field.removal.kind === "thumbnail") {
+      parsed.ifds.set("1st", []);
+      parsed.thumbnail = null;
+    }
+  }
+  for (const [key, value] of exifEdits) {
+    const def = editableDefForKey(key);
+    if (!def) continue;
+    // An edit to a field the user also deselected is ignored; the UI
+    // auto-keeps on edit, so this only guards programmatic callers.
+    const existing = loaded.fields.find((field) => field.id === key);
+    if (existing && !keep.has(key)) continue;
+    const trimmed = value.trim();
+    if (def.kind === "latitude" || def.kind === "longitude") {
+      const { rationals, ref } = decimalToGps(Number(trimmed), def.kind);
+      setEntry(parsed, "GPS", gpsEntry(def.tag, rationals));
+      setEntry(parsed, "GPS", asciiEntry(def.tag === 2 ? 1 : 3, ref));
+    } else {
+      setEntry(parsed, def.ifd, asciiEntry(def.tag, trimmed));
+    }
+  }
+  return parsed;
+}
+
 export function buildExport(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -707,18 +1069,31 @@ export function buildExport(
   keep: ReadonlySet<string>,
   edits: Record<string, string>,
 ): ExportResult {
-  const activeEdits = Object.entries(edits).filter(
-    ([key, value]) => value.trim() !== "" && editableDefForKey(key),
-  );
-  for (const [key, value] of activeEdits) {
+  const fieldById = new Map(loaded.fields.map((field) => [field.id, field]));
+  const exifEdits: Array<[string, string]> = [];
+  const textEdits: Array<[string, string]> = [];
+  for (const [key, value] of Object.entries(edits)) {
+    if (value.trim() === "") continue;
     const def = editableDefForKey(key);
     if (def) {
       const error = validateEdit(def, value);
       if (error) throw new Error(`${def.label}: ${error}`);
+      exifEdits.push([key, value]);
+      continue;
+    }
+    const field = fieldById.get(key);
+    if (field?.removal.kind === "chunk" && field.editableKey === key) {
+      const textDef = textEditDefForKeyword(field.removal.keyword);
+      if (textDef) {
+        const error = validateTextEdit(textDef, field.removal.chunkType, value);
+        if (error) throw new Error(`${textDef.label}: ${error}`);
+        textEdits.push([key, value]);
+      }
     }
   }
+  const editedKeys = [...exifEdits, ...textEdits].map(([key]) => key);
 
-  if (format === "png" || format === "webp" || format === "gif") {
+  if (format === "webp" || format === "gif") {
     if (loaded.support === "read-only") {
       throw new Error(
         loaded.supportReason ??
@@ -726,11 +1101,7 @@ export function buildExport(
       );
     }
     const out =
-      format === "png"
-        ? stripPngMetadata(bytes)
-        : format === "webp"
-          ? stripWebpMetadata(bytes)
-          : stripGifMetadata(bytes);
+      format === "webp" ? stripWebpMetadata(bytes) : stripGifMetadata(bytes);
     // Same predicate and same metadata-only field set as the diff
     // line: File facts are not counted on either side.
     const isKept = keptPredicate(loaded.fields, keep, "strip-only");
@@ -740,6 +1111,109 @@ export function buildExport(
     return { bytes: out, removedIds, keptIds, editedKeys: [], exifRewritten: false };
   }
 
+  if (format === "png") {
+    if (loaded.support === "read-only") {
+      throw new Error(
+        loaded.supportReason ?? "PNG export is not supported (read-only).",
+      );
+    }
+    const isKept = keptPredicate(loaded.fields, keep, "full");
+    const meta = metadataFields(loaded.fields);
+    const keptIds = meta.filter(isKept).map((field) => field.id);
+    const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
+
+    const chunks = parsePngChunks(bytes);
+    const decisions = new Map<number, Uint8Array | null>();
+    // Duplicate singleton chunks (eXIf/tIME/iCCP) always go; the
+    // read side warned about them and listed only the first.
+    const seenSingletons = new Set<string>();
+    let exifIndex = -1;
+    chunks.forEach((chunk, index) => {
+      const role = pngChunkRole(chunk.type);
+      if (role !== "exif" && role !== "time" && role !== "icc") return;
+      if (seenSingletons.has(chunk.type)) decisions.set(index, null);
+      else {
+        seenSingletons.add(chunk.type);
+        if (role === "exif") exifIndex = index;
+      }
+    });
+
+    const textEditByKey = new Map(textEdits);
+    for (const field of loaded.fields) {
+      if (field.removal.kind !== "chunk") continue;
+      if (!isKept(field)) {
+        decisions.set(field.removal.index, null);
+        continue;
+      }
+      const edit = textEditByKey.get(field.id);
+      if (edit !== undefined && field.removal.keyword) {
+        const original = chunks[field.removal.index];
+        const parsedText = original
+          ? parsePngTextChunk(bytes, original)
+          : null;
+        decisions.set(
+          field.removal.index,
+          buildPngTextChunk(
+            field.removal.chunkType as "tEXt" | "iTXt",
+            field.removal.keyword,
+            edit.trim(),
+            parsedText?.language ?? "",
+            parsedText?.translatedKeyword ?? "",
+          ),
+        );
+      }
+    }
+
+    const exifChanged =
+      exifEdits.length > 0 ||
+      loaded.fields.some(
+        (field) =>
+          (field.removal.kind === "exif-tag" ||
+            field.removal.kind === "thumbnail") &&
+          !isKept(field),
+      );
+    let insertAfterIhdr: Uint8Array[] = [];
+    let exifRewritten = false;
+    if (exifChanged) {
+      const unparseableKept = loaded.fields.some(
+        (field) =>
+          field.removal.kind === "chunk" &&
+          field.removal.chunkType === "eXIf" &&
+          isKept(field),
+      );
+      if (unparseableKept) {
+        throw new Error(
+          "The eXIf chunk could not be parsed, so EXIF edits cannot be applied while it is kept. Remove the eXIf chunk or clear the EXIF edits.",
+        );
+      }
+      const parsed = applyExifChanges(loaded, keep, exifEdits);
+      let bare: Uint8Array | null;
+      try {
+        bare = serializeExif(parsed, { bare: true, maxBytes: 0x7fffffff });
+      } catch (error) {
+        throw new Error(
+          `Could not rebuild the EXIF block: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      if (bare === null) {
+        if (exifIndex >= 0) decisions.set(exifIndex, null);
+      } else if (exifIndex >= 0) {
+        decisions.set(exifIndex, buildPngChunk("eXIf", bare));
+      } else {
+        insertAfterIhdr = [buildPngChunk("eXIf", bare)];
+      }
+      exifRewritten = true;
+    }
+
+    return {
+      bytes: rebuildPng(bytes, decisions, insertAfterIhdr),
+      removedIds,
+      keptIds,
+      editedKeys,
+      exifRewritten,
+    };
+  }
+
   if (format !== "jpeg") {
     throw new Error(`${format.toUpperCase()} export is not supported (read-only).`);
   }
@@ -747,7 +1221,7 @@ export function buildExport(
   const removedIds: string[] = [];
   const keptIds: string[] = [];
   const dropKinds = new Set<SegmentKind>();
-  let exifChanged = activeEdits.length > 0;
+  let exifChanged = exifEdits.length > 0;
 
   // One shared predicate with the diff line, group pills, mobile
   // bar, and JSON report, over metadata fields only, so the
@@ -770,42 +1244,11 @@ export function buildExport(
   let exifRewritten = false;
   if (!exifChanged) {
     exifPayload = undefined; // preserve original segment byte-for-byte
-  } else if (!loaded.parsedExif && activeEdits.length === 0) {
+  } else if (!loaded.parsedExif && exifEdits.length === 0) {
     exifPayload = null;
     exifRewritten = true;
   } else {
-    const parsed = loaded.parsedExif
-      ? cloneParsedExif(loaded.parsedExif)
-      : emptyParsedExif();
-    for (const field of loaded.fields) {
-      if (keep.has(field.id)) continue;
-      if (field.removal.kind === "exif-tag") {
-        deleteEntry(parsed, field.removal.ifd, field.removal.tag);
-        for (const extra of field.removal.extraTags ?? []) {
-          deleteEntry(parsed, field.removal.ifd, extra);
-        }
-      }
-      if (field.removal.kind === "thumbnail") {
-        parsed.ifds.set("1st", []);
-        parsed.thumbnail = null;
-      }
-    }
-    for (const [key, value] of activeEdits) {
-      const def = editableDefForKey(key);
-      if (!def) continue;
-      // An edit to a field the user also deselected is ignored; the UI
-      // auto-keeps on edit, so this only guards programmatic callers.
-      const existing = loaded.fields.find((field) => field.id === key);
-      if (existing && !keep.has(key)) continue;
-      const trimmed = value.trim();
-      if (def.kind === "latitude" || def.kind === "longitude") {
-        const { rationals, ref } = decimalToGps(Number(trimmed), def.kind);
-        setEntry(parsed, "GPS", gpsEntry(def.tag, rationals));
-        setEntry(parsed, "GPS", asciiEntry(def.tag === 2 ? 1 : 3, ref));
-      } else {
-        setEntry(parsed, def.ifd, asciiEntry(def.tag, trimmed));
-      }
-    }
+    const parsed = applyExifChanges(loaded, keep, exifEdits);
     try {
       // Null when nothing remains: strip-all emits no EXIF segment.
       exifPayload = serializeExif(parsed);
@@ -822,7 +1265,7 @@ export function buildExport(
     bytes: out,
     removedIds,
     keptIds,
-    editedKeys: activeEdits.map(([key]) => key),
+    editedKeys: exifEdits.map(([key]) => key),
     exifRewritten,
   };
 }
@@ -873,12 +1316,51 @@ export async function verifyExport(
     return field ? presentNames.has(`${field.group}:${field.name}`) : false;
   };
 
+  // PNG chunk parents verify by identity count, not by id: with
+  // duplicate keywords, removing one of two renumbers the survivor,
+  // so presence is a multiset comparison per identity.
+  const presentChunkCounts = new Map<string, number>();
+  for (const field of reparsed.fields) {
+    if (field.removal.kind === "chunk") {
+      const identity = field.removal.identity;
+      presentChunkCounts.set(identity, (presentChunkCounts.get(identity) ?? 0) + 1);
+    }
+  }
+  const keptChunkCounts = new Map<string, number>();
+  for (const id of result.keptIds) {
+    const field = byId.get(id);
+    if (field?.removal.kind === "chunk") {
+      const identity = field.removal.identity;
+      keptChunkCounts.set(identity, (keptChunkCounts.get(identity) ?? 0) + 1);
+    }
+  }
+  const chunkAllocation = new Map<string, number>();
+  const chunkPresent = (field: MetaField, keptSide: boolean): boolean => {
+    if (field.removal.kind !== "chunk") return false;
+    const identity = field.removal.identity;
+    const present = presentChunkCounts.get(identity) ?? 0;
+    const keptCount = keptChunkCounts.get(identity) ?? 0;
+    // Kept side: the first `present` kept fields are present.
+    // Removed side: still present only beyond the kept count.
+    const budget = keptSide
+      ? Math.min(present, keptCount)
+      : Math.max(0, present - keptCount);
+    const key = `${keptSide ? "kept" : "removed"}:${identity}`;
+    const used = chunkAllocation.get(key) ?? 0;
+    chunkAllocation.set(key, used + 1);
+    return used < budget;
+  };
+
   const removedVerified: string[] = [];
   const removedStillPresent: string[] = [];
   for (const id of result.removedIds) {
     const field = byId.get(id);
     if (!field) continue;
-    if (isPresent(id)) removedStillPresent.push(field.label);
+    const present =
+      field.removal.kind === "chunk"
+        ? chunkPresent(field, false)
+        : isPresent(id);
+    if (present) removedStillPresent.push(field.label);
     else removedVerified.push(field.label);
   }
   const keptPresent: string[] = [];
@@ -886,7 +1368,11 @@ export async function verifyExport(
   for (const id of result.keptIds) {
     const field = byId.get(id);
     if (!field) continue;
-    if (isPresent(id)) keptPresent.push(field.label);
+    const present =
+      field.removal.kind === "chunk"
+        ? chunkPresent(field, true)
+        : isPresent(id);
+    if (present) keptPresent.push(field.label);
     else keptMissing.push(field.label);
   }
 

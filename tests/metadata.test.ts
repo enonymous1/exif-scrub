@@ -210,9 +210,38 @@ describe("export count parity (diff line equals verification)", () => {
     );
   });
 
-  it("PNG, WebP, and GIF strip: File facts counted on neither side", async () => {
+  it("PNG full: every preset, diff equals verified, File facts excluded", async () => {
+    const original = fixture("sample.png");
+    const loaded = await readMetadata(original, "png");
+    expect(loaded.support).toBe("full");
+    const total = metadataFields(loaded.fields).length;
+    for (const preset of ["share-safe", "strip-all", "edit-only"] as const) {
+      const keep = keepSetForPreset(loaded.fields, preset);
+      const diff = exportDiffSummary(
+        loaded.fields,
+        keptPredicate(loaded.fields, keep, "full"),
+      );
+      const result = buildExport(original, "png", loaded, keep, {});
+      const verification = await verifyExport(
+        original,
+        result.bytes,
+        "png",
+        loaded,
+        result,
+      );
+      expect(diff.removed, preset).toBe(result.removedIds.length);
+      expect(diff.kept, preset).toBe(result.keptIds.length);
+      expect(diff.removed, preset).toBe(verification.removedVerified.length);
+      expect(diff.kept, preset).toBe(verification.keptPresent.length);
+      expect(diff.removed + diff.kept, preset).toBe(total);
+      expect(verification.removedStillPresent, preset).toEqual([]);
+      expect(verification.keptMissing, preset).toEqual([]);
+      expect(verification.pixelIdentical, preset).toBe(true);
+    }
+  });
+
+  it("WebP and GIF strip: File facts counted on neither side", async () => {
     for (const [file, format] of [
-      ["sample.png", "png"],
       ["sample.webp", "webp"],
       ["sample.gif", "gif"],
     ] as const) {
@@ -240,8 +269,8 @@ describe("export count parity (diff line equals verification)", () => {
   });
 });
 
-describe("PNG and WebP strip exports", () => {
-  it("PNG: reads text fields, strips them, verifies", async () => {
+describe("PNG full and WebP strip exports", () => {
+  it("PNG: reads text fields, empty keep removes all, verifies", async () => {
     const original = fixture("sample.png");
     const loaded = await readMetadata(original, "png");
     const names = loaded.fields.map((field) => field.name);

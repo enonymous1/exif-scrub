@@ -144,8 +144,23 @@ export function gpsEntry(tag: number, rationals: Array<[number, number]>): RawEn
 
 const IFD_ORDER: IfdName[] = ["0th", "Exif", "GPS", "Interop", "1st"];
 
-/** Serialize to an EXIF payload ("Exif\0\0" + little-endian TIFF), or null when empty. */
-export function serializeExif(parsed: ParsedExif): Uint8Array | null {
+export interface SerializeExifOptions {
+  /** Emit bare TIFF with no "Exif\0\0" prefix (PNG eXIf, WebP EXIF). */
+  bare?: boolean;
+  /** Caller-set size limit for the emitted block, in bytes. */
+  maxBytes?: number;
+}
+
+/**
+ * Serialize to an EXIF payload ("Exif\0\0" + little-endian TIFF by
+ * default, the JPEG APP1 shape), or null when empty. The default
+ * path is byte-identical to the pre-option writer; bare mode drops
+ * the prefix and the JPEG segment limit for PNG eXIf.
+ */
+export function serializeExif(
+  parsed: ParsedExif,
+  options: SerializeExifOptions = {},
+): Uint8Array | null {
   const present = IFD_ORDER.filter((name) => {
     const entries = parsed.ifds.get(name);
     return (entries && entries.length > 0) || (name === "1st" && parsed.thumbnail);
@@ -223,12 +238,18 @@ export function serializeExif(parsed: ParsedExif): Uint8Array | null {
   }
   if (parsed.thumbnail) tiff.set(parsed.thumbnail, thumbOffset);
 
-  // A JPEG APP1 segment holds at most 65,533 payload bytes.
-  if (6 + tiff.length > 65533) {
+  const prefix = options.bare ? 0 : 6;
+  // A JPEG APP1 segment holds at most 65,533 payload bytes; bare
+  // containers set their own limit (a PNG chunk length is 31-bit).
+  const maxBytes = options.maxBytes ?? (options.bare ? 0x7fffffff : 65533);
+  if (prefix + tiff.length > maxBytes) {
     throw new Error(
-      `Rebuilt EXIF block is ${6 + tiff.length} bytes, over the 65,533-byte JPEG segment limit. Remove the thumbnail or MakerNote and retry.`,
+      options.bare
+        ? `Rebuilt EXIF block is ${tiff.length} bytes, over the ${maxBytes.toLocaleString("en-US")}-byte limit. Remove the thumbnail or MakerNote and retry.`
+        : `Rebuilt EXIF block is ${6 + tiff.length} bytes, over the 65,533-byte JPEG segment limit. Remove the thumbnail or MakerNote and retry.`,
     );
   }
+  if (options.bare) return tiff;
   const payload = new Uint8Array(6 + tiff.length);
   payload.set([0x45, 0x78, 0x69, 0x66, 0, 0], 0);
   payload.set(tiff, 6);

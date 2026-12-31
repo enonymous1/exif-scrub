@@ -246,8 +246,8 @@ export async function makeSamplePhoto(): Promise<Uint8Array> {
  * The fictional PNG sample: same drawn scene at dusk, planted with
  * text chunks (author, software, creation time, and an AI prompt in
  * the "parameters" keyword generators write) plus an eXIf chunk with
- * artist and Null Island GPS, so the strip-only PNG path has a demo
- * that shows what strip export removes. Chunk injection is pure and
+ * artist and Null Island GPS, so the full PNG path has a demo
+ * that shows what Share-safe removes and keeps. Chunk injection is pure and
  * guard-tested; only the canvas encode needs a browser.
  */
 export const PNG_SAMPLE_TEXT: ReadonlyArray<readonly [string, string]> = [
@@ -290,7 +290,7 @@ export function injectPngSampleMetadata(base: Uint8Array): Uint8Array {
       ],
     ]),
     thumbnail: null,
-  });
+  }, { bare: true });
   if (!exifPayload) throw new Error("Sample PNG EXIF serialization failed.");
   const chunks = parsePngChunks(base);
   const ihdr = chunks[0];

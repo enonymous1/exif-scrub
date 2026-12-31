@@ -426,8 +426,9 @@ async function main() {
       console.error("FAIL loaded sample lost after history round-trip");
       failures += 1;
     }
-    // PNG sample flow: text chunks and the AI prompt load, strip
-    // export downloads and verifies.
+    // PNG sample flow (full since v0.6.6): text chunks and the AI
+    // prompt load with the preset row, Share-safe export downloads
+    // and verifies.
     await page.getByRole("button", { name: "Clear photo" }).click();
     await page.getByRole("button", { name: /PNG sample/ }).click();
     await page.waitForFunction(
@@ -438,7 +439,7 @@ async function main() {
       { timeout: 15000 },
     );
     const pngDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
-    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    await page.getByRole("button", { name: "Download cleaned copy" }).click();
     const pngDownload = await pngDownloadPromise;
     await page.waitForFunction(
       () => document.body.textContent?.includes("Export verified by re-parsing"),
