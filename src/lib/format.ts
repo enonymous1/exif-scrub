@@ -17,7 +17,9 @@ export function supportFor(format: ImageFormat): FormatSupport {
   if (format === "jpeg" || format === "png" || format === "webp") {
     return "full";
   }
-  if (format === "gif" || format === "avif") return "strip-only";
+  if (format === "gif" || format === "avif" || format === "heic") {
+    return "strip-only";
+  }
   return "read-only";
 }
 
@@ -127,6 +129,7 @@ export function extensionFor(format: ImageFormat): string {
  */
 const STRIP_EXPORT_TEXT: Partial<Record<ImageFormat, string>> = {
   gif: "Strip comment/XMP/application extensions",
+  heic: "Zero Exif/XMP/thumbnail items in place",
   avif: "Zero Exif/XMP/thumbnail items in place",
 };
 

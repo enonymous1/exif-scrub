@@ -626,7 +626,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.9",
+      version: "0.6.10",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1377,8 +1377,8 @@ export default function App() {
                 )}
                 {support === "strip-only" && (
                   <p className="export-note">
-                    {loaded.format === "avif"
-                      ? "AVIF export zeroes Exif, XMP, and thumbnail items in place, so file size, offsets, and image data do not move. Auxiliary images and the color profile are kept and disclosed above."
+                    {loaded.format === "avif" || loaded.format === "heic"
+                      ? `${FORMAT_LABELS[loaded.format]} export zeroes Exif, XMP, and thumbnail items in place, so file size, offsets, and image data do not move. Auxiliary images and the color profile are kept and disclosed above.${loaded.format === "heic" ? " Real-device Apple and Windows tolerance is unverified; keep your original until you have opened the cleaned copy on your device." : ""}`
                       : `${FORMAT_LABELS[loaded.format]} export removes all metadata extension blocks and copies the image data byte for byte, animation timing and looping included.`}{" "}
                     Per-field editing is available for JPEG, PNG, and WebP.
                   </p>
@@ -1770,7 +1770,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.9
+          exif-scrub v0.6.10
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

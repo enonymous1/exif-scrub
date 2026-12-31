@@ -73,13 +73,13 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "Which photo formats can exif-scrub clean?",
     answer:
-      "JPEG, PNG, and WebP get the full treatment: view every field, choose what to keep, edit selected fields, and export. GIF can be viewed and exported with all metadata stripped: comment, XMP, and application extension blocks, with animation frames, delays, and looping preserved. AVIF can be viewed and exported with its Exif, XMP, and thumbnail items zeroed in place, so the file size and image data do not move; auxiliary depth or gain-map images and the color profile are kept and disclosed, and AVIF sequences stay read-only. HEIC and TIFF can be viewed but not exported: the tool has no proven lossless way to rewrite those containers in the browser yet, so it labels them read-only instead of quietly re-encoding your photo.",
+      "JPEG, PNG, and WebP get the full treatment: view every field, choose what to keep, edit selected fields, and export. GIF can be viewed and exported with all metadata stripped: comment, XMP, and application extension blocks, with animation frames, delays, and looping preserved. HEIC and AVIF can be viewed and exported with their Exif, XMP, and thumbnail items zeroed in place, so the file size and image data do not move; auxiliary depth or gain-map images and the color profile are kept and disclosed, and sequences or structures the parser cannot prove safe stay read-only for that file. HEIC strip is proven against libheif and a public iPhone-shaped sample, but opening the result on a real iPhone, in Safari, or in Windows Photos is unverified, and real iOS and Android originals are still needed for that check, so keep your original until you have opened the cleaned copy on your device. TIFF can be viewed but not exported: the tool has no proven lossless way to rewrite that container in the browser yet, so it labels TIFF read-only instead of quietly re-encoding your photo.",
   },
   {
     group: "Formats and editing",
     question: "Can I edit metadata instead of only removing it?",
     answer:
-      "Yes, for JPEG, PNG, and WebP. Any field can be deleted, and a checked set of EXIF fields can be edited or added when missing: artist, copyright, image description, camera make and model, software, the three date/time fields, and GPS latitude and longitude. PNG text chunks with the Author, Copyright, Description, Software, and Creation Time keywords can also be edited. Values are validated before export. GIF and AVIF are strip-only, and HEIC and TIFF are read-only.",
+      "Yes, for JPEG, PNG, and WebP. Any field can be deleted, and a checked set of EXIF fields can be edited or added when missing: artist, copyright, image description, camera make and model, software, the three date/time fields, and GPS latitude and longitude. PNG text chunks with the Author, Copyright, Description, Software, and Creation Time keywords can also be edited. Values are validated before export. GIF, HEIC, and AVIF are strip-only, and TIFF is read-only.",
   },
   {
     group: "Formats and editing",
@@ -97,7 +97,7 @@ export const FAQ: FaqEntry[] = [
     group: "Formats and editing",
     question: "Why was a file left out of my batch ZIP?",
     answer:
-      "Because including it would have been dishonest. HEIC and TIFF are read-only here, an AVIF sequence or a malformed GIF, PNG, WebP, or AVIF whose structure cannot be parsed safely is read-only for that file, unreadable files cannot be cleaned, and a file whose verification fails is not proven clean, so those rows are excluded with the reason shown instead of being slipped into a ZIP named cleaned as uncleaned originals. Files with no metadata are included as verified copies, so your set does not silently shrink.",
+      "Because including it would have been dishonest. TIFF is read-only here, a HEIC or AVIF sequence or a malformed GIF, PNG, WebP, HEIC, or AVIF whose structure cannot be parsed safely is read-only for that file, unreadable files cannot be cleaned, and a file whose verification fails is not proven clean, so those rows are excluded with the reason shown instead of being slipped into a ZIP named cleaned as uncleaned originals. Files with no metadata are included as verified copies, so your set does not silently shrink.",
   },
   {
     group: "Presets and quality",
@@ -109,6 +109,6 @@ export const FAQ: FaqEntry[] = [
     group: "Presets and quality",
     question: "Does removing metadata reduce photo quality?",
     answer:
-      "No, because nothing is re-encoded. For JPEG, metadata segments are removed or rebuilt and the compressed pixel data is copied byte for byte. For PNG, metadata chunks are removed or rebuilt per field and the image data is untouched. For WebP, metadata chunks are removed or rebuilt per field and the image data, animation frames included, is untouched. For GIF, metadata extension blocks are removed and the image data, frame delays, and loop count are untouched. For AVIF, Exif, XMP, and thumbnail item bytes are zeroed in place, so the file size, offset tables, and image data are untouched. After every export the tool re-parses the result and checks that removed fields are gone, kept fields are present, and the pixel data is identical to the original.",
+      "No, because nothing is re-encoded. For JPEG, metadata segments are removed or rebuilt and the compressed pixel data is copied byte for byte. For PNG, metadata chunks are removed or rebuilt per field and the image data is untouched. For WebP, metadata chunks are removed or rebuilt per field and the image data, animation frames included, is untouched. For GIF, metadata extension blocks are removed and the image data, frame delays, and loop count are untouched. For HEIC and AVIF, Exif, XMP, and thumbnail item bytes are zeroed in place, so the file size, offset tables, and image data are untouched. After every export the tool re-parses the result and checks that removed fields are gone, kept fields are present, and the pixel data is identical to the original.",
   },
 ];

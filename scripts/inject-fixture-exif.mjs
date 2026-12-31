@@ -411,13 +411,13 @@ function parseBmffBoxes(buffer, start, end) {
   return boxes;
 }
 
-function infeBox(id, type, name, contentType) {
+function infeBox(id, type, name, contentType, hidden = false) {
   const parts = [Buffer.alloc(2), Buffer.alloc(2)];
   parts[0].writeUInt16BE(id, 0);
   const tail = contentType
     ? Buffer.from(`${type}${name}\0${contentType}\0`, "latin1")
     : Buffer.from(`${type}${name}\0`, "latin1");
-  return bmffFullBox("infe", 2, id === 4 ? 1 : 0, Buffer.concat([...parts, tail]));
+  return bmffFullBox("infe", 2, hidden ? 1 : 0, Buffer.concat([...parts, tail]));
 }
 
 function makeSampleAvif() {
@@ -447,7 +447,7 @@ function makeSampleAvif() {
     child("iinf").raw.subarray(14),
     infeBox(2, "Exif", ""),
     infeBox(3, "mime", "", "application/rdf+xml"),
-    infeBox(4, "av01", "Thumbnail"),
+    infeBox(4, "av01", "Thumbnail", undefined, true),
   ];
   const iinfCount = Buffer.alloc(2);
   iinfCount.writeUInt16BE(4, 0);
@@ -539,3 +539,149 @@ makeAnimatedWebp();
 makeSamplePng();
 makeSampleApng();
 makeSampleAvif();
+
+/* HEIC box surgery (v0.6.10 strip): sample-base.heic is a
+   fictional still encoded once with ffmpeg/libx265 from
+   sample-thumb.jpg and wrapped as a minimal HEIF (hvc1 item,
+   hvcC/ispe/pixi/colr properties). The injector adds the
+   iPhone-shaped extras the 2026-12-31 public-sample trial
+   found: a dinf box, Exif with TIFF offset 6 behind an
+   "Exif\0\0" prefix (the real-writer shape), XMP mime, an
+   iptc item, and a thumbnail item, plus cdsc/thmb references. */
+function makeSampleHeic() {
+  const base = readFileSync(join(FIXTURES, "sample-base.heic"));
+  const top = parseBmffBoxes(base, 0, base.length);
+  const ftyp = top.find((box) => box.type === "ftyp");
+  const meta = top.find((box) => box.type === "meta");
+  const mdat = top.find((box) => box.type === "mdat");
+  if (!ftyp || !meta || !mdat) throw new Error("base heic shape unexpected");
+  const metaChildren = parseBmffBoxes(base, meta.start + 12, meta.start + meta.size);
+  const child = (type) => metaChildren.find((box) => box.type === type);
+  const imagePayload = mdat.raw.subarray(8);
+
+  const tiff = Buffer.from(fictionalPngExif());
+  const exifPayload = Buffer.alloc(4 + 6 + tiff.length);
+  exifPayload.writeUInt32BE(6, 0);
+  exifPayload.write("Exif\0\0", 4, "latin1");
+  tiff.copy(exifPayload, 10);
+  const xmpPayload = Buffer.from(XMP_PACKET, "utf8");
+  const iptcPayload = Buffer.from(
+    "Fictional IPTC payload for exif-scrub",
+    "utf8",
+  );
+  const thumbPayload = Buffer.from(imagePayload);
+  const payloads = [
+    imagePayload,
+    exifPayload,
+    xmpPayload,
+    iptcPayload,
+    thumbPayload,
+  ];
+
+  const infeBoxes = [
+    child("iinf").raw.subarray(14),
+    infeBox(2, "Exif", ""),
+    infeBox(3, "mime", "", "application/rdf+xml"),
+    infeBox(4, "iptc", ""),
+    infeBox(5, "hvc1", "Thumbnail", undefined, true),
+  ];
+  const iinfCount = Buffer.alloc(2);
+  iinfCount.writeUInt16BE(5, 0);
+  const iinf = bmffFullBox("iinf", 0, 0, Buffer.concat([iinfCount, ...infeBoxes]));
+
+  const refBox = (type, from, to) => {
+    const payload = Buffer.alloc(6);
+    payload.writeUInt16BE(from, 0);
+    payload.writeUInt16BE(1, 2);
+    payload.writeUInt16BE(to, 4);
+    return bmffBox(type, payload);
+  };
+  const iref = bmffFullBox(
+    "iref",
+    0,
+    0,
+    Buffer.concat([
+      refBox("cdsc", 2, 1),
+      refBox("cdsc", 3, 1),
+      refBox("cdsc", 4, 1),
+      refBox("thmb", 5, 1),
+    ]),
+  );
+
+  // dinf/dref with a self-contained url entry, as iPhone files
+  // carry; iloc data_reference_index stays 0.
+  const drefCount = Buffer.alloc(4);
+  drefCount.writeUInt32BE(1, 0);
+  const dinf = bmffBox(
+    "dinf",
+    bmffFullBox(
+      "dref",
+      0,
+      0,
+      Buffer.concat([drefCount, bmffFullBox("url ", 0, 1, Buffer.alloc(0))]),
+    ),
+  );
+
+  const iprpChildren = parseBmffBoxes(
+    base,
+    child("iprp").start + 8,
+    child("iprp").start + child("iprp").size,
+  );
+  const ipco = iprpChildren.find((box) => box.type === "ipco");
+  const ipmaPayload = Buffer.from([
+    0, 0, 0, 2, // entry_count
+    0, 1, 4, 0x81, 2, 3, 4, // item 1: hvcC (essential), ispe, pixi, colr
+    0, 5, 4, 0x81, 2, 3, 4, // item 5: same
+  ]);
+  const iprp = bmffBox(
+    "iprp",
+    Buffer.concat([ipco.raw, bmffFullBox("ipma", 0, 0, ipmaPayload)]),
+  );
+
+  const buildMeta = (offsets) => {
+    const ilocPayload = Buffer.alloc(2 + 2 + 5 * (2 + 2 + 2 + 4 + 4));
+    ilocPayload[0] = 0x44; // offset_size 4, length_size 4
+    ilocPayload[1] = 0x00; // base_offset_size 0
+    ilocPayload.writeUInt16BE(5, 2);
+    let pos = 4;
+    payloads.forEach((payload, index) => {
+      ilocPayload.writeUInt16BE(index + 1, pos);
+      ilocPayload.writeUInt16BE(0, pos + 2); // data_reference_index
+      ilocPayload.writeUInt16BE(1, pos + 4); // extent_count
+      ilocPayload.writeUInt32BE(offsets[index], pos + 6);
+      ilocPayload.writeUInt32BE(payload.length, pos + 10);
+      pos += 14;
+    });
+    return bmffFullBox(
+      "meta",
+      0,
+      0,
+      Buffer.concat([
+        child("hdlr").raw,
+        dinf,
+        child("pitm").raw,
+        iinf,
+        iref,
+        iprp,
+        bmffFullBox("iloc", 0, 0, ilocPayload),
+      ]),
+    );
+  };
+  const placeholder = buildMeta([0, 0, 0, 0, 0]);
+  const mdatPayloadStart = ftyp.size + placeholder.length + 8;
+  const offsets = [];
+  let cursor = mdatPayloadStart;
+  for (const payload of payloads) {
+    offsets.push(cursor);
+    cursor += payload.length;
+  }
+  const out = Buffer.concat([
+    ftyp.raw,
+    buildMeta(offsets),
+    bmffBox("mdat", Buffer.concat(payloads.map((payload) => Buffer.from(payload)))),
+  ]);
+  writeFileSync(join(FIXTURES, "sample.heic"), out);
+  console.log(`sample.heic ${out.length} B`);
+}
+
+makeSampleHeic();

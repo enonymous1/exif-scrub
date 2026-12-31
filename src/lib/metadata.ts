@@ -104,9 +104,8 @@ export interface LoadedMetadata {
 type ReaderOutput = import("./reader").ReaderOutput;
 
 let readerModule: typeof import("./reader") | null = null;
-// AVIF ISOBMFF module, lazy-loaded only when an AVIF file is read
-// (bundle headroom is small). HEIC never loads it: HEIC stays
-// read-only until the real-file pass, guard-tested.
+// ISOBMFF module, lazy-loaded only when an AVIF or HEIC file is
+// read (bundle headroom is small), guard-tested.
 let isobmffModule: typeof import("./isobmff") | null = null;
 async function loadIsobmff(): Promise<typeof import("./isobmff")> {
   isobmffModule ??= await import("./isobmff");
@@ -1093,37 +1092,41 @@ function webpFields(
 
 
 /**
- * AVIF fields (v0.6.8 strip-only): one parent per metadata item
- * the export zeroes in place (Exif, XMP or other mime, uri,
- * thumbnail), reader EXIF/XMP rows as display children, File
- * facts for dimensions, and kept-residual disclosure for
- * auxiliary images and an ICC profile, which the strip does not
- * remove and therefore never counts as removed.
+ * ISOBMFF fields (AVIF v0.6.8, HEIC v0.6.10, both strip-only):
+ * one parent per metadata item the export zeroes in place
+ * (Exif, XMP or other mime, uri, iptc, thumbnail), reader
+ * EXIF/XMP rows as display children, File facts for dimensions,
+ * and kept-residual disclosure for auxiliary images and an ICC
+ * profile, which the strip does not remove and therefore never
+ * counts as removed.
  */
-function avifFields(
+function isobmffFields(
   bytes: Uint8Array,
   output: ReaderOutput,
-  info: import("./isobmff").AvifInfo,
+  info: import("./isobmff").IsobmffInfo,
   warnings: string[],
+  format: "avif" | "heic",
 ): MetaField[] {
+  const label = format === "heic" ? "HEIC" : "AVIF";
+  const prefix = format === "heic" ? "Heic" : "Avif";
   const fields: MetaField[] = [];
-  const fileFact = (name: string, label: string, value: string): MetaField => ({
-    id: `avif:file:${name}`,
+  const fileFact = (name: string, labelText: string, value: string): MetaField => ({
+    id: `${format}:file:${name}`,
     group: "File",
     name,
-    label,
+    label: labelText,
     value,
     risk: "low",
     riskReason: "Basic file facts.",
     removal: { kind: "display" },
   });
   if (info.width !== null && info.height !== null) {
-    fields.push(fileFact("AvifDimensions", "Dimensions", `${info.width} × ${info.height}`));
+    fields.push(fileFact(`${prefix}Dimensions`, "Dimensions", `${info.width} × ${info.height}`));
   }
   for (const aux of info.auxiliaries) {
     fields.push(
       fileFact(
-        `AvifAuxiliary${aux.itemId}`,
+        `${prefix}Auxiliary${aux.itemId}`,
         "Auxiliary image (kept)",
         `${aux.label}, item ${aux.itemId}; kept, it is part of how the photo renders`,
       ),
@@ -1131,12 +1134,12 @@ function avifFields(
   }
   if (info.auxiliaries.length > 0) {
     warnings.push(
-      "This AVIF carries auxiliary images (depth, gain map, or alpha). They are kept because they are part of how the photo renders; the strip removes Exif, XMP, and thumbnail items, not auxiliary image data.",
+      `This ${label} carries auxiliary images (depth, gain map, or alpha). They are kept because they are part of how the photo renders; the strip removes Exif, XMP, and thumbnail items, not auxiliary image data.`,
     );
   }
   if (info.hasIccProfile) {
     fields.push(
-      fileFact("AvifIccProfile", "ICC color profile (kept)", "Kept; removing it can shift colors"),
+      fileFact(`${prefix}IccProfile`, "ICC color profile (kept)", "Kept; removing it can shift colors"),
     );
   }
 
@@ -1145,18 +1148,18 @@ function avifFields(
   let xmpParentId: string | null = null;
   for (const item of info.items) {
     if (!targets.has(item.id)) continue;
-    if (!isobmffModule?.avifItemHasData(bytes, item)) continue;
+    if (!isobmffModule?.isobmffItemHasData(bytes, item)) continue;
     const size = formatBytes(
       item.extents.reduce((sum, extent) => sum + extent.length, 0),
     );
     const isThumbnail = info.thumbnailItemIds.includes(item.id);
     const identity = isThumbnail ? "thumbnail" : item.type.trim();
-    const id = `avif:item:${item.id}`;
+    const id = `${format}:item:${item.id}`;
     const meta =
       item.type === "Exif"
         ? {
             group: "Other metadata",
-            name: "AvifExifItem",
+            name: `${prefix}ExifItem`,
             label: "EXIF item",
             risk: "high" as const,
             reason: "EXIF block; fields below show what is inside. Zeroed in place on export.",
@@ -1179,8 +1182,8 @@ function avifFields(
               }
             : {
                 group: "Other metadata",
-                name: "AvifMetadataItem",
-                label: `AVIF ${item.type.trim()} item`,
+                name: `${prefix}MetadataItem`,
+                label: `${label} ${item.type.trim()} item`,
                 risk: "medium" as const,
                 reason: "Metadata item whose contents are not itemized; zeroed in place on export.",
               };
@@ -1204,10 +1207,10 @@ function avifFields(
       continue;
     }
     fields.push({
-      id: `avif:box:${box.type}:${box.start}`,
+      id: `${format}:box:${box.type}:${box.start}`,
       group: "Other metadata",
-      name: "AvifMetadataBox",
-      label: `AVIF ${box.type} box`,
+      name: `${prefix}MetadataBox`,
+      label: `${label} ${box.type} box`,
       value: `${formatBytes(box.length)}; zeroed in place on export`,
       risk: "medium",
       riskReason: "Metadata box whose contents are not itemized; zeroed in place on export.",
@@ -1238,7 +1241,7 @@ function avifFields(
         const group = groupFor(name, name.startsWith("GPS") ? "GPS" : namespace === "xmp" ? "XMP" : "Other metadata");
         const { risk, reason } = classifyField(name, group);
         fields.push({
-          id: `avif:${namespace}:${name}`,
+          id: `${format}:${namespace}:${name}`,
           group,
           name,
           label: labelFor(name),
@@ -1388,12 +1391,17 @@ export async function readMetadata(
     }
   }
 
-  if (format === "avif") {
+  if (format === "avif" || format === "heic") {
     const output = await parseWithReader(bytes, format);
     const isobmff = await loadIsobmff();
     try {
-      const info = isobmff.parseAvif(bytes);
-      const fields = avifFields(bytes, output, info, warnings);
+      const info = isobmff.parseIsobmff(bytes, format);
+      const fields = isobmffFields(bytes, output, info, warnings, format);
+      if (format === "heic") {
+        warnings.push(
+          "HEIC strip zeroes Exif, XMP, and thumbnail items in place. It is proven against libheif and a public iPhone-shaped sample, but opening the result on a real iPhone, in Safari, or in Windows Photos is unverified; keep your original until you have checked the cleaned copy on your device.",
+        );
+      }
       return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
     } catch (error) {
       // Per-file downgrade: sequences, fragmented files, and any
@@ -1402,10 +1410,10 @@ export async function readMetadata(
       const reason =
         error instanceof Error
           ? error.message
-          : "The AVIF item structure could not be parsed.";
+          : `The ${format === "heic" ? "HEIC" : "AVIF"} item structure could not be parsed.`;
       warnings.push(`${reason} This file is read-only here.`);
       return {
-        fields: displayFields(output, "avif"),
+        fields: displayFields(output, format),
         warnings,
         support: "read-only",
         supportReason: reason,
@@ -1415,9 +1423,7 @@ export async function readMetadata(
     }
   }
 
-  // HEIC / TIFF / unknown: read-only display. HEIC stays read-only
-  // even though AVIF shares its container family: the parser is
-  // not enabled for HEIC until real iPhone files pass.
+  // TIFF / unknown: read-only display.
   const output = await parseWithReader(bytes, format);
   const fields = displayFields(output, format);
   return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
@@ -1507,27 +1513,31 @@ export function buildExport(
   }
   const editedKeys = [...exifEdits, ...textEdits].map(([key]) => key);
 
-  if (format === "heic") {
-    // Explicit, even with the AVIF module loaded: HEIC strip waits
-    // for the real-file tolerance pass.
-    throw new Error("HEIC export is not supported (read-only).");
-  }
-
-  if (format === "avif") {
+  if (format === "avif" || format === "heic") {
+    const label = format === "heic" ? "HEIC" : "AVIF";
     if (loaded.support === "read-only") {
       throw new Error(
-        loaded.supportReason ?? "AVIF export is not supported (read-only).",
+        loaded.supportReason ?? `${label} export is not supported (read-only).`,
       );
     }
     if (!isobmffModule) {
-      throw new Error("AVIF module is not loaded; read the file before exporting.");
+      throw new Error(
+        `${label} module is not loaded; read the file before exporting.`,
+      );
     }
-    const out = isobmffModule.stripAvifMetadata(bytes);
+    const out = isobmffModule.stripIsobmffMetadata(bytes, format);
     const isKept = keptPredicate(loaded.fields, keep, "strip-only");
     const meta = metadataFields(loaded.fields);
     const keptIds = meta.filter(isKept).map((field) => field.id);
     const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
     return { bytes: out, removedIds, keptIds, editedKeys: [], exifRewritten: false };
+  }
+
+  if (format === "tiff" || format === "unknown") {
+    throw new Error(
+      loaded.supportReason ??
+        `${format.toUpperCase()} export is not supported (read-only).`,
+    );
   }
 
   if (format === "gif") {
@@ -1733,7 +1743,7 @@ export function buildExport(
   }
 
   if (format !== "jpeg") {
-    throw new Error(`${format.toUpperCase()} export is not supported (read-only).`);
+    throw new Error("Export is not supported for this format (read-only).");
   }
 
   const removedIds: string[] = [];
@@ -1807,8 +1817,8 @@ function imageBytesOf(bytes: Uint8Array, format: ImageFormat): Uint8Array {
   if (format === "png") return pngImageBytes(bytes);
   if (format === "webp") return webpImageBytes(bytes);
   if (format === "gif") return gifImageBytes(bytes);
-  if (format === "avif" && isobmffModule) {
-    return isobmffModule.avifImageBytes(bytes);
+  if ((format === "avif" || format === "heic") && isobmffModule) {
+    return isobmffModule.isobmffImageBytes(bytes, format);
   }
   return bytes;
 }
@@ -1901,7 +1911,7 @@ export async function verifyExport(
     imageBytesOf(originalBytes, format),
     imageBytesOf(exportedBytes, format),
   );
-  if (format === "avif") {
+  if (format === "avif" || format === "heic") {
     // In-place proof: same size, same extent layout (offsets did
     // not move), image extents byte-identical, metadata zeroed.
     const isobmff = await loadIsobmff();
@@ -1909,9 +1919,9 @@ export async function verifyExport(
       pixelIdentical =
         pixelIdentical &&
         originalBytes.length === exportedBytes.length &&
-        isobmff.avifExtentSignature(originalBytes) ===
-          isobmff.avifExtentSignature(exportedBytes) &&
-        isobmff.avifMetadataZeroed(exportedBytes);
+        isobmff.isobmffExtentSignature(originalBytes, format) ===
+          isobmff.isobmffExtentSignature(exportedBytes, format) &&
+        isobmff.isobmffMetadataZeroed(exportedBytes, format);
     } catch {
       pixelIdentical = false;
     }

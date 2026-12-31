@@ -339,8 +339,9 @@ describe("PNG and WebP full exports", () => {
 
   it("read-only formats refuse export", async () => {
     const loaded = await readMetadata(fixture("sample.jpg"), "jpeg");
+    const readOnly = { ...loaded, support: "read-only" as const, supportReason: "TIFF is read-only here." };
     expect(() =>
-      buildExport(fixture("sample.jpg"), "heic", loaded, new Set(), {}),
+      buildExport(fixture("sample.jpg"), "tiff", readOnly, new Set(), {}),
     ).toThrow(/read-only/);
   });
 });

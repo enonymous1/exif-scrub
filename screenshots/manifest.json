@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T10:20:59.659Z",
-  "commit": "7c1bbe3b595c8b1685330f918316862190ac3cee",
+  "generated": "2026-12-31T10:38:11.113Z",
+  "commit": "e66183951e8a5163bda30df9088720a9c941e80f",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -782,6 +782,14 @@
       "keptAfterRow": true,
       "zipFilename": "exif-scrub-cleaned-2026-12-31.zip",
       "batchCleared": true
+    },
+    "heicStrip": {
+      "downloadFilename": "sample-clean.heic",
+      "sizeUnchanged": true,
+      "artistGone": true,
+      "iptcGone": true,
+      "unverifiedWarningShown": true,
+      "chromeDecodeClaimed": false
     }
   }
 }

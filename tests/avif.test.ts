@@ -93,9 +93,9 @@ describe("AVIF ISOBMFF parser (v0.6.8)", () => {
 });
 
 describe("AVIF strip export (v0.6.8)", () => {
-  it("AVIF is strip-only; HEIC stays read-only even after AVIF loads", async () => {
+  it("AVIF and HEIC are strip-only through the shared module", async () => {
     expect(supportFor("avif")).toBe("strip-only");
-    expect(supportFor("heic")).toBe("read-only");
+    expect(supportFor("heic")).toBe("strip-only");
     const loaded = await readMetadata(fixture("sample.avif"), "avif");
     expect(loaded.support).toBe("strip-only");
     expect(loaded.supportReason).toBeNull();
@@ -105,15 +105,11 @@ describe("AVIF strip export (v0.6.8)", () => {
     expect(names).toContain("Thumbnail");
     expect(names).toContain("Artist");
     expect(names).toContain("GPSLatitude");
-    // The shared parser must not enable HEIC: export refuses even
-    // with the ISOBMFF module now loaded, and the module loads
-    // only from the AVIF branch.
-    expect(() =>
-      buildExport(fixture("sample.avif"), "heic", loaded, new Set(), {}),
-    ).toThrow(/HEIC export is not supported/);
+    // The module loads lazily, only from the ISOBMFF branches:
+    // read, export guard, and verification.
     const metadata = readText(join(ROOT, "src/lib/metadata.ts"));
     expect(metadata.match(/loadIsobmff\(\)/g)).toHaveLength(3);
-    expect(metadata).not.toContain('format === "heic" || format === "avif"');
+    expect(metadata).toContain('format === "avif" || format === "heic"');
   });
 
   it("export verifies: removed gone, counts parity, in-place proof", async () => {

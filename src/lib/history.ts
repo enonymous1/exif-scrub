@@ -626,11 +626,11 @@ export const FORMATS: FormatEntry[] = [
     dateChip: "2015",
     compression: "Lossy",
     glyph: "heic-boxes",
-    body: "The iPhone default since 2017: ISO-BMFF boxes holding HEVC-coded image items, plus depth maps, gain maps, thumbnails, and Live Photo pairing as extra items. Metadata is stored as Exif and XMP items located through offset tables, so rewriting means proving those offsets still land, not dropping a chunk. Privacy shape: full EXIF plus auxiliary images that can survive a naive scrub of the main photo.",
+    body: "The iPhone default since 2017: ISO-BMFF boxes holding HEVC-coded image items, plus depth maps, gain maps, thumbnails, and Live Photo pairing as extra items. Metadata is stored as Exif and XMP items located through offset tables, so rewriting means proving those offsets still land, not dropping a chunk. Privacy shape: full EXIF plus auxiliary images that can survive a naive scrub of the main photo. Zeroing those item extents in place keeps file size, offset tables, and image items untouched, which libheif and a public iPhone-shaped sample confirm; opening the result on a real iPhone, in Safari, or in Windows Photos is unverified, and real iOS and Android originals are still needed for that check.",
     carrier: "Exif and XMP items, located by offset tables",
     layers: ["EXIF", "XMP", "ICC profile"],
     browser: "Browsers: Safari 17 and later decode HEIC; Chrome and Firefox do not, so metadata can be readable where no preview renders.",
-    clause: "Support follows the offset-table container shape described here.",
+    clause: "Metadata item extents are zeroed in place, so file size and offset tables do not move; sequences and unproven structures stay out, and real-device Apple and Windows tolerance is unverified.",
     sourceIds: ["heif-iso", "mdn-image-formats"],
   },
   {

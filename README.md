@@ -21,7 +21,7 @@ batch-row downloads do not clear. Read-only or unreadable files are left out wit
 shown, never included uncleaned, and the optional report inside the
 ZIP lists field labels only, with no values. The dropzone states
 what works per format up front (JPEG, PNG, and WebP view, edit,
-export; AVIF and GIF view and strip; HEIC/HEIF and TIFF view only) and
+export; HEIC/HEIF, AVIF, and GIF view and strip; TIFF view only) and
 offers both fictional samples as thumbnail buttons.
 **Nothing is uploaded**: the built page carries a Content Security
 Policy of `connect-src 'none'`, so the browser itself blocks it from
@@ -203,9 +203,10 @@ loses a loaded photo, and each view restores its scroll position.
   remove comment, plain-text, XMP, ICC, and unknown application
   extension blocks while image data, graphic control blocks (frame
   delays, disposal, transparency), and the loop-count block are
-  copied byte for byte, so animation is preserved. AVIF exports
-  zero Exif, XMP, uri, and thumbnail item extents in place (the
-  ISOBMFF parser is lazy-loaded only for AVIF), so file size,
+  copied byte for byte, so animation is preserved. HEIC and
+  AVIF exports zero Exif, XMP, uri, iptc, and thumbnail item
+  extents in place (the ISOBMFF parser is lazy-loaded only for
+  those formats), so file size,
   offset tables, and image item bytes do not move; auxiliary
   depth/gain-map/alpha images and an ICC profile are kept and
   disclosed, and sequences, fragmented files, and structures the
@@ -233,18 +234,22 @@ loses a loaded photo, and each view restores its scroll position.
 | PNG | Yes | Yes | Lossless, per-field |
 | WebP | Yes (EXIF + XMP) | Yes | Lossless, per-field |
 | GIF | Yes | No | Strip comment/XMP/application extensions |
-| HEIC/HEIF | Yes | No | Read-only |
+| HEIC/HEIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
 | AVIF | Yes | No | Zero Exif/XMP/thumbnail items in place |
 | TIFF | Yes | No | Read-only |
 
 Reading uses [ExifReader](https://github.com/mattiasw/ExifReader)
 (EXIF, GPS, XMP, IPTC, ICC, PNG text; lean composable build,
 lazy-loaded on first file read, MPL-2.0, see [NOTICE](NOTICE)).
-HEIC/TIFF are read-only
-because a lossless rewrite is not proven for them here yet (HEIC
-waits on real iPhone files; AVIF shares the container family and
-ships first on decoder evidence), and HEIC previews depend on
-browser support. Pasted clipboard images are usually PNG
+TIFF is read-only because a lossless rewrite is not proven for
+it here yet. HEIC strip is proven against libheif and a public
+iPhone-shaped sample (grid tiles, thumbnail, Exif TIFF offset 6,
+dinf, irot, ICC) plus Android and auxiliary shapes, but
+real-device Apple and Windows tolerance of zeroed items is
+unverified: opening a cleaned HEIC on a real iPhone, in Safari,
+or in Windows Photos has not been tested, and Justin iOS and
+Android originals are still needed for that check. HEIC previews
+also depend on browser support. Pasted clipboard images are usually PNG
 screenshots with little or no EXIF, so "no metadata found" is a
 first-class result.
 
@@ -272,9 +277,12 @@ first-class result.
   file synthesizes a VP8X header from the bitstream dimensions.
   When those dimensions cannot be read, the file says so and
   adding is refused; removing metadata still works.
-- GIF and AVIF editing are not offered; both are strip-only.
-  AVIF auxiliary images and ICC profiles are kept and disclosed;
-  AVIF sequences stay read-only. HEIC/TIFF remain read-only.
+- GIF, HEIC, and AVIF editing are not offered; all three are
+  strip-only. HEIC and AVIF auxiliary images and ICC profiles
+  are kept and disclosed; sequences, fragmented files, and
+  unknown structures (for example Samsung sefd trailers or
+  spatial-photo grpl and uuid camera properties) stay read-only
+  for that file. TIFF remains read-only.
 
 ## Development
 

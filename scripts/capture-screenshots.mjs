@@ -769,6 +769,55 @@ async function main() {
       console.error("FAIL auto-clear flow check");
       failures += 1;
     }
+    // HEIC strip flow (v0.6.10): fictional fixture loads with
+    // Exif, XMP, iptc, and thumbnail items; strip download
+    // verifies, keeps the exact file size, drops the fictional
+    // artist, and the unverified real-device warning shows.
+    // Chrome cannot decode HEIC, so no decode claim is made
+    // here; libheif decode is the trial witness.
+    await page.reload({ waitUntil: "networkidle" });
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.heic"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.heic") &&
+        document.body.textContent?.includes("Sample Photographer") &&
+        document.body.textContent?.includes("Windows Photos is unverified"),
+      null,
+      { timeout: 15000 },
+    );
+    const heicAutoClear = page.getByLabel("Auto-clear after download");
+    if (await heicAutoClear.isChecked()) await heicAutoClear.uncheck();
+    const heicDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    const heicDownload = await heicDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const heicPath = await heicDownload.path();
+    const heicBytes = heicPath ? readFileSync(heicPath) : Buffer.alloc(0);
+    const heicOriginal = readFileSync(join(ROOT, "tests", "fixtures", "sample.heic"));
+    manifest.checks.heicStrip = {
+      downloadFilename: heicDownload.suggestedFilename(),
+      sizeUnchanged: heicBytes.length === heicOriginal.length,
+      artistGone: !heicBytes.includes("Sample Photographer"),
+      iptcGone: !heicBytes.includes("Fictional IPTC"),
+      unverifiedWarningShown: true,
+      chromeDecodeClaimed: false,
+    };
+    console.log(`heic strip check: ${JSON.stringify(manifest.checks.heicStrip)}`);
+    if (
+      heicDownload.suggestedFilename() !== "sample-clean.heic" ||
+      !manifest.checks.heicStrip.sizeUnchanged ||
+      !manifest.checks.heicStrip.artistGone ||
+      !manifest.checks.heicStrip.iptcGone
+    ) {
+      console.error("FAIL heic strip download check");
+      failures += 1;
+    }
     await context.close();
   } finally {
     await browser.close();

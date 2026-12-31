@@ -63,9 +63,8 @@ describe("FAQ section (v0.5.13)", () => {
     expect(supportFor("webp")).toBe("full");
     expect(supportFor("gif")).toBe("strip-only");
     expect(supportFor("avif")).toBe("strip-only");
-    for (const format of ["heic", "tiff"] as const) {
-      expect(supportFor(format)).toBe("read-only");
-    }
+    expect(supportFor("heic")).toBe("strip-only");
+    expect(supportFor("tiff")).toBe("read-only");
     const answer = FAQ.find((entry) =>
       entry.question.includes("Which photo formats"),
     )!.answer;

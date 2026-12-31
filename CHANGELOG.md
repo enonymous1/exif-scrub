@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.6.10 - 2026-12-31
+
+- HEIC/HEIF moves from read-only to strip-only. The gate was a
+  public-sample trial, not Justin originals: a pillow-heif test
+  file with an iPhone-shaped structure (grid plus 48 hvc1 tiles,
+  thumbnail, Exif TIFF offset 6, dinf, irot, ICC profile), an
+  Exif/XMP/IPTC file, a libheif example with thumbnails, an
+  Android (Xiaomi) file, and synthetic grid/uncompressed shapes
+  all neutralized in place with size, iloc offsets, and image
+  extent hashes unchanged, libheif decoding pixel-identical
+  output, and ExifReader re-parse showing the metadata gone.
+  The lazy ISOBMFF module now serves both AVIF and HEIC: export
+  zeroes Exif, mime, uri, iptc, and thumbnail item extents,
+  honoring the Exif TIFF offset. Auxiliary depth/gain-map/alpha
+  images and an ICC profile are kept and disclosed, never
+  counted as removed. Sequences, fragmented files, unknown
+  items/boxes/properties (Samsung sefd, spatial-photo grpl and
+  uuid camera properties), protected or externally referenced
+  items, and overlapping or out-of-mdat extents downgrade to
+  read-only per file with the reason. Copy in the tool, FAQ,
+  Formats cards, and README discloses that real-device Apple
+  and Windows tolerance of zeroed items is unverified and
+  Justin iOS/Android originals are still needed; keep the
+  original until the cleaned copy opens on the device. Pills
+  regroup to HEIC/HEIF, AVIF, GIF view and strip, and matrix,
+  FAQ, structured data, batch, and the Formats footer follow
+  `supportFor`. Synthetic fictional HEIC fixture (ffmpeg/libx265
+  base plus box-surgery dinf, Exif offset 6, XMP, iptc, and
+  thumbnail items); downloaded trial samples stay in scratch,
+  never committed. Screenshot set stays 40 with a HEIC download
+  check (no Chrome decode claim; Chrome cannot decode HEIC).
+
 ## v0.6.9 - 2026-12-31
 
 - Optional auto-clear after download: an off-by-default toggle in
