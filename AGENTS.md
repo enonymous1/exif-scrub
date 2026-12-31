@@ -41,7 +41,12 @@ Always:
   emitted in both directions, simple VP8/VP8L files get a
   synthesized VP8X on Add (stated refusal when dimensions are
   unreadable), ANIM/ANMF/ALPH copy verbatim. GIF stays
-  strip-only. Unknown EXIF tags are preserved byte-for-byte
+  strip-only. AVIF is strip-only since v0.6.8: Exif/XMP/uri and
+  thumbnail item extents zeroed in place via the lazy-loaded
+  ISOBMFF module, size/offsets/image extents unchanged, auxiliary
+  images and ICC kept and disclosed, sequences/fragmented/unknown
+  structures downgrade per file. HEIC stays read-only and must
+  not load that module until the real-file pass. Unknown EXIF tags are preserved byte-for-byte
   when kept (own raw-entry writer since v0.4.0); do not regress that.
 - Stacked blocks in both views keep the 1.25rem column gap via the
   `.view-stack` wrapper; `[hidden]` must keep winning over it.

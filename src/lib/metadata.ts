@@ -104,6 +104,14 @@ export interface LoadedMetadata {
 type ReaderOutput = import("./reader").ReaderOutput;
 
 let readerModule: typeof import("./reader") | null = null;
+// AVIF ISOBMFF module, lazy-loaded only when an AVIF file is read
+// (bundle headroom is small). HEIC never loads it: HEIC stays
+// read-only until the real-file pass, guard-tested.
+let isobmffModule: typeof import("./isobmff") | null = null;
+async function loadIsobmff(): Promise<typeof import("./isobmff")> {
+  isobmffModule ??= await import("./isobmff");
+  return isobmffModule;
+}
 async function parseWithReader(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -1083,6 +1091,169 @@ function webpFields(
   return { fields, parsedExif, unknownTags };
 }
 
+
+/**
+ * AVIF fields (v0.6.8 strip-only): one parent per metadata item
+ * the export zeroes in place (Exif, XMP or other mime, uri,
+ * thumbnail), reader EXIF/XMP rows as display children, File
+ * facts for dimensions, and kept-residual disclosure for
+ * auxiliary images and an ICC profile, which the strip does not
+ * remove and therefore never counts as removed.
+ */
+function avifFields(
+  bytes: Uint8Array,
+  output: ReaderOutput,
+  info: import("./isobmff").AvifInfo,
+  warnings: string[],
+): MetaField[] {
+  const fields: MetaField[] = [];
+  const fileFact = (name: string, label: string, value: string): MetaField => ({
+    id: `avif:file:${name}`,
+    group: "File",
+    name,
+    label,
+    value,
+    risk: "low",
+    riskReason: "Basic file facts.",
+    removal: { kind: "display" },
+  });
+  if (info.width !== null && info.height !== null) {
+    fields.push(fileFact("AvifDimensions", "Dimensions", `${info.width} × ${info.height}`));
+  }
+  for (const aux of info.auxiliaries) {
+    fields.push(
+      fileFact(
+        `AvifAuxiliary${aux.itemId}`,
+        "Auxiliary image (kept)",
+        `${aux.label}, item ${aux.itemId}; kept, it is part of how the photo renders`,
+      ),
+    );
+  }
+  if (info.auxiliaries.length > 0) {
+    warnings.push(
+      "This AVIF carries auxiliary images (depth, gain map, or alpha). They are kept because they are part of how the photo renders; the strip removes Exif, XMP, and thumbnail items, not auxiliary image data.",
+    );
+  }
+  if (info.hasIccProfile) {
+    fields.push(
+      fileFact("AvifIccProfile", "ICC color profile (kept)", "Kept; removing it can shift colors"),
+    );
+  }
+
+  const targets = new Set(info.targetItemIds);
+  let exifParentId: string | null = null;
+  let xmpParentId: string | null = null;
+  for (const item of info.items) {
+    if (!targets.has(item.id)) continue;
+    if (!isobmffModule?.avifItemHasData(bytes, item)) continue;
+    const size = formatBytes(
+      item.extents.reduce((sum, extent) => sum + extent.length, 0),
+    );
+    const isThumbnail = info.thumbnailItemIds.includes(item.id);
+    const identity = isThumbnail ? "thumbnail" : item.type.trim();
+    const id = `avif:item:${item.id}`;
+    const meta =
+      item.type === "Exif"
+        ? {
+            group: "Other metadata",
+            name: "AvifExifItem",
+            label: "EXIF item",
+            risk: "high" as const,
+            reason: "EXIF block; fields below show what is inside. Zeroed in place on export.",
+          }
+        : item.type === "mime" && item.contentType === "application/rdf+xml"
+          ? {
+              group: "XMP",
+              name: "XMPPacket",
+              label: "XMP packet",
+              risk: "medium" as const,
+              reason: "XMP can repeat creator, location, and document history; zeroed in place on export.",
+            }
+          : isThumbnail
+            ? {
+                group: "Thumbnail",
+                name: "Thumbnail",
+                label: "Embedded thumbnail",
+                risk: "high" as const,
+                reason: "The embedded preview can show the photo before it was cropped or edited. Zeroed in place on export.",
+              }
+            : {
+                group: "Other metadata",
+                name: "AvifMetadataItem",
+                label: `AVIF ${item.type.trim()} item`,
+                risk: "medium" as const,
+                reason: "Metadata item whose contents are not itemized; zeroed in place on export.",
+              };
+    if (item.type === "Exif" && exifParentId === null) exifParentId = id;
+    if (item.type === "mime" && item.contentType === "application/rdf+xml" && xmpParentId === null) {
+      xmpParentId = id;
+    }
+    fields.push({
+      id,
+      group: meta.group,
+      name: meta.name,
+      label: meta.label,
+      value: `${size}; zeroed in place on export, offsets unchanged`,
+      risk: meta.risk,
+      riskReason: meta.reason,
+      removal: { kind: "item", itemId: item.id, identity },
+    });
+  }
+  for (const box of info.metadataBoxes) {
+    if (!bytes.subarray(box.start, box.start + box.length).some((b) => b !== 0)) {
+      continue;
+    }
+    fields.push({
+      id: `avif:box:${box.type}:${box.start}`,
+      group: "Other metadata",
+      name: "AvifMetadataBox",
+      label: `AVIF ${box.type} box`,
+      value: `${formatBytes(box.length)}; zeroed in place on export`,
+      risk: "medium",
+      riskReason: "Metadata box whose contents are not itemized; zeroed in place on export.",
+      removal: { kind: "item", itemId: -box.start, identity: box.type },
+    });
+  }
+  // Reader EXIF/XMP rows as children of their item parents. Other
+  // namespaces (ICC, file facts) are not listed: they are kept
+  // residuals disclosed above, never counted as removed.
+  if (output) {
+    for (const namespace of ["exif", "xmp"] as const) {
+      const parentId = namespace === "exif" ? exifParentId : xmpParentId;
+      if (!parentId) continue;
+      const record = output[namespace];
+      if (typeof record !== "object" || record === null) continue;
+      for (const [name, value] of Object.entries(record)) {
+        if (
+          name === "GPSLatitudeRef" ||
+          name === "GPSLongitudeRef" ||
+          name === "GPSAltitudeRef" ||
+          name === "Exif IFD Pointer" ||
+          name === "GPS Info IFD Pointer" ||
+          name === "Interoperability IFD Pointer" ||
+          name === "_raw"
+        ) {
+          continue;
+        }
+        const group = groupFor(name, name.startsWith("GPS") ? "GPS" : namespace === "xmp" ? "XMP" : "Other metadata");
+        const { risk, reason } = classifyField(name, group);
+        fields.push({
+          id: `avif:${namespace}:${name}`,
+          group,
+          name,
+          label: labelFor(name),
+          value: name === "MakerNote" ? "(manufacturer-private data)" : value,
+          risk,
+          riskReason: reason,
+          removal: { kind: "display" },
+          parentId,
+        });
+      }
+    }
+  }
+  return fields;
+}
+
 export async function readMetadata(
   bytes: Uint8Array,
   format: ImageFormat,
@@ -1217,7 +1388,36 @@ export async function readMetadata(
     }
   }
 
-  // HEIC / AVIF / TIFF / unknown: read-only display.
+  if (format === "avif") {
+    const output = await parseWithReader(bytes, format);
+    const isobmff = await loadIsobmff();
+    try {
+      const info = isobmff.parseAvif(bytes);
+      const fields = avifFields(bytes, output, info, warnings);
+      return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
+    } catch (error) {
+      // Per-file downgrade: sequences, fragmented files, and any
+      // structure zeroing cannot prove safe stay viewable and
+      // read-only with the reason, never a corrupt export.
+      const reason =
+        error instanceof Error
+          ? error.message
+          : "The AVIF item structure could not be parsed.";
+      warnings.push(`${reason} This file is read-only here.`);
+      return {
+        fields: displayFields(output, "avif"),
+        warnings,
+        support: "read-only",
+        supportReason: reason,
+        parsedExif: null,
+        unknownTags: [],
+      };
+    }
+  }
+
+  // HEIC / TIFF / unknown: read-only display. HEIC stays read-only
+  // even though AVIF shares its container family: the parser is
+  // not enabled for HEIC until real iPhone files pass.
   const output = await parseWithReader(bytes, format);
   const fields = displayFields(output, format);
   return { fields, warnings, support: supportFor(format), supportReason: null, parsedExif: null, unknownTags: [] };
@@ -1306,6 +1506,29 @@ export function buildExport(
     }
   }
   const editedKeys = [...exifEdits, ...textEdits].map(([key]) => key);
+
+  if (format === "heic") {
+    // Explicit, even with the AVIF module loaded: HEIC strip waits
+    // for the real-file tolerance pass.
+    throw new Error("HEIC export is not supported (read-only).");
+  }
+
+  if (format === "avif") {
+    if (loaded.support === "read-only") {
+      throw new Error(
+        loaded.supportReason ?? "AVIF export is not supported (read-only).",
+      );
+    }
+    if (!isobmffModule) {
+      throw new Error("AVIF module is not loaded; read the file before exporting.");
+    }
+    const out = isobmffModule.stripAvifMetadata(bytes);
+    const isKept = keptPredicate(loaded.fields, keep, "strip-only");
+    const meta = metadataFields(loaded.fields);
+    const keptIds = meta.filter(isKept).map((field) => field.id);
+    const removedIds = meta.filter((field) => !isKept(field)).map((field) => field.id);
+    return { bytes: out, removedIds, keptIds, editedKeys: [], exifRewritten: false };
+  }
 
   if (format === "gif") {
     if (loaded.support === "read-only") {
@@ -1584,6 +1807,9 @@ function imageBytesOf(bytes: Uint8Array, format: ImageFormat): Uint8Array {
   if (format === "png") return pngImageBytes(bytes);
   if (format === "webp") return webpImageBytes(bytes);
   if (format === "gif") return gifImageBytes(bytes);
+  if (format === "avif" && isobmffModule) {
+    return isobmffModule.avifImageBytes(bytes);
+  }
   return bytes;
 }
 
@@ -1671,15 +1897,32 @@ export async function verifyExport(
     else keptMissing.push(field.label);
   }
 
+  let pixelIdentical = bytesEqual(
+    imageBytesOf(originalBytes, format),
+    imageBytesOf(exportedBytes, format),
+  );
+  if (format === "avif") {
+    // In-place proof: same size, same extent layout (offsets did
+    // not move), image extents byte-identical, metadata zeroed.
+    const isobmff = await loadIsobmff();
+    try {
+      pixelIdentical =
+        pixelIdentical &&
+        originalBytes.length === exportedBytes.length &&
+        isobmff.avifExtentSignature(originalBytes) ===
+          isobmff.avifExtentSignature(exportedBytes) &&
+        isobmff.avifMetadataZeroed(exportedBytes);
+    } catch {
+      pixelIdentical = false;
+    }
+  }
+
   return {
     removedVerified,
     removedStillPresent,
     keptPresent,
     keptMissing,
-    pixelIdentical: bytesEqual(
-      imageBytesOf(originalBytes, format),
-      imageBytesOf(exportedBytes, format),
-    ),
+    pixelIdentical,
     originalSize: originalBytes.length,
     exportedSize: exportedBytes.length,
   };

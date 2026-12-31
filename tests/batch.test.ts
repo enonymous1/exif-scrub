@@ -132,7 +132,7 @@ describe("batch naming", () => {
 });
 
 describe("prediction parity", () => {
-  const fixtures = ["sample.jpg", "plain.jpg", "sample.png", "sample.webp", "sample.gif"];
+  const fixtures = ["sample.jpg", "plain.jpg", "sample.png", "sample.webp", "sample.gif", "sample.avif"];
   const presets: BatchPreset[] = ["share-safe", "strip-all", "edit-only"];
   for (const name of fixtures) {
     for (const preset of presets) {

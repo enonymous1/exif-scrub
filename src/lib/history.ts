@@ -640,11 +640,11 @@ export const FORMATS: FormatEntry[] = [
     dateChip: "2019",
     compression: "Both",
     glyph: "avif-boxes",
-    body: "AV1 video coding stored in the same HEIF container family as HEIC, with HDR, wide color, transparency, and animation. Metadata rides as Exif and XMP items located by the same offset tables, so it shares HEIC's rewriting problem exactly, even though browsers adopted it faster. Privacy shape: EXIF and XMP items, plus gain maps in HDR files that describe the scene beyond the displayed image.",
+    body: "AV1 video coding stored in the same HEIF container family as HEIC, with HDR, wide color, transparency, and animation. Metadata rides as Exif and XMP items located by offset tables. Because every browser decodes AVIF, zeroing those item extents in place could be proven against real decoders here: file size and offsets never move, and the image items are untouched. Privacy shape: EXIF and XMP items, plus gain maps in HDR files that describe the scene beyond the displayed image and are kept, disclosed, as part of how the photo renders.",
     carrier: "Exif and XMP items, located by offset tables",
     layers: ["EXIF", "XMP", "ICC profile"],
     browser: "Browsers: all current major browsers decode AVIF.",
-    clause: "It rides the same container family as HEIC, with the same limits.",
+    clause: "Metadata item extents are zeroed in place, so file size and offset tables do not move; sequences and unproven structures stay out.",
     sourceIds: ["avif-spec", "mdn-image-formats"],
   },
   {

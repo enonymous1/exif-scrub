@@ -1404,8 +1404,10 @@ export function HistoryPage({
           touching pixels, then proven by re-parsing the export.
           Where a container keeps metadata in separate segments,
           chunks, or extension blocks, scrubbing is safe. Where
-          metadata items are located by offset tables, or the tags
-          are the file structure itself, the tool labels the format
+          metadata items are located by offset tables, scrubbing
+          ships only when in-place zeroing is proven against real
+          decoders. Where that proof is missing, or the tags are
+          the file structure itself, the tool labels the format
           instead of quietly re-encoding your photo. The layers
           above are what rides inside; these are the boxes.
         </p>

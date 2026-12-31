@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.6.8 - 2026-12-31
+
+- AVIF moves from read-only to strip-only (format coverage plan
+  phase 3, AVIF half; HEIC stays read-only until real iPhone
+  files pass, guard-tested so the shared parser cannot enable
+  it). A lazy-loaded ISOBMFF module inventories items, references,
+  and properties with bounds checks; export zeroes Exif, mime,
+  uri, and thumbnail item extents in place, honoring the Exif
+  TIFF offset, so file size, iloc offsets, and image item bytes
+  are unchanged and verification proves all three plus re-parse.
+  Auxiliary depth/gain-map/alpha images and an ICC profile are
+  kept and disclosed as residuals, never counted as removed.
+  Sequences, fragmented files, unknown items/boxes/properties,
+  protected or externally referenced items, and overlapping or
+  out-of-mdat extents downgrade to read-only per file with the
+  reason. Field listing shows item parents with reader EXIF/XMP
+  children; pills regroup to AVIF, GIF view and strip, and
+  matrix, FAQ, structured data, batch, and the Formats footer
+  follow `supportFor`. Synthetic fictional AVIF fixture (ffmpeg
+  base plus box-surgery Exif with nonzero TIFF offset, XMP, and
+  thumbnail items); screenshot set stays 40 with an AVIF
+  download and Chrome decode check.
+
 ## v0.6.7 - 2026-12-31
 
 - WebP moves from strip-only to full (format coverage plan

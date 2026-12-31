@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-31T09:51:59.917Z",
-  "commit": "f360676965d0b21a7b0dabb0e77e07cf793ab5f0",
+  "generated": "2026-12-31T10:04:54.212Z",
+  "commit": "3ebb2b8213f3920fc8be0824a93d7cde8ddd60a1",
   "shots": [
     {
       "file": "screenshots/desktop-dark.png",
@@ -765,6 +765,15 @@
       },
       "commentGone": true,
       "loopKept": true
+    },
+    "avifStrip": {
+      "downloadFilename": "sample-clean.avif",
+      "decoded": {
+        "width": 160,
+        "height": 120
+      },
+      "sizeUnchanged": true,
+      "artistGone": true
     }
   }
 }

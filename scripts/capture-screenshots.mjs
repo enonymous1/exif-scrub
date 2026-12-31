@@ -626,6 +626,61 @@ async function main() {
       console.error("FAIL gif strip download/decode check");
       failures += 1;
     }
+    // AVIF strip flow (v0.6.8): fictional fixture loads with Exif,
+    // XMP, and thumbnail items; strip download verifies, keeps the
+    // exact file size (in-place zeroing), drops the fictional
+    // artist, and still decodes in Chrome at the same dimensions.
+    await page.getByRole("button", { name: "Clear photo" }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(join(ROOT, "tests", "fixtures", "sample.avif"));
+    await page.waitForFunction(
+      () =>
+        document.body.textContent?.includes("sample.avif") &&
+        document.body.textContent?.includes("Sample Photographer"),
+      null,
+      { timeout: 15000 },
+    );
+    const avifDownloadPromise = page.waitForEvent("download", { timeout: 15000 });
+    await page.getByRole("button", { name: "Download stripped copy" }).click();
+    const avifDownload = await avifDownloadPromise;
+    await page.waitForFunction(
+      () => document.body.textContent?.includes("Export verified by re-parsing"),
+      null,
+      { timeout: 15000 },
+    );
+    const avifPath = await avifDownload.path();
+    const avifBytes = avifPath ? readFileSync(avifPath) : Buffer.alloc(0);
+    const avifOriginal = readFileSync(join(ROOT, "tests", "fixtures", "sample.avif"));
+    const avifDecoded = await page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "image/avif" }));
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return { width: img.naturalWidth, height: img.naturalHeight };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }, avifBytes.toString("base64"));
+    manifest.checks.avifStrip = {
+      downloadFilename: avifDownload.suggestedFilename(),
+      decoded: avifDecoded,
+      sizeUnchanged: avifBytes.length === avifOriginal.length,
+      artistGone: !avifBytes.includes("Sample Photographer"),
+    };
+    console.log(`avif strip check: ${JSON.stringify(manifest.checks.avifStrip)}`);
+    if (
+      avifDownload.suggestedFilename() !== "sample-clean.avif" ||
+      avifDecoded.width !== 160 ||
+      avifDecoded.height !== 120 ||
+      !manifest.checks.avifStrip.sizeUnchanged ||
+      !manifest.checks.avifStrip.artistGone
+    ) {
+      console.error("FAIL avif strip download/decode check");
+      failures += 1;
+    }
     await context.close();
   } finally {
     await browser.close();

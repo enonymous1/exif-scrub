@@ -62,7 +62,8 @@ describe("FAQ section (v0.5.13)", () => {
     expect(supportFor("png")).toBe("full");
     expect(supportFor("webp")).toBe("full");
     expect(supportFor("gif")).toBe("strip-only");
-    for (const format of ["heic", "avif", "tiff"] as const) {
+    expect(supportFor("avif")).toBe("strip-only");
+    for (const format of ["heic", "tiff"] as const) {
       expect(supportFor(format)).toBe("read-only");
     }
     const answer = FAQ.find((entry) =>

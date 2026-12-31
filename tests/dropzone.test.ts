@@ -38,8 +38,8 @@ describe("dropzone support pills (v0.6.2)", () => {
     );
     expect(SUPPORT_PILLS.map((pill) => pill.text)).toEqual([
       "JPEG, PNG, WebP: view, edit, export",
-      "GIF: view and strip",
-      "HEIC/HEIF, AVIF, TIFF: view only",
+      "AVIF, GIF: view and strip",
+      "HEIC/HEIF, TIFF: view only",
     ]);
   });
 

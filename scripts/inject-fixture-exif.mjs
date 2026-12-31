@@ -373,8 +373,169 @@ function makeSampleApng() {
   console.log(`sample-apng.png ${out.length} B`);
 }
 
+/* AVIF box surgery (v0.6.8 strip): sample-base.avif is a fictional
+   still encoded once with ffmpeg/libaom from sample-thumb.jpg.
+   The injector adds Exif (nonzero TIFF offset, so the parser must
+   honor it), XMP mime, and thumbnail items plus cdsc/thmb
+   references, shifting the image extent by the meta growth. */
+function bmffBox(type, payload) {
+  const out = Buffer.alloc(8 + payload.length);
+  out.writeUInt32BE(out.length, 0);
+  out.write(type, 4, "ascii");
+  Buffer.from(payload).copy(out, 8);
+  return out;
+}
+
+function bmffFullBox(type, version, flags, payload) {
+  const head = Buffer.alloc(4);
+  head[0] = version;
+  head[1] = (flags >> 16) & 0xff;
+  head[2] = (flags >> 8) & 0xff;
+  head[3] = flags & 0xff;
+  return bmffBox(type, Buffer.concat([head, Buffer.from(payload)]));
+}
+
+function parseBmffBoxes(buffer, start, end) {
+  const boxes = [];
+  let pos = start;
+  while (pos < end) {
+    const size = buffer.readUInt32BE(pos);
+    boxes.push({
+      type: buffer.toString("ascii", pos + 4, pos + 8),
+      start: pos,
+      size,
+      raw: buffer.subarray(pos, pos + size),
+    });
+    pos += size;
+  }
+  return boxes;
+}
+
+function infeBox(id, type, name, contentType) {
+  const parts = [Buffer.alloc(2), Buffer.alloc(2)];
+  parts[0].writeUInt16BE(id, 0);
+  const tail = contentType
+    ? Buffer.from(`${type}${name}\0${contentType}\0`, "latin1")
+    : Buffer.from(`${type}${name}\0`, "latin1");
+  return bmffFullBox("infe", 2, id === 4 ? 1 : 0, Buffer.concat([...parts, tail]));
+}
+
+function makeSampleAvif() {
+  const base = readFileSync(join(FIXTURES, "sample-base.avif"));
+  const top = parseBmffBoxes(base, 0, base.length);
+  const ftyp = top.find((box) => box.type === "ftyp");
+  const meta = top.find((box) => box.type === "meta");
+  const mdat = top.find((box) => box.type === "mdat");
+  if (!ftyp || !meta || !mdat) throw new Error("base avif shape unexpected");
+  const metaChildren = parseBmffBoxes(base, meta.start + 12, meta.start + meta.size);
+  const child = (type) => metaChildren.find((box) => box.type === type);
+  const imagePayload = mdat.raw.subarray(8);
+
+  // Exif item: 4-byte offset (8, nonzero on purpose) + padding +
+  // bare TIFF, so offset handling is exercised, not assumed.
+  const tiff = Buffer.from(fictionalPngExif());
+  const exifPayload = Buffer.alloc(4 + 8 + tiff.length);
+  exifPayload.writeUInt32BE(8, 0);
+  exifPayload.fill(0x2e, 4, 12);
+  tiff.copy(exifPayload, 12);
+  const xmpPayload = Buffer.from(XMP_PACKET, "utf8");
+  // Thumbnail item reuses the image payload bytes as its own extent.
+  const thumbPayload = Buffer.from(imagePayload);
+  const payloads = [imagePayload, exifPayload, xmpPayload, thumbPayload];
+
+  const infeBoxes = [
+    child("iinf").raw.subarray(14),
+    infeBox(2, "Exif", ""),
+    infeBox(3, "mime", "", "application/rdf+xml"),
+    infeBox(4, "av01", "Thumbnail"),
+  ];
+  const iinfCount = Buffer.alloc(2);
+  iinfCount.writeUInt16BE(4, 0);
+  const iinf = bmffFullBox("iinf", 0, 0, Buffer.concat([iinfCount, ...infeBoxes]));
+
+  const refBox = (type, from, to) => {
+    const payload = Buffer.alloc(6);
+    payload.writeUInt16BE(from, 0);
+    payload.writeUInt16BE(1, 2);
+    payload.writeUInt16BE(to, 4);
+    return bmffBox(type, payload);
+  };
+  const iref = bmffFullBox(
+    "iref",
+    0,
+    0,
+    Buffer.concat([refBox("cdsc", 2, 1), refBox("cdsc", 3, 1), refBox("thmb", 4, 1)]),
+  );
+
+  // ipma: original association for item 1 plus the same property
+  // set for the thumbnail item 4.
+  const iprpChildren = parseBmffBoxes(
+    base,
+    child("iprp").start + 8,
+    child("iprp").start + child("iprp").size,
+  );
+  const ipco = iprpChildren.find((box) => box.type === "ipco");
+  const ipmaPayload = Buffer.from([
+    0, 0, 0, 2, // entry_count
+    0, 1, 4, 1, 2, 0x83, 4, // item 1: ispe, pixi, av1C (essential), colr
+    0, 4, 4, 1, 2, 0x83, 4, // item 4: same
+  ]);
+  const iprp = bmffBox(
+    "iprp",
+    Buffer.concat([ipco.raw, bmffFullBox("ipma", 0, 0, ipmaPayload)]),
+  );
+
+  // iloc v0, offset/length size 4: offsets depend on the final
+  // meta size, so build meta once with a placeholder iloc of the
+  // final size, measure, then rebuild with real offsets.
+  const buildMeta = (offsets) => {
+    const ilocPayload = Buffer.alloc(2 + 2 + 4 * (2 + 2 + 2 + 4 + 4));
+    ilocPayload[0] = 0x44; // offset_size 4, length_size 4
+    ilocPayload[1] = 0x00; // base_offset_size 0
+    ilocPayload.writeUInt16BE(4, 2);
+    let pos = 4;
+    payloads.forEach((payload, index) => {
+      ilocPayload.writeUInt16BE(index + 1, pos);
+      ilocPayload.writeUInt16BE(0, pos + 2); // data_reference_index
+      ilocPayload.writeUInt16BE(1, pos + 4); // extent_count
+      ilocPayload.writeUInt32BE(offsets[index], pos + 6);
+      ilocPayload.writeUInt32BE(payload.length, pos + 10);
+      pos += 14;
+    });
+    return bmffFullBox(
+      "meta",
+      0,
+      0,
+      Buffer.concat([
+        child("hdlr").raw,
+        child("pitm").raw,
+        bmffFullBox("iloc", 0, 0, ilocPayload),
+        iinf,
+        iref,
+        iprp,
+      ]),
+    );
+  };
+  const placeholder = buildMeta([0, 0, 0, 0]);
+  const mdatPayloadStart = ftyp.size + placeholder.length + 8;
+  const offsets = [];
+  let cursor = mdatPayloadStart;
+  for (const payload of payloads) {
+    offsets.push(cursor);
+    cursor += payload.length;
+  }
+  const out = Buffer.concat([
+    ftyp.raw,
+    buildMeta(offsets),
+    bmffBox("mdat", Buffer.concat(payloads.map((p) => Buffer.from(p)))),
+  ]);
+  writeFileSync(join(FIXTURES, "sample.avif"), out);
+  console.log(`sample.avif ${out.length} B`);
+}
+
 makeSampleJpeg();
 makeSampleWebp();
 makeAnimatedWebp();
 makeSamplePng();
 makeSampleApng();
+makeSampleAvif();

@@ -24,6 +24,8 @@ export type Removal =
   | { kind: "thumbnail" }
   | { kind: "segment"; segment: SegmentKind }
   | { kind: "extension"; extension: ExtensionKind }
+  /** AVIF metadata item, zeroed in place as a whole (strip-only). */
+  | { kind: "item"; itemId: number; identity: string }
   /**
    * PNG/WebP chunk parent, kept or dropped as a whole. `index` is the
    * chunk position in the loaded file; `identity` is the stable
