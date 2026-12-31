@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.6.15 - 2026-12-31
+
+- HEIC fictional sample tile beside JPEG/PNG: own drawn scene
+  generated offline (scripts/make-heic-sample.py, ffmpeg/libx265,
+  fictional Exif/XMP/IPTC/thumbnail injected), bytes base64 in a
+  lazy-loaded chunk decoded in memory, since CSP connect-src
+  'none' forbids fetching an asset. Tile subtext derives from
+  supportFor (view and strip), sample note names browser-dependent
+  HEIC preview. The public arrow.heic trial file is not shipped.
+  Also fixes a FAQ guard phrase broken by the v0.6.14 bundle trim.
+  Screenshots recaptured.
+
 ## v0.6.14 - 2026-12-31
 
 - FAQ update, fourteen to sixteen questions, open list kept: new

@@ -18,6 +18,14 @@ import {
   pngImageBytes,
 } from "../src/lib/pngwebp";
 import { PNG_SAMPLE_TEXT, injectPngSampleMetadata } from "../src/lib/sample";
+import { makeSampleHeic } from "../src/lib/sample-heic";
+import {
+  heicImageBytes,
+  heicMetadataZeroed,
+  parseHeic,
+  stripHeicMetadata,
+} from "../src/lib/isobmff";
+import { bytesEqual } from "../src/lib/bytes";
 
 const ROOT = join(__dirname, "..");
 const fixture = (name: string) =>
@@ -51,8 +59,20 @@ describe("dropzone support pills (v0.6.2)", () => {
     expect(app).toContain("connect-src &apos;none&apos;");
     // Accessible name is the visible label (axe
     // label-content-name-mismatch caught an aria-label version).
-    expect(app).toContain("<strong>JPEG sample</strong>");
-    expect(app).toContain("<strong>PNG sample</strong>");
+    expect(app).toContain('["jpeg", "JPEG"]');
+    expect(app).toContain('["png", "PNG"]');
+    expect(app).toContain('["heic", "HEIC"]');
+    expect(app).toContain("<strong>{label} sample</strong>");
+    // Tile subtext derives from supportFor: HEIC strip-only can
+    // never borrow the full-format wording.
+    expect(app).toContain('supportFor(variant) === "full"');
+    expect(app).toContain('"view, edit, export"');
+    expect(app).toContain('"view and strip"');
+    expect(supportFor("heic")).toBe("strip-only");
+    // HEIC bytes ride a lazy chunk, never a fetched asset.
+    expect(app).toContain('await import("./lib/sample-heic")');
+    expect(app).toContain("HEIC preview varies by browser");
+    expect(app).not.toContain("Drawn in your browser");
     expect(app).not.toContain('aria-label="Try the fictional');
     expect(app).toContain("sampleThumbnailDataUrl");
     // Outside rows retired; Clear stays reachable when loaded.
@@ -137,5 +157,29 @@ describe("PNG sample (v0.6.2, full since v0.6.6)", () => {
     expect(classifyField("parameters", "Other metadata").risk).toBe("medium");
     expect(groupFor("parameters", "ihdr")).toBe("Description & rights");
     expect(groupFor("Author", "ihdr")).toBe("Camera & identity");
+  });
+});
+
+describe("HEIC sample (v0.6.15)", () => {
+  it("lazy bytes parse, list planted fields, strip and verify", async () => {
+    const sample = makeSampleHeic();
+    expect(sample).toEqual(fixture("sample.heic"));
+    const info = parseHeic(sample);
+    expect(info.width).toBe(160);
+    expect(info.thumbnailItemIds).toEqual([5]);
+    const loaded = await readMetadata(sample, "heic");
+    const labels = loaded.fields.map((field) => field.label).join(" ");
+    expect(labels).toContain("Artist");
+    const text = Buffer.from(sample).toString("latin1");
+    expect(text).toContain("Sample Photographer");
+    expect(text).toContain("FICTIONAL-0001");
+    const stripped = stripHeicMetadata(sample);
+    expect(stripped.length).toBe(sample.length);
+    expect(bytesEqual(heicImageBytes(sample), heicImageBytes(stripped))).toBe(true);
+    expect(heicMetadataZeroed(stripped)).toBe(true);
+    const result = buildExport(sample, "heic", loaded, new Set(), {});
+    const verification = await verifyExport(sample, result.bytes, "heic", loaded, result);
+    expect(verification.removedStillPresent).toEqual([]);
+    expect(verification.pixelIdentical).toBe(true);
   });
 });

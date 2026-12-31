@@ -40,6 +40,7 @@ import {
   extensionFor,
   isVideoFormat,
   mimeTypeFor,
+  supportFor,
   type ImageFormat,
 } from "./lib/format";
 import {
@@ -118,6 +119,7 @@ export default function App() {
   const [sampleThumbs] = useState(() => ({
     jpeg: sampleThumbnailDataUrl("jpeg"),
     png: sampleThumbnailDataUrl("png"),
+    heic: sampleThumbnailDataUrl("heic"),
   }));
   const [previewFailed, setPreviewFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -428,9 +430,17 @@ export default function App() {
     setBusy(true);
     try {
       const bytes =
-        variant === "png" ? await makeSamplePng() : await makeSamplePhoto();
+        variant === "heic"
+          ? (await import("./lib/sample-heic")).makeSampleHeic()
+          : variant === "png"
+            ? await makeSamplePng()
+            : await makeSamplePhoto();
       await loadBytes(
-        variant === "png" ? "sample-photo.png" : "sample-photo.jpg",
+        variant === "heic"
+          ? "sample-photo.heic"
+          : variant === "png"
+            ? "sample-photo.png"
+            : "sample-photo.jpg",
         bytes,
       );
     } catch (sampleError) {
@@ -628,7 +638,7 @@ export default function App() {
     if (!loaded) return;
     const report = {
       tool: "exif-scrub",
-      version: "0.6.14",
+      version: "0.6.15",
       generated: new Date().toISOString(),
       file: {
         name: loaded.name,
@@ -1115,34 +1125,33 @@ export default function App() {
             <div className="dropzone-samples">
               <p className="sample-label">Or try a fictional sample:</p>
               <div className="sample-buttons">
-                <button
-                  type="button"
-                  className="button secondary sample-button"
-                  onClick={() => void loadSample("jpeg")}
-                  disabled={busy}
-                >
-                  {sampleThumbs.jpeg && (
-                    <img src={sampleThumbs.jpeg} alt="" aria-hidden="true" width="56" height="42" />
-                  )}
-                  <span className="sample-button-text">
-                    <strong>JPEG sample</strong>
-                    <span>view, edit, export</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="button secondary sample-button"
-                  onClick={() => void loadSample("png")}
-                  disabled={busy}
-                >
-                  {sampleThumbs.png && (
-                    <img src={sampleThumbs.png} alt="" aria-hidden="true" width="56" height="42" />
-                  )}
-                  <span className="sample-button-text">
-                    <strong>PNG sample</strong>
-                    <span>view, edit, export</span>
-                  </span>
-                </button>
+                {(
+                  [
+                    ["jpeg", "JPEG"],
+                    ["png", "PNG"],
+                    ["heic", "HEIC"],
+                  ] as const
+                ).map(([variant, label]) => (
+                  <button
+                    key={variant}
+                    type="button"
+                    className="button secondary sample-button"
+                    onClick={() => void loadSample(variant)}
+                    disabled={busy}
+                  >
+                    {sampleThumbs[variant] && (
+                      <img src={sampleThumbs[variant]!} alt="" aria-hidden="true" width="56" height="42" />
+                    )}
+                    <span className="sample-button-text">
+                      <strong>{label} sample</strong>
+                      <span>
+                        {supportFor(variant) === "full"
+                          ? "view, edit, export"
+                          : "view and strip"}
+                      </span>
+                    </span>
+                  </button>
+                ))}
                 {(loaded || batchItems) && (
                   <button type="button" className="button secondary" onClick={() => clearPhoto()} disabled={busy}>
                     {batchItems && !loaded ? "Clear all" : "Clear photo"}
@@ -1150,8 +1159,8 @@ export default function App() {
                 )}
               </div>
               <p className="sample-note">
-                Drawn in your browser, planted fictional metadata:
-                GPS 0, 0, serial, PNG AI prompt.
+                Fictional metadata planted: GPS 0, 0, serial, PNG
+                AI prompt. HEIC preview varies by browser.
               </p>
             </div>
           </div>
@@ -1778,7 +1787,7 @@ export default function App() {
 
       <footer className="footer" ref={footerRef}>
         <p>
-          exif-scrub v0.6.14
+          exif-scrub v0.6.15
           <span className="footer-tagline">
             {" "}
             · Your photos never leave this tab

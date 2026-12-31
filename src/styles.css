@@ -500,8 +500,8 @@ code {
     min-width: 0;
   }
   .sample-button img {
-    width: 38px;
-    height: 29px;
+    width: 30px;
+    height: 23px;
   }
   .dropzone-heading {
     justify-content: center;
@@ -523,8 +523,8 @@ code {
     height: 40px;
   }
   .sample-button-text strong {
-    white-space: nowrap;
-    font-size: 0.9rem;
+    font-size: 0.82rem;
+    line-height: 1.15;
   }
   .sample-label,
   .sample-note {

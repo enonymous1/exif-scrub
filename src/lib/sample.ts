@@ -18,7 +18,7 @@ import {
 import { buildJpegSegment, parseJpeg, spliceJpeg } from "./jpeg";
 import { buildPngChunk, parsePngChunks } from "./pngwebp";
 
-export type SampleVariant = "jpeg" | "png";
+export type SampleVariant = "jpeg" | "png" | "heic";
 
 const PALETTES: Record<
   SampleVariant,
@@ -37,6 +37,16 @@ const PALETTES: Record<
     sun: "#f2a65a",
     far: "#4a4468",
     near: "#36304e",
+  },
+  // Matches the offline-generated HEIC scene
+  // (scripts/make-heic-sample.py); the tile is a canvas drawing
+  // of that scene, not a decode of the HEIC bytes.
+  heic: {
+    sky: ["#1f7a6d", "#a8d8c8"],
+    ground: ["#3e6b4f", "#2c4a38"],
+    sun: "#ffe08a",
+    far: "#2f5d5a",
+    near: "#1f4442",
   },
 };
 

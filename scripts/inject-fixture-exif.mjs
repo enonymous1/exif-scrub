@@ -272,7 +272,7 @@ function parsePngChunks(png) {
 }
 
 /** Small fictional EXIF for PNG eXIf: identity + GPS + low-risk exposure. */
-function fictionalPngExif() {
+function fictionalPngExif(withSerial = false) {
   const parsed = {
     ifds: new Map([
       [
@@ -291,6 +291,7 @@ function fictionalPngExif() {
           rationalEntry(33434, [1, 125]),
           rationalEntry(33437, [28, 10]),
           shortEntry(34855, 200),
+          ...(withSerial ? [asciiEntry(42033, "FICTIONAL-0001")] : []),
         ],
       ],
       [
@@ -559,7 +560,7 @@ function makeSampleHeic() {
   const child = (type) => metaChildren.find((box) => box.type === type);
   const imagePayload = mdat.raw.subarray(8);
 
-  const tiff = Buffer.from(fictionalPngExif());
+  const tiff = Buffer.from(fictionalPngExif(true));
   const exifPayload = Buffer.alloc(4 + 6 + tiff.length);
   exifPayload.writeUInt32BE(6, 0);
   exifPayload.write("Exif\0\0", 4, "latin1");
